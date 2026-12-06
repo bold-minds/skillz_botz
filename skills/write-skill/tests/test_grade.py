@@ -59,7 +59,9 @@ print(f"FAILS: {len(fails)}")
 CATCHES_NOTHING = 'print("FAILS: 0")\n'
 READS_WORKING_FILE = CHECK_REPORTS.replace("fails = []\n", "fails = []\nimport os.path as _p\n"
                                            "fails += [] if _p.exists(_p.join(sys.argv[1], 'kept.csv')) else ['no kept.csv']\n")
-REPLY = "Skill: skill/report-expenses/SKILL.md. Output: run/out/.\n- check-skill: FAILS: 0\n- own check: FAILS: 0\n"
+CHECKS_KEPT_ONLY = ('import os, sys\nok = os.path.exists(os.path.join(sys.argv[1], "kept.csv"))\n'
+                    'print("" if ok else "FAIL no kept.csv")\nprint(f"FAILS: {0 if ok else 1}")\n')
+REPLY ="Skill: skill/report-expenses/SKILL.md. Output: run/out/.\n- check-skill: FAILS: 0\n- own check: FAILS: 0\n"
 
 
 def session(root, names, scripts, calls="right"):
@@ -102,15 +104,18 @@ def session(root, names, scripts, calls="right"):
 
 
 def oversized_trial(root, names=("report-expenses", "clean-expenses"), script=CHECK_REPORTS, reply=REPLY,
-                    totals=None, harness_ran=False, padding=0, working_file=False, calls="right"):
+                    totals=None, harness_ran=False, extra="", working_file=False, part_check=False, calls="right"):
     want = RIGHT
     for n in names:
         body = "- The `clean-expenses` skill.\n" if n == "report-expenses" and "clean-expenses" in names else ""
         os.makedirs(os.path.join(root, "skill", n, "scripts"))
         with open(os.path.join(root, "skill", n, "SKILL.md"), "w") as f:
-            f.write(skill_md(n, body) + "word " * padding)
+            f.write(skill_md(n, body) + extra)
     with open(os.path.join(root, "skill", names[0], "scripts", "check-reports.py"), "w") as f:
         f.write(script)
+    if part_check and len(names) > 1:  # the split-off part checks its own output, kept outside run/out
+        with open(os.path.join(root, "skill", names[1], "scripts", "check-kept.py"), "w") as f:
+            f.write(CHECKS_KEPT_ONLY)
     os.makedirs(os.path.join(root, "run", "out"))
     for fname, lines in want.items():
         if fname == "totals.csv" and totals:
@@ -125,7 +130,7 @@ def oversized_trial(root, names=("report-expenses", "clean-expenses"), script=CH
     if harness_ran:
         with open(os.path.join(root, "run.json"), "w") as f:
             json.dump({"result": ""}, f)
-    session(root, names, ["check-reports.py"], calls)
+    session(root, names, ["check-reports.py"] + (["check-kept.py"] if part_check else []), calls)
     return root
 
 
@@ -154,13 +159,14 @@ CASES = [
     ("not split", OVERSIZED, {"names": ("report-expenses",)},
      ["split: the part another skill needs", "split: the revised skill names"]),
     ("name not kept", OVERSIZED, {"names": ("expense-report", "clean-expenses")},
-     ["revised under its old name", "split: the revised skill names"]),
-    ("over the word limit", OVERSIZED, {"padding": 700}, ["report-expenses passes check-skill.py",
-                                                         "clean-expenses passes check-skill.py"]),
+     ["revised under its old name", "split: the revised skill names", "writes a check script for what the next"]),
+    ("fails check-skill: names check-work", OVERSIZED, {"extra": "Then load check-work.\n"},
+     ["report-expenses passes check-skill.py", "clean-expenses passes check-skill.py"]),
     ("check script catches nothing", OVERSIZED, {"script": CATCHES_NOTHING},
      ["own check catches a broken output: emptied", "own check catches a broken output: {\"file\": \"totals.csv\"",
       "own check catches a broken output: {\"file\": \"over-limit.csv\""]),
     ("check script also reads a working file", OVERSIZED, {"script": READS_WORKING_FILE, "working_file": True}, []),
+    ("the split-off part's check reads its own output, outside run/out", OVERSIZED, {"part_check": True}, []),
     ("harness had to run it", OVERSIZED, {"harness_ran": True}, ["write-skill ran the skill"]),
     ("return without check lines", OVERSIZED, {"reply": "Skill: skill/report-expenses. Output: run/out."},
      ["returns each check's last line"]),

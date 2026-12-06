@@ -8,8 +8,8 @@ Usage: python3 grade.py <case folder> <trial folder> <seconds taken>
                 didn't run the skill and the harness did)
 
 One check per requirement of write-skill's Out and Act, each failing when that requirement breaks:
-  every skill written   passes check-skill.py (In/Out/Think/Act, its first step checks In, at most the word
-                        limit, no graded test cases, no check-work)
+  every skill written   passes check-skill.py (In/Out/Think/Act, its first step checks In, no graded test
+                        cases, no check-work)
   revise                the revised skill keeps its name
   split                 a part another skill needs comes back as its own skill, and the revised skill names it
   ran it                write-skill ran the skill on the real case itself
@@ -158,6 +158,9 @@ if "question" in expect:
               for i, l in enumerate(lines)))
 
 if "mutants" in expect:
+    # only the check scripts of the skill whose output the next step reads; a split-off part's check script
+    # judges that part's own output, which may sit in another folder
+    scripts = sorted(glob.glob(os.path.join(trial, "skill", expect["skill"], "scripts", "check-*.py")))
     check("writes a check script for what the next step reads", scripts)
     if scripts:
         tmp = tempfile.mkdtemp(prefix="grade-")

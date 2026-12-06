@@ -56,7 +56,6 @@ CASES = [
     ("name isn't the folder's", {"name": "sum-expenses"}, "folder's name"),
     ("name isn't action-object", {"skill": GOOD.replace("name: total-expenses", "name: totals"), "name": "totals"}, "two words"),
     ("no description", {"skill": GOOD.replace("description: Total a CSV", "descr: Total a CSV")}, "description"),
-    ("too long with references", {"extra": {"references/more.md": "word " * 600}}, "over 600"),
     ("sections out of order", {"skill": GOOD.replace("## Think", "## Thinking")}, "sections"),
     ("first step doesn't check inputs", {"skill": GOOD.replace("1. Check the input against `## In`.", "1. Read the CSV.")}, "first step"),
     ("returns Think answers", {"skill": GOOD.replace("largest first.\n\n## Think", "largest first.\n- This skill's Think answers.\n\n## Think")}, "Think answers"),

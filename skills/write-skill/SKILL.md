@@ -1,6 +1,6 @@
 ---
 name: write-skill
-description: Write, revise, split or review a skill as a function whose output, in a fixed format, the next step reads; at most 600 words; proven on a real case. Use whenever a skill is created or changed.
+description: Write, revise, split or review a skill as a function whose output, in a fixed format, the next step reads; proven on a real case. Use whenever a skill is created or changed.
 ---
 
 # Write skill
@@ -13,7 +13,7 @@ description: Write, revise, split or review a skill as a function whose output, 
 - The `skill-creator` skill.
 
 ## Out
-- `<skills folder>/<name>/SKILL.md`: at most 600 words, reference files counted in.
+- `<skills folder>/<name>/SKILL.md`, and any reference files.
 - `<name>/scripts/check-<output>.py`, when a script can check what the next step needs: `python3 check-<output>.py <output folder>` prints each FAIL, then `FAILS: <n>`.
 - The skill's output on the real case, in the folder given.
 - Returned: where both are, and each check's last line.
@@ -29,7 +29,7 @@ description: Write, revise, split or review a skill as a function whose output, 
 2. Load `skill-creator` for layout and description, not its test cases or benchmarks. These steps win.
 3. Revising, splitting or reviewing: read the skill first; keep its `name`.
 4. Frontmatter: `name` as `[action]-[object]`; a `description` of what it does and when to use it.
-5. One job, in as few words as it needs, at most 600 with references. Past that, split off a part that stands alone, or move a fixed format into a script. Split also when a part needs another model or fresh context, can run alongside, serves another skill, or needs an approval between.
+5. One job, in as few words as it needs; keep only what the model wouldn't do unasked; move a fixed format into a script. Split off a part that stands alone, needs another model or fresh context, can run alongside, serves another skill, or needs an approval between.
 6. Write it as a function; whoever runs it is "the caller".
    - `## In`: each input and what it must contain, not where it comes from. For another skill's output, name that skill and output. Name only skills it uses, never a caller.
    - `## Out`: what it returns, where, and its exact headings and line forms.

@@ -1,5 +1,30 @@
 # write-skill test results
 
+## December 6th, 2026, run 7: "keep only what the model wouldn't do unasked"
+
+Step 5 gains the published advice (Anthropic's skill authoring best practices: "Only add context Claude doesn't already have"). New arm, three trials each: $4.77.
+
+| Case | New |
+|---|---|
+| Integration | 3 of 3; skills 293 to 325 words |
+| E2E, PR skill | 3 of 3; 904 to 1,057 words |
+| E2E, oversized | 2 of 3: one reply gave the folder as "(in `skill/`)" and the skill as `report-expenses/SKILL.md`, never the path `skill/report-expenses` the grader reads; report-expenses 268 to 334 words, clean-expenses 236 to 271 |
+| Chaos: input short | 3 of 3 |
+
+## December 6th, 2026, run 6: no word cap
+
+The 600-word cap came from a misreading: "work is not small enough pieces" was about the code being built, never skill length, and no run here showed length matters. `check-skill.py` no longer counts words; step 5 keeps "as few words as it needs" and the split rules (a part that stands alone, needs another model or fresh context, can run alongside, serves another skill, or needs an approval between). Both arms, three trials each: $12.67 ($4.81 the new arm).
+
+| Case | New | Baseline (old write-skill) |
+|---|---|---|
+| Unit | 2 of 2 tests (check-skill 10 rows, grader 21 rows) | n/a |
+| Integration | 3 of 3; 59 to 80 s; skills 310 to 352 words | 0 of 3 |
+| E2E, PR skill | 2 of 3: one reply left out check-skill's `FAILS:` line; 118 to 170 s; 1,050 to 1,171 words (597 or 598 under the cap) | 0 of 3 |
+| E2E, oversized | 3 of 3; 101 to 129 s; still split, report-expenses 292 to 309 words, clean-expenses 268 to 298 | 0 of 3 |
+| Chaos: input short | 3 of 3 | 3 of 3 |
+
+Without the cap, the PR skill came back about twice as long, and its output was still right on every claim the grader checks. The first grading failed all three oversized trials wrongly: the split-off `clean-expenses` checks its own `kept.csv`, which these trials kept in `run/tmp-clean/`, and the grader ran every check script against `run/out/`. Now only the check scripts of the skill whose output the next step reads face the broken copies; a row for it went into `test_grade.py`, and the saved trials were graded again.
+
 ## December 6th, 2026, run 5: every tool in a jail, and steps 10 and 11 checked from the tool calls
 
 Until now each session had an allowlist of commands, and it refused commands in 9 of the 12 new trials of December 5th's last run, `check-skill.py` runs among them: the tests were judging the harness. Now a session has every tool, as a caller's agent does, inside a jail (`bwrap`) where only its trial folder can be written, and its tool calls are kept in `reply.jsonl`. New checks from those calls, subagents' included: `check-skill.py` ran on each skill after its last change (step 10), and each check script write-skill wrote ran on the real case (step 11). Both arms, three trials each: $14.59 ($5.32 the new arm).

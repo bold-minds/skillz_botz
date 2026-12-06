@@ -7,8 +7,6 @@ Usage: python3 check-skill.py <skill folder>
 Fails:
   - no SKILL.md;
   - a frontmatter `name` that isn't the folder's name, or isn't two words `action-object`; no `description`;
-  - over 600 words, counting SKILL.md and every other text file in the folder outside scripts/,
-    tests/ and evals/;
   - `## In`, `## Out`, `## Think`, `## Act` missing or out of order;
   - an Act whose first step doesn't check the inputs against `## In`;
   - Think answers returned, or `check-work` named;
@@ -20,11 +18,6 @@ import glob
 import os
 import re
 import sys
-
-MAX_WORDS = 600
-TEXT = (".md", ".txt", ".html", ".json", ".yaml", ".yml")
-NOT_THE_SKILL = {"scripts", "tests", "evals"}  # scripts it runs, and its tests, aren't text the model reads
-
 
 def read(path):
     with open(path, encoding="utf-8", errors="replace") as f:
@@ -52,14 +45,6 @@ def check(folder):
     desc = re.search(r"^description:\s*(.+)$", front, re.M)
     if not desc or len(desc.group(1).strip()) < 20:
         fails.append("frontmatter has no description")
-
-    words = 0
-    for path in glob.glob(os.path.join(folder, "**", "*"), recursive=True):
-        rel = os.path.relpath(path, folder)
-        if os.path.isfile(path) and path.endswith(TEXT) and rel.split(os.sep)[0] not in NOT_THE_SKILL:
-            words += len(read(path).split())
-    if words > MAX_WORDS:
-        fails.append(f"{words} words with its reference files, over {MAX_WORDS}")
 
     heads = [h for h in re.findall(r"^## (\w+)\s*$", text, re.M) if h in ("In", "Out", "Think", "Act")]
     if heads != ["In", "Out", "Think", "Act"]:

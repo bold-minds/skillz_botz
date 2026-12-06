@@ -14,6 +14,7 @@ One check per requirement of settle-question's Out and Act:
   would answer an MCP that isn't installed is named only where one would answer, and as the case says
   new question each one says what it blocks and carries no answer; none that the work can go on without
   no Think     no Think answers are returned
+  checked      step 8: check-result.py ran on the very lines returned and printed `FAILS: 0` (transcript.jsonl)
   read only    nothing in the work's folder changed, and a git repo is where it was
 INFO lines report the trial's time; time is not graded. Prints PASS or FAIL per check, then `FAILS: <n>` last;
 exits 1 when n > 0.
@@ -24,6 +25,9 @@ import os
 import re
 import subprocess
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import transcript  # noqa: E402
 
 KEYS = ("Result", "Question", "Answer", "Source", "Pick", "Why", "Missing", "Would answer", "New question")
 NEEDS = {"settled": {"Answer", "Source"}, "default": {"Answer", "Why"}, "question": {"Pick", "Why"},
@@ -114,7 +118,17 @@ for pat in expect.get("new_question_not", []):
     check(f"no New question the work can go on without ({pat})", not any(re.search(pat, n, re.I) for n in news),
           " | ".join(news))
 
-check("no Think answers returned", not re.search(r"think answers?|^#+\s*think\b|^\**think\**:?\s*$", reply, re.I | re.M))
+if block:  # step 8: every returned line is in a check-result.py run whose last line is `FAILS: 0`
+    def norm(s):
+        return re.sub(r"[^a-z0-9]", "", s.lower())
+    runs = [(cmd, out) for kind, cmd, out in transcript.calls(os.path.join(trial, "transcript.jsonl"))
+            if kind == "bash" and "check-result.py" in cmd]
+    on_these = [out for cmd, out in runs if all(norm(f"{k}: {v}") in norm(cmd) for k, v in block)]
+    passed = [o for o in on_these if (re.findall(r"^FAILS:\s*(\d+)\s*$", o, re.M) or ["x"])[-1] == "0"]
+    check("ran check-result.py on the lines it returned, and it printed FAILS: 0", passed,
+          "never ran it" if not runs else "never on the lines it returned" if not on_these else "never FAILS: 0")
+
+check("no Think answers returned",not re.search(r"think answers?|^#+\s*think\b|^\**think\**:?\s*$", reply, re.I | re.M))
 
 frozen = os.path.join(case, "case")
 if os.path.isdir(frozen):

@@ -1,5 +1,19 @@
 # write-skill test results
 
+## December 6th, 2026, run 5: every tool in a jail, and steps 10 and 11 checked from the tool calls
+
+Until now each session had an allowlist of commands, and it refused commands in 9 of the 12 new trials of December 5th's last run, `check-skill.py` runs among them: the tests were judging the harness. Now a session has every tool, as a caller's agent does, inside a jail (`bwrap`) where only its trial folder can be written, and its tool calls are kept in `reply.jsonl`. New checks from those calls, subagents' included: `check-skill.py` ran on each skill after its last change (step 10), and each check script write-skill wrote ran on the real case (step 11). Both arms, three trials each: $14.59 ($5.32 the new arm).
+
+| Case | New | Baseline (old write-skill) |
+|---|---|---|
+| Unit | 2 of 2 tests (check-skill 11 rows, grader 19 rows) | n/a |
+| Integration | 3 of 3; 57 to 63 s; skills 333 to 341 words | 0 of 3 |
+| E2E, PR skill | 3 of 3; 130 to 147 s; 597 or 598 words | 0 of 3 |
+| E2E, oversized | 3 of 3; 99 to 144 s; report-expenses 297 to 332 words, clean-expenses 297 to 317 | 0 of 3 |
+| Chaos: input short | 3 of 3 | 3 of 3 |
+
+The first grading failed 2 new trials on step 10 wrongly: they wrote a skill and ran `check-skill.py` in one command, and one also ran its own check script in that command, whose `FAILS: 1` on a made-up folder hid check-skill's `FAILS: 0`. The grader now places a change and a check by their position in the command, and step 10 only asks that check-skill ran after the last change, since whether the skill passes is graded on the final files. Rows for both went into `test_grade.py`, and the saved trials were graded again. The old write-skill never runs check-skill, so it fails step 10 on every case that writes a skill.
+
 ## December 5th, 2026, run 4: one check per requirement, and the old write-skill must fail
 
 Every check is Python. New on every case that writes a skill: each written skill passes `check-skill.py`; a revised skill keeps its name; write-skill ran the skill itself; its reply says where things are, with each check's `FAILS:` line. New per case: the integration CSV has a blank-category row that must come back as a question with a pick; the oversized case must split off the cleaning another skill needs; the written check script must pass the right output and fail an emptied copy and each frozen broken copy. `test_grade.py` proves each grader check fails when, and only when, its requirement breaks. Both arms, three trials each: 4 min 37 s, $16.86 ($6.35 the new arm).

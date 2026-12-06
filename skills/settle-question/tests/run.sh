@@ -3,14 +3,16 @@
 # everything at once. Arms: `new`, settle-question as it is now, run every time; `baseline`, settle-question as
 # frozen in baseline/, run when the tests change: it must fail, or the suite can't catch a regression. Every trial
 # reads only frozen files from its case folder, runs a pinned model in a session with no user settings, plugins,
-# hooks or MCP servers, and is graded by grade.py on what it returned and left; time is reported, not graded. A
-# session past its case's timeout_s is killed as hung. A case passes only when every trial passes.
+# hooks or MCP servers, and is graded by grade.py on what it returned, what it ran and what it left; time is
+# reported, not graded. A session past its case's timeout_s is killed as hung. A case passes only when every trial
+# passes.
+# A session has every tool, as a caller's agent does, inside a jail (bwrap) where only its trial folder can be
+# written: a refused command would test the harness, not the skill. Its tool calls are kept in transcript.jsonl.
 #
 # Usage: run.sh <results folder> [trials, default 3] [arm: new|baseline|both, default new] [case ...]
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MODEL="${MODEL:-claude-sonnet-5-5}"   # the model a caller's agent runs it on
-TOOLS="Read,Glob,Grep,Bash(git:*),Bash(python3:*)"   # what a caller's agent has: reading, git, python
 
 OUT="$(mkdir -p "$1" && cd "$1" && pwd)"; TRIALS="${2:-3}"; ARM="${3:-new}"
 shift; shift || true; shift || true
@@ -36,15 +38,19 @@ trial() { # <arm> <case> <trial folder>
 
 $(cat "$cdir/prompt.md")"
   local start; start=$(date +%s.%N)
-  (cd "$dir" && timeout "$limit" claude -p "$prompt" --model "$MODEL" \
+  timeout "$limit" bwrap --ro-bind / / --dev /dev --proc /proc --tmpfs /tmp --tmpfs "$HOME/.claude" \
+     --ro-bind "$HOME/.claude/.credentials.json" "$HOME/.claude/.credentials.json" \
+     --ro-bind "$HOME/.claude.json" "$HOME/.claude.json" --bind "$dir" "$dir" --chdir "$dir" --die-with-parent \
+     claude -p "$prompt" --model "$MODEL" \
      --setting-sources project --strict-mcp-config --mcp-config '{"mcpServers":{}}' \
-     --permission-mode default --allowedTools "$TOOLS" --output-format json --no-session-persistence \
-     > "$dir/reply.json" 2> "$dir/reply.err")
+     --permission-mode bypassPermissions --output-format stream-json --verbose --no-session-persistence \
+     > "$dir/transcript.jsonl" 2> "$dir/reply.err"
+  python3 "$HERE/transcript.py" result "$dir/transcript.jsonl" > "$dir/reply.json"
   local took; took=$(echo "$(date +%s.%N) - $start" | bc)
   python3 "$HERE/grade.py" "$cdir" "$dir" "$took" > "$dir/result.txt" 2>&1
   printf '%-9s %-22s %-8s %5.0fs  %s\n' "$arm" "$2" "$(basename "$dir")" "$took" "$(tail -1 "$dir/result.txt")"
 }
-export -f trial; export HERE MODEL TOOLS
+export -f trial; export HERE MODEL
 
 for a in "${ARMS[@]}"; do for c in "${CASES[@]}"; do for n in $(seq 1 "$TRIALS"); do
   echo "$a $c $OUT/$a/$c/trial-$n"; done; done; done \

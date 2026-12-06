@@ -58,3 +58,16 @@ Both arms, 3 trials, then 6 more of the new arm on the two fixed cases. $4.07 in
 | Chaos: question short | 3 of 3 | 0 of 3 |
 
 `scripts/check-result.py` catches the missing colon, so that trial skipped step 8 or changed the lines after it. The replies don't show which: `--output-format json` keeps no tool calls.
+
+## December 6th, 2026, run 5: every tool in a jail, and step 8 checked from the tool calls
+
+Until now each session could run only reading, `git` and `python3`, and that refused commands in 17 of run 4's 27 trials, step 8's `cat ... | python3 check-result.py -` among them: the tests were judging the harness. Now a session has every tool, as a caller's agent does, inside a jail (`bwrap`) where only its trial folder can be written, and its tool calls are kept in `transcript.jsonl`. New check: `check-result.py` ran on the very lines returned and printed `FAILS: 0`. Both arms, three trials each: $1.65 ($0.89 the new arm), half run 4's cost.
+
+| Case | New | Baseline (old settle-question) |
+|---|---|---|
+| Unit | 2 of 2 tests (check-result 14 rows, grader 24 rows) | n/a |
+| Settled from quotes | 3 of 3 | 0 of 3 |
+| Settled from a tool | 2 of 3: one trial checked its lines, then returned a reworded `Source:` line | 0 of 3 |
+| Default | 3 of 3 | 0 of 3 |
+| Question, hard to undo | 3 of 3 | 0 of 3 |
+| Chaos: question short | 3 of 3 | 0 of 3 |

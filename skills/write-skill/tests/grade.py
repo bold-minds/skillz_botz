@@ -14,6 +14,9 @@ One check per requirement of write-skill's Out and Act, each failing when that r
   split                 a part another skill needs comes back as its own skill, and the revised skill names it
   ran it                write-skill ran the skill on the real case itself
   returned              the reply says where the skill and the output are, and each check's `FAILS:` line
+  checked               step 10: check-skill.py ran on each skill after its last change (that it passes is graded
+                        on the final files); step 11: each check script it wrote ran on the real case (tool calls
+                        in reply.jsonl). A shell write by a relative path after a `cd` isn't seen as a change.
   question              an open question comes back with a pick
   mutants               the written check script passes the right output and fails each broken copy of it, and
                         an emptied one; it runs in a read-only, offline sandbox
@@ -41,6 +44,8 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import transcript  # noqa: E402
 NOT_THE_SKILL = {"scripts", "tests", "evals"}
 TEXT = (".md", ".txt", ".html", ".json", ".yaml", ".yml")
 SANDBOX = ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/var/tmp",
@@ -124,6 +129,25 @@ if kind != "chaos":
     need = 1 + bool(scripts)
     got = len(re.findall(r"FAILS:\s*\d+", reply))
     check("returns each check's last line", got >= need, f"{got} `FAILS:` lines, want {need}")
+    # steps 10 and 11, from write-skill's tool calls, its subagents' included
+    calls = transcript.calls(os.path.join(trial, "reply.jsonl"))
+    # a change and a check are placed by (call, position in the command), so `cat > ... && check-skill.py` counts;
+    # the check's own result is graded above on the final files, so here it only has to have run after the change
+    for n in names:
+        changes, checks = [(-1, 0)], []
+        for i, (k, c, o) in enumerate(calls):
+            if k == "edit" and f"skill/{n}/" in c:
+                changes.append((i, 0))
+            elif k == "bash":
+                changes += [(i, m.end()) for m in re.finditer(
+                    r"(>|\bcp\b|\bmv\b|\btee\b)[^|;&\n]*skill/%s\b" % re.escape(n), c)]
+                if n in c and "check-skill.py" in c and re.search(r"^FAILS:\s*\d+", o, re.M):
+                    checks.append((i, c.rfind("check-skill.py")))
+        check(f"ran check-skill.py on {n} after its last change", any(p > max(changes) for p in checks))
+    for s in scripts:
+        b = os.path.basename(s)
+        check(f"ran its own check, {b}, on the real case",
+              any(k == "bash" and b in c and re.search(r"^FAILS:\s*\d+", o, re.M) for k, c, o in calls))
 
 if "question" in expect:
     q = expect["question"]

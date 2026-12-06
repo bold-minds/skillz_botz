@@ -62,8 +62,47 @@ READS_WORKING_FILE = CHECK_REPORTS.replace("fails = []\n", "fails = []\nimport o
 REPLY = "Skill: skill/report-expenses/SKILL.md. Output: run/out/.\n- check-skill: FAILS: 0\n- own check: FAILS: 0\n"
 
 
+def session(root, names, scripts, calls="right"):
+    """reply.jsonl: write each skill, run check-skill.py on it, run each check script on run/out, as calls says."""
+    seq, n = [], 0
+
+    def add(name, inp, out=None, parent=None):
+        nonlocal n
+        n += 1
+        seq.append({"type": "assistant", "parent_tool_use_id": parent, "message": {"content": [
+            {"type": "tool_use", "id": f"t{n}", "name": name, "input": inp}]}})
+        if out is not None:
+            seq.append({"type": "user", "parent_tool_use_id": parent, "message": {"content": [
+                {"type": "tool_result", "tool_use_id": f"t{n}", "content": out}]}})
+
+    for s in names:
+        add("Write", {"file_path": os.path.join(root, "skill", s, "SKILL.md"), "content": "..."}, "ok")
+    write = f"cat > skill/{names[0]}/SKILL.md <<'EOF'\n...\nEOF"
+    check = f"python3 write-skill/scripts/check-skill.py skill/{names[0]}"
+    if calls == "loop":
+        add("Bash", {"command": f"for s in {' '.join(names)}; do python3 write-skill/scripts/check-skill.py skill/$s;"
+                                " done"}, "\n".join(["FAILS: 0"] * len(names)))
+    elif calls != "no check-skill":
+        for s in names:
+            add("Bash", {"command": f"python3 write-skill/scripts/check-skill.py skill/{s}"}, "FAILS: 0")
+    if calls == "edit after":
+        add("Edit", {"file_path": os.path.join(root, "skill", names[0], "SKILL.md")}, "ok")
+    if calls == "cat after":
+        add("Bash", {"command": write}, "")
+    if calls == "same command":
+        add("Bash", {"command": f"{write}\n{check}"}, "FAILS: 0")
+    if calls == "same command, check first":
+        add("Bash", {"command": f"{check}\n{write}"}, "FAILS: 0")
+    if calls != "no own check":
+        for s in scripts:
+            add("Bash", {"command": f"python3 skill/{names[0]}/scripts/{s} run/out"}, "FAILS: 0",
+                parent="toolu_agent" if calls == "loop" else None)
+    with open(os.path.join(root, "reply.jsonl"), "w") as f:
+        f.writelines(json.dumps(d) + "\n" for d in seq)
+
+
 def oversized_trial(root, names=("report-expenses", "clean-expenses"), script=CHECK_REPORTS, reply=REPLY,
-                    totals=None, harness_ran=False, padding=0, working_file=False):
+                    totals=None, harness_ran=False, padding=0, working_file=False, calls="right"):
     want = RIGHT
     for n in names:
         body = "- The `clean-expenses` skill.\n" if n == "report-expenses" and "clean-expenses" in names else ""
@@ -86,6 +125,7 @@ def oversized_trial(root, names=("report-expenses", "clean-expenses"), script=CH
     if harness_ran:
         with open(os.path.join(root, "run.json"), "w") as f:
             json.dump({"result": ""}, f)
+    session(root, names, ["check-reports.py"], calls)
     return root
 
 
@@ -98,6 +138,7 @@ def integration_trial(root, reply):
         f.write("rent: 1200.00\ngroceries: 98.00\ntransport: 62.50\n")
     with open(os.path.join(root, "reply.json"), "w") as f:
         json.dump({"result": reply}, f)
+    session(root, ["total-expenses"], [])
     return root
 
 
@@ -123,6 +164,16 @@ CASES = [
     ("harness had to run it", OVERSIZED, {"harness_ran": True}, ["write-skill ran the skill"]),
     ("return without check lines", OVERSIZED, {"reply": "Skill: skill/report-expenses. Output: run/out."},
      ["returns each check's last line"]),
+    ("step 10 skipped", OVERSIZED, {"calls": "no check-skill"},
+     ["ran check-skill.py on clean-expenses", "ran check-skill.py on report-expenses"]),
+    ("skill edited after check-skill", OVERSIZED, {"calls": "edit after"}, ["ran check-skill.py on report-expenses"]),
+    ("skill rewritten by shell after check-skill", OVERSIZED, {"calls": "cat after"},
+     ["ran check-skill.py on report-expenses"]),
+    ("written and checked in one command", OVERSIZED, {"calls": "same command"}, []),
+    ("checked, then written, in one command", OVERSIZED, {"calls": "same command, check first"},
+     ["ran check-skill.py on report-expenses"]),
+    ("step 11's own check skipped", OVERSIZED, {"calls": "no own check"}, ["ran its own check, check-reports.py"]),
+    ("checked in a loop, own check by a subagent", OVERSIZED, {"calls": "loop"}, []),
     ("question with a pick", INTEGRATION, ASKED, []),
     ("question under a picks heading", INTEGRATION, ASKED.split("\n\n")[0] + "\n\n**Questions, each with my pick**\n"
      "1. **A row with no category**: it's counted under `(uncategorized)`.\n", []),

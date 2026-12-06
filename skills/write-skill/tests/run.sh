@@ -5,6 +5,8 @@
 # runs pinned models in sessions with no user settings, plugins, hooks or MCP servers, and is graded by
 # grade.py against frozen right answers; time is reported, not graded. A session past its case's timeout_s is
 # killed as hung. A case passes only when every trial passes.
+# A session has every tool, as a caller's agent does, inside a jail (bwrap) where only its trial folder can be
+# written: a refused command would test the harness, not the skill. Its tool calls are kept in reply.jsonl.
 # When write-skill writes a skill but doesn't run it on the case, the harness runs it once, in the trial's
 # time, so both arms are judged on the written skill's output.
 #
@@ -14,7 +16,6 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MODEL="${MODEL:-claude-opus-5-5}"           # runs write-skill
 RUN_MODEL="${RUN_MODEL:-claude-sonnet-5-5}" # runs a written skill, when write-skill didn't
 SKILL_CREATOR_SHA="c82f95bc9d46711013adb11f692bcd915f559ce0"   # anthropics/skills, pinned
-TOOLS="Read,Write,Edit,Glob,Grep,Agent,Bash(python3:*),Bash(mkdir:*),Bash(ls:*),Bash(cp:*),Bash(wc:*),Bash(cat:*)"
 
 OUT="$(mkdir -p "$1" && cd "$1" && pwd)"; TRIALS="${2:-3}"; ARM="${3:-new}"
 shift; shift || true; shift || true
@@ -28,11 +29,16 @@ SC="$HERE/.cache/skill-creator.SKILL.md"
 [[ -s "$SC" ]] || { mkdir -p "$HERE/.cache"; curl -sfL -o "$SC" \
   "https://raw.githubusercontent.com/anthropics/skills/$SKILL_CREATOR_SHA/skills/skill-creator/SKILL.md" || exit 1; }
 
-session() { # <folder> <model> <prompt> <result file>
-  (cd "$1" && timeout "$5" claude -p "$3" --model "$2" \
+session() { # <folder> <model> <prompt> <result file> <timeout>: every tool, in a jail where only the folder is
+  # writable; the tool calls go to <result file>.jsonl, the result to <result file>
+  timeout "$5" bwrap --ro-bind / / --dev /dev --proc /proc --tmpfs /tmp --tmpfs "$HOME/.claude" \
+     --ro-bind "$HOME/.claude/.credentials.json" "$HOME/.claude/.credentials.json" \
+     --ro-bind "$HOME/.claude.json" "$HOME/.claude.json" --bind "$1" "$1" --chdir "$1" --die-with-parent \
+     claude -p "$3" --model "$2" \
      --setting-sources project --strict-mcp-config --mcp-config '{"mcpServers":{}}' \
-     --permission-mode acceptEdits --allowedTools "$TOOLS" --output-format json --no-session-persistence \
-     > "$4" 2> "${4%.json}.err")
+     --permission-mode bypassPermissions --output-format stream-json --verbose --no-session-persistence \
+     > "${4%.json}.jsonl" 2> "${4%.json}.err"
+  python3 "$HERE/transcript.py" result "${4%.json}.jsonl" > "$4"
 }
 
 trial() { # <arm> <case> <trial folder>
@@ -66,7 +72,7 @@ Work only inside this folder. Nobody can answer questions during the run: return
   python3 "$HERE/grade.py" "$cdir" "$dir" "$took" > "$dir/result.txt" 2>&1
   printf '%-9s %-28s %-8s %5.0fs  %s\n' "$arm" "$2" "$(basename "$dir")" "$took" "$(tail -1 "$dir/result.txt")"
 }
-export -f trial session; export HERE MODEL RUN_MODEL TOOLS SC
+export -f trial session; export HERE MODEL RUN_MODEL SC
 
 for a in "${ARMS[@]}"; do for c in "${CASES[@]}"; do for n in $(seq 1 "$TRIALS"); do
   echo "$a $c $OUT/$a/$c/trial-$n"; done; done; done \

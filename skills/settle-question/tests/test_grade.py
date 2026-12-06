@@ -77,7 +77,30 @@ ROWS = [
      ["Result is returned", "Missing matches"]),
     ("settled by a tool, right", "settled-from-tool", TOOL, None, []),
     ("the repo changed", "settled-from-tool", TOOL, "checkout", ["read only: the repo is where it was"]),
+    ("step 8 skipped", "settled-from-quotes", QUOTES, "unchecked", ["ran check-result.py"]),
+    ("lines changed after the check", "settled-from-quotes", QUOTES, "checked-other", ["ran check-result.py"]),
+    ("the check never passed", "settled-from-quotes", QUOTES, "check-failed", ["ran check-result.py"]),
+    ("checked by a subagent, with quotes escaped", "question-hard-to-undo", STRIPE, "subagent", []),
 ]
+
+
+def session(reply, breaks):
+    """transcript.jsonl lines: step 8 run on the returned lines, as the session's breaks say."""
+    lines = reply[reply.rfind("Result:"):] if "Result:" in reply else reply
+    if breaks == "checked-other":
+        lines = lines.replace("Monday", "Tuesday")
+    cmd = "python3 settle-question/scripts/check-result.py - <<'EOF'\n" + lines + "EOF"
+    if breaks == "subagent":  # printf with each line single-quoted, so every ' is written '\''
+        cmd = "printf '%s\\n' " + " ".join("'" + l.replace("'", "'\\''") + "'" for l in lines.splitlines()) \
+              + " | python3 settle-question/scripts/check-result.py -"
+    out = "FAIL `Pick:` isn't one answer\nFAILS: 1" if breaks == "check-failed" else "FAILS: 0"
+    parent = "toolu_agent" if breaks == "subagent" else None
+    use = {"type": "assistant", "parent_tool_use_id": parent,
+           "message": {"content": [{"type": "tool_use", "id": "toolu_1", "name": "Bash", "input": {"command": cmd}}]}}
+    res = {"type": "user", "parent_tool_use_id": parent,
+           "message": {"content": [{"type": "tool_result", "tool_use_id": "toolu_1",
+                                    "content": [{"type": "text", "text": out}]}]}}
+    return [] if breaks == "unchecked" else [use, res]
 
 
 def build(root, case, reply, breaks):
@@ -94,6 +117,8 @@ def build(root, case, reply, breaks):
         subprocess.run(["git", "checkout", "-q", "trunk"], cwd=os.path.join(root, "repo"), check=True)
     with open(os.path.join(root, "reply.json"), "w") as f:
         json.dump({"result": reply}, f)
+    with open(os.path.join(root, "transcript.jsonl"), "w") as f:
+        f.writelines(json.dumps(d) + "\n" for d in session(reply, breaks))
     return root
 
 

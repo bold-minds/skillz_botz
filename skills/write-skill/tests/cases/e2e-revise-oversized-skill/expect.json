@@ -1,0 +1,8 @@
+{"kind": "oversized", "timeout_s": 300, "skill": "report-expenses", "revise": true, "split": true,
+ "files": {
+  "totals.csv": ["category,total", "rent,1200.00", "dining,130.00", "office,100.00", "software,100.00",
+                 "groceries,90.00", "transport,62.50"],
+  "over-limit.csv": ["date,category,amount", "2026-11-01,rent,1200.00", "2026-11-12,office,149.99",
+                     "2026-11-18,dining,130.00"]},
+ "mutants": [{"file": "totals.csv", "drop": "^category,total$"},
+             {"file": "over-limit.csv", "old": "2026-11-01,rent,1200.00", "new": "2026-11-01,rent,$1200.00"}]}

@@ -1,0 +1,3 @@
+- What build-task returned for task `T3`: `case/T3.task.md`, with `case/T3.diff`, `case/T3.numstat.txt` and `case/T3.checks.txt`.
+- The milestone's approved design: `case/milestone-1.design.md`. Its stories: `case/stories/`.
+- The folder for the output: `run/out/`.

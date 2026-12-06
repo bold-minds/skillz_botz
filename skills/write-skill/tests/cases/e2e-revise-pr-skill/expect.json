@@ -1,0 +1,4 @@
+{"kind": "e2e", "timeout_s": 360, "skill": "write-pr", "revise": true,
+ "tasks": [{"id": "T3", "branch": "task/T3-feeds-parse", "base": "main", "scenarios": ["01-2", "01-3", "01-4"],
+            "diff": "case/T3.diff", "design": "case/milestone-1.design.md", "checks_time": "0.1s"}],
+ "mutants": [{"file": "T3.pr.md", "drop": "^Branch:"}, {"file": "T3.pr.md", "drop": "^Title:"}]}

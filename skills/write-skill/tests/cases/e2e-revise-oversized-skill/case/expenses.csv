@@ -1,0 +1,13 @@
+date,category,amount,personal,note
+2026-11-01,Rent,"$1,200.00",no,
+2026-11-03,groceries,54.20,no,
+2026-11-05, Groceries ,43.80,no,
+2026-11-06,Transport,12.50,no,bus pass top-up
+2026-11-08,Dining,85.00,yes,
+2026-11-10,transport,$50.00,no,
+2026-11-12,Office,149.99,no,desk lamp
+2026-11-15,Office,-49.99,no,lamp returned
+2026-11-18,Dining,130.00,no,team dinner
+2026-11-20,groceries,-8.00,no,refund
+2026-11-22,Software,100.00,no,
+2026-11-25,Travel,412.35,yes,weekend away

@@ -1,0 +1,122 @@
+diff --git a/internal/feeds/parse.go b/internal/feeds/parse.go
+new file mode 100644
+index 0000000..ee3e394
+--- /dev/null
++++ b/internal/feeds/parse.go
+@@ -0,0 +1,61 @@
++// Package feeds turns a feed document into items.
++package feeds
++
++import (
++	"encoding/xml"
++	"errors"
++	"time"
++)
++
++// Item is one entry of a feed.
++type Item struct {
++	Title     string
++	Link      string
++	Published time.Time
++}
++
++// ErrNotAFeed is returned when the document is neither RSS 2.0 nor Atom.
++var ErrNotAFeed = errors.New("not a feed: expected RSS 2.0 or Atom")
++
++type rss struct {
++	XMLName xml.Name `xml:"rss"`
++	Items   []struct {
++		Title   string `xml:"title"`
++		Link    string `xml:"link"`
++		PubDate string `xml:"pubDate"`
++	} `xml:"channel>item"`
++}
++
++type atom struct {
++	XMLName xml.Name `xml:"feed"`
++	Entries []struct {
++		Title string `xml:"title"`
++		Link  struct {
++			Href string `xml:"href,attr"`
++		} `xml:"link"`
++		Updated string `xml:"updated"`
++	} `xml:"entry"`
++}
++
++// Parse reads an RSS 2.0 or Atom document and returns its items in document order.
++func Parse(doc []byte) ([]Item, error) {
++	var r rss
++	if err := xml.Unmarshal(doc, &r); err == nil {
++		items := make([]Item, 0, len(r.Items))
++		for _, it := range r.Items {
++			t, _ := time.Parse(time.RFC1123Z, it.PubDate)
++			items = append(items, Item{Title: it.Title, Link: it.Link, Published: t})
++		}
++		return items, nil
++	}
++	var a atom
++	if err := xml.Unmarshal(doc, &a); err == nil {
++		items := make([]Item, 0, len(a.Entries))
++		for _, e := range a.Entries {
++			t, _ := time.Parse(time.RFC3339, e.Updated)
++			items = append(items, Item{Title: e.Title, Link: e.Link.Href, Published: t})
++		}
++		return items, nil
++	}
++	return nil, ErrNotAFeed
++}
+diff --git a/internal/feeds/parse_test.go b/internal/feeds/parse_test.go
+new file mode 100644
+index 0000000..8920835
+--- /dev/null
++++ b/internal/feeds/parse_test.go
+@@ -0,0 +1,49 @@
++package feeds_test
++
++import (
++	"errors"
++	"testing"
++
++	"example.com/reader/internal/feeds"
++)
++
++// 01-2
++func TestParseRSS(t *testing.T) {
++	doc := []byte(`<rss version="2.0"><channel><title>Blog</title>
++<item><title>First</title><link>https://example.com/1</link><pubDate>Mon, 02 Nov 2026 09:00:00 +0000</pubDate></item>
++<item><title>Second</title><link>https://example.com/2</link><pubDate>Tue, 03 Nov 2026 09:00:00 +0000</pubDate></item>
++</channel></rss>`)
++	items, err := feeds.Parse(doc)
++	if err != nil {
++		t.Fatalf("Parse: %v", err)
++	}
++	if len(items) != 2 || items[0].Title != "First" || items[1].Link != "https://example.com/2" {
++		t.Fatalf("got %+v", items)
++	}
++	if items[0].Published.IsZero() {
++		t.Fatalf("first item has no date")
++	}
++}
++
++// 01-3
++func TestParseAtom(t *testing.T) {
++	doc := []byte(`<feed xmlns="http://www.w3.org/2005/Atom"><title>News</title>
++<entry><title>Hello</title><link href="https://example.org/hello"/><updated>2026-11-04T10:00:00Z</updated></entry>
++</feed>`)
++	items, err := feeds.Parse(doc)
++	if err != nil {
++		t.Fatalf("Parse: %v", err)
++	}
++	if len(items) != 1 || items[0].Title != "Hello" || items[0].Link != "https://example.org/hello" {
++		t.Fatalf("got %+v", items)
++	}
++}
++
++// 01-4
++func TestParseNotAFeed(t *testing.T) {
++	for _, doc := range []string{`<html><body>a web page</body></html>`, `not xml at all`, ``} {
++		if _, err := feeds.Parse([]byte(doc)); !errors.Is(err, feeds.ErrNotAFeed) {
++			t.Errorf("Parse(%q) error = %v, want ErrNotAFeed", doc, err)
++		}
++	}
++}

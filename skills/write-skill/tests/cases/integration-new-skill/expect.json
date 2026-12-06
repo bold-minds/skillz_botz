@@ -1,0 +1,3 @@
+{"kind": "integration", "timeout_s": 180,
+ "totals": [["rent", 1200.00], ["groceries", 98.00], ["transport", 62.50]],
+ "question": {"about": "(blank|empty|missing|no|without( a)?)\\s+categor", "pick": "\\b(pick|picked|chose|default|assum)"}}

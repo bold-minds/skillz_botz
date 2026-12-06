@@ -1,45 +1,43 @@
 ---
 name: write-skill
-description: Write, revise, split or review a skill as a function, inputs in and output back to its caller, using skill-creator plus this skill's rules for skills. Use whenever a skill is created or changed, including skills made in an app's skill editor.
+description: Write, revise, split or review a skill as a function whose output, in a fixed format, the next step reads; at most 600 words; proven on a real case. Use whenever a skill is created or changed.
 ---
 
 # Write skill
 
 ## In
-- What the skill must do: the work it does, for what kind of work, and when it is used.
-- The skill being revised, split or reviewed, if there is one: its full text.
-- The `skill-creator` and `skillz:check-work` skills, each in full.
+- What the skill must do, for what kind of work, and when it is used.
+- The skill being revised, split or reviewed, if any: its full text.
+- In a chain of skills: the step before's `## Out` and the step after's `## In`, as written.
+- A real case: inputs of the kind its caller gives, and a folder for the output.
+- The `skill-creator` skill.
 
 ## Out
-- `<skills folder>/<name>/SKILL.md`, checked by `skillz:check-work`, returned to the caller.
-- This skill's Think answers, one line per question, each saying what it led the skill to do, if anything, kept apart from the work, returned to the caller.
+- `<skills folder>/<name>/SKILL.md`: at most 600 words, reference files counted in.
+- `<name>/scripts/check-<output>.py`, when a script can check what the next step needs: `python3 check-<output>.py <output folder>` prints each FAIL, then `FAILS: <n>`.
+- The skill's output on the real case, in the folder given.
+- Returned: where both are, and each check's last line.
 
 ## Think
-- Is this one job that comes out excellent and complete, and does any part need splitting off?
-- What does the skill take in, and what must each input contain for the skill to do its job?
-- What does it return to its caller, and where does it write it?
-- What should the model ask itself while doing the work?
-- What does it do, step by step?
-- Would any step be misread without its reason?
-- What does each step cost to run? Which steps can a smaller model or lower effort do well? Which can run at the same time? What is the least context each step needs?
-- Is this skill universal, or for one kind of work? Does every line fit that scope, with no person, project or date, and nothing narrower than the skill is meant for?
-- Does it name any skill it doesn't use?
-- Is every line needed for the skill to work, or plainly expected?
+- Is this one job, small enough to come out right in one go?
+- In a chain: does `## In` take the step before's `## Out` as written, and does `## Out` give what the next `## In` asks?
+- Which steps fit a smaller model or can run at once, and what least context does each need?
+- Is every line needed, in scope, with no person, project or date?
 
 ## Act
-1. Check each input against `## In` before anything else. If what the skill must do doesn't say the work, the kind of work and when it is used, or `skill-creator` or `skillz:check-work` is missing, return to the caller exactly which input is missing or short and what it must contain.
-2. Load `skill-creator` and follow it. Where it differs from these steps, these win.
-3. When revising, splitting or reviewing, read the existing skill first and keep its `name`.
-4. Decide the skill's scope: universal, or one kind of work. Write the frontmatter: `name`, and a `description` saying what the skill does and when to use it, across that whole scope. Name the skill `[action]-[object]`, two words, even when the plugin's name matches the object.
-   - A skill holds as much as its job needs to come out excellent and complete; the number of steps doesn't matter.
-   - Split a part into its own skill only when it needs a different model or a fresh context, can run alongside the rest, is used by another skill too, or needs an approval or check between it and the rest.
-   - Keep the skill file under about 500 lines. Past that, move detail into reference files the skill loads when needed.
-5. Write the skill as a function. Whoever runs it is its caller, a person or another skill, and the skill reads the same either way. Call them "the caller".
-   - `## In`: its parameters. Each input and what it must contain for the skill to do its job, not a file name, location or source. A default value for an input is fine. Name a skill only when this skill uses it, and list it here. Never name a caller.
-   - `## Out`: what it returns to its caller, and where it writes it. Return the skill's Think answers to the caller, one line per question, kept apart from the work. Each answer says what it led the skill to do, if anything, so a reviewer can check the work did it.
-   - Make its first Act step check its inputs against `## In`. When one is missing or falls short, the skill hands off to the skill that makes it, or returns to its caller exactly what's missing and what it must contain.
-   - A question that needs deciding goes back to the caller, with a pick. So does anything that needs approval: the skill returns its work, and what follows approval is the caller's to do.
-6. Write `## Think`: the questions the model asks itself. They stay out of the work.
-7. Write `## Act`: short imperative steps, in order. Say what to do. Add a why only where a step would be misread without it. For each subagent the skill starts, name the smallest model and effort that does the job well, and the inputs it gets. Start independent steps at the same time.
-8. Run `skillz:check-work` against `skill-creator` and this skill, with this skill's Think answers; it starts its own fresh subagent. Fix the misses once, re-check once, and return any misses still left to the caller with the skill, instead of looping.
-9. Return the skill, and this skill's Think answers apart from it, to the caller.
+1. Check each input against `## In`. If one is missing or short, write nothing; return which and what it must contain.
+2. Load `skill-creator` for layout and description, not its test cases or benchmarks. These steps win.
+3. Revising, splitting or reviewing: read the skill first; keep its `name`.
+4. Frontmatter: `name` as `[action]-[object]`; a `description` of what it does and when to use it.
+5. One job, in as few words as it needs, at most 600 with references. Past that, split off a part that stands alone, or move a fixed format into a script. Split also when a part needs another model or fresh context, can run alongside, serves another skill, or needs an approval between.
+6. Write it as a function; whoever runs it is "the caller".
+   - `## In`: each input and what it must contain, not where it comes from. For another skill's output, name that skill and output. Name only skills it uses, never a caller.
+   - `## Out`: what it returns, where, and its exact headings and line forms.
+   - The first Act step checks inputs against `## In`, handing a missing one to the skill that makes it or returning what's missing.
+   - Questions go back to the caller with a pick, and so does anything needing approval.
+7. `## Think`: questions the model asks itself while working; their answers aren't returned.
+8. `## Act`: short imperative steps, a why only where one would be misread. Name each subagent's smallest good model, effort and inputs. Start independent steps together.
+9. Where a script can check what the next step needs, write it in `scripts/` and have the skill run it until it passes. No AI judges or graded test cases; chains are proven end to end by script.
+10. Run `python3 <this SKILL.md's folder>/scripts/check-skill.py <the skill's folder>`; fix until `FAILS: 0`.
+11. Run the skill once on the real case in a fresh subagent given only its `## In`, then its own check. Don't rerun; shortfalls go to the caller.
+12. Return what `## Out` says.

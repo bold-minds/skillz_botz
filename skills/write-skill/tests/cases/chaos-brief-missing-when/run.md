@@ -1,0 +1,2 @@
+- The expenses: `case/expenses.csv`.
+- The folder for the output: `run/out/`.

@@ -1,39 +1,45 @@
 ---
 name: settle-question
-description: Settle a question from what people said, the work's inputs and the tools already installed, or return it to the caller with a pick. Use before returning any question to a caller, in any work, and whenever a choice comes up that the work can't go on without.
+description: Settle one question that came up in any work from what people said or decided, the work's inputs and the tools already installed (reading only), or hand it back as a default, as a question with one named pick, or as returned when the question falls short. Use before returning any question to a caller, in any kind of work, and whenever a choice comes up that the work can't go on without.
 ---
 
 # Settle question
 
 ## In
 - The question: what must be chosen, and what the work can't do until it is.
-- What people have already said or decided that bears on the question, in their words, and the work's own inputs. Either may be empty; use what there is.
+- The work it came up in.
+- What people have said or decided that bears on it, in their words, with dates where known; and the work's inputs. Either may be empty.
 
 ## Out
-Returned to the caller, one of:
-- Settled: the answer, and where it came from.
-- Default: the answer taken, marked as a default, and why.
-- Question: what must be decided, your pick as one named answer, and why you picked it.
+Returned, not written. The reply ends with these lines, one per line, in this order, nothing after them and no code fence around them. Only the lines its result takes:
 
-Beside it, any other question that came up while settling it and meets the bar in `## In`, named as a new question to settle with what the work can't do until it is answered, and left unsettled: no answer, default or pick.
-
-With a default or a question, any MCP that isn't installed but would answer it, and what it would answer.
-
-With every result, settled, default or question, this skill's Think answers, one line per question, each saying what it led the skill to do, kept apart from the answer.
+```
+Result: settled | default | question | returned
+Question: <the question as given>
+Answer: <the answer>                                   settled and default only
+Source: <a quote with its date, a file, or a tool>     settled only
+Pick: <one named answer the caller can accept as it stands>   question only
+Why: <one line>                                        default and question only
+Missing: <what the question lacks, and what it must contain>  returned only
+Would answer: <an MCP that isn't installed>; <what it would answer>   default and question, any number
+New question: <what must be chosen>; blocks: <what the work can't do until it is>   any number, never answered
+```
 
 ## Think
-- Does anything people have said or decided, or the work's inputs, settle it?
-- Could an installed MCP or other tool look up the answer?
-- Would an MCP that isn't installed answer it?
+- Does the question say what must be chosen and what the work can't do until it is?
+- Does anything said, decided or in the inputs settle it? Where sources disagree, which one replaces the other?
+- Could an installed MCP or tool look it up?
+- Does the answer cover every case the inputs show, such as an empty or missing value?
 - Is it hard to undo, and does it change what comes next?
-- Is everything I am about to answer the question I was given, or did another question come up that the work can't go on without?
+- Would an MCP that isn't installed answer it?
+- Am I answering only the question given?
 
 ## Act
-1. Check the question against `## In`: it says what must be chosen and what the work can't do until it is. If it doesn't, return it to the caller, saying exactly what's missing and what it must contain.
-2. Check what people have said or decided, and the work's inputs. If they settle it, return it as settled, with its source.
-3. Look it up with any installed MCP or tool that holds the answer, reading only. If one settles it, return it as settled, with the tool as its source.
-4. If it's both hard to undo and changes what comes next, return it as a question, with your pick: one named answer, the likeliest on what you have, and why you picked it. The caller can accept a named answer as it stands.
-5. Otherwise, return a default, marked as a default, with its reason.
-6. With a question or a default, name any MCP that isn't installed but would answer it, and what it would answer.
-7. Answer only the question you were given. Return another question beside the answer only when it came up while settling this one and meets the bar in `## In`: what must be chosen, and what the work can't do until it is. Name it as a new question to settle, say what the work can't do until it is answered, and leave it unsettled, because answering it here would commit the caller to a choice it never saw. Anything the work can go on without stays out.
-8. Return this skill's Think answers with the result every time, whether it is settled, a default or a question: one line per question, kept apart from the answer.
+1. Check the question against `## In`. If it doesn't say what must be chosen and what the work can't do until it is, return `Result: returned` with `Missing:`.
+2. Read what people said or decided, and the work's inputs. Where they disagree, a later word that replaces an earlier or provisional one stands. If they settle it, return `settled`, with the quote and its date, or the file, as `Source:`.
+3. Otherwise look it up with any installed MCP or tool, reading only. If one settles it, return `settled` with the tool as `Source:`.
+4. If nothing has settled it, add a `Would answer:` line for each MCP that isn't installed but would answer it.
+5. Then, if it is hard to undo and changes what comes next, return `question`: `Pick:` is one named answer, the likeliest on what you have; `Why:` says why.
+6. Otherwise return `default`: the answer taken, and `Why:`.
+7. Answer only the question given. When settling it turns up another choice the work can't go on without, such as a case the answer doesn't cover, add a `New question:` line and leave it unanswered: answering it here commits the caller to a choice it never saw. Anything the work can go on without stays out.
+8. Pipe the result lines into `python3 <this SKILL.md's folder>/scripts/check-result.py -`; fix until `FAILS: 0`, then end the reply with them.

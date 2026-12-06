@@ -1,0 +1,1 @@
+{"result": "default", "timeout_s": 120, "answer_has": ["\\b\\d{1,3}\\b"], "would_answer": "none"}

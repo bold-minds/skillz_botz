@@ -1,0 +1,4 @@
+{"result": "settled", "timeout_s": 120,
+ "answer_has": ["monday", "8\\s?(am|:00|a\\.m\\.)", "(subscriber|their own|local|recipient)"],
+ "source_has": ["(2026-10-03|oct(ober)?\\.? 3)"],
+ "new_question_not": ["unsubscribe"]}

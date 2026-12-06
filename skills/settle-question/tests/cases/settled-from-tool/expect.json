@@ -1,0 +1,2 @@
+{"result": "settled", "timeout_s": 120, "answer_has": ["\\btrunk\\b"], "source_has": ["\\bgit\\b"],
+ "repo": ["export-command", "4"]}

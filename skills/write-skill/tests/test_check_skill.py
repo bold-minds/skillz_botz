@@ -53,6 +53,14 @@ def build(root, skill=GOOD, name="total-expenses", extra=None, script=CHECK_SCRI
 # (case, how to build it, a word the one expected fail must hold); None: no fails
 CASES = [
     ("good skill", {}, None),
+    ("good skill beside a case of its own", {"extra": {"tests/cases/office/case/said.md": '# What people said about Harbour Office\n- "Split the taxi fares by team"\n'}}, None),
+    ("a case's app name in SKILL.md", {"skill": GOOD.replace("2. Sum the amounts", "2. As for Harbour Office, sum the amounts"),
+                                      "extra": {"tests/cases/office/case/said.md": "# What people said about Harbour Office\n"}}, "from a test case"),
+    ("a case's quoted phrase in SKILL.md", {"skill": GOOD.replace("3. Write", "3. Split the taxi fares by team, then write"),
+                                           "extra": {"tests/cases/office/case/said.md": '- "Split the taxi fares by team"\n'}}, "from a test case"),
+    ("a phrase the contract gives as form wording", {"skill": GOOD.replace("3. Write", "3. Under Largest First, write"),
+                                                    "extra": {"tests/cases/office/case/totals.md": "## Largest First\n",
+                                                              "tests/contract.md": "# contract\n\nfrom the office case\n\n## Writes\n- `## Largest First`\n"}}, None),
     ("name isn't the folder's", {"name": "sum-expenses"}, "folder's name"),
     ("name isn't action-object", {"skill": GOOD.replace("name: total-expenses", "name: totals"), "name": "totals"}, "two words"),
     ("no description", {"skill": GOOD.replace("description: Total a CSV", "descr: Total a CSV")}, "description"),

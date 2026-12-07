@@ -29,7 +29,7 @@ description: Write, revise, split or review a skill as a function whose output, 
 2. Load `skill-creator` for layout and description, not its test cases or benchmarks. These steps win.
 3. Revising, splitting or reviewing: read the skill first; keep its `name`.
 4. Frontmatter: `name` as `[action]-[object]`; a `description` of what it does and when to use it.
-5. One job, in as few words as it needs; keep only what the model wouldn't do unasked; move a fixed format into a script. Split off a part that stands alone, needs another model or fresh context, can run alongside, serves another skill, or needs an approval between.
+5. One job, in as few words as it needs; keep only what the model wouldn't do unasked; move a fixed format into a script. Split off a part that stands alone, needs another model or fresh context, can run alongside, serves another skill, or needs an approval between. Write for every case the skill will meet: no name, phrase or example taken from the real case or a test case, and no fixed list of things the output must always hold; what the output holds comes from the caller's inputs.
 6. Write it as a function; whoever runs it is "the caller".
    - `## In`: each input and what it must contain, not where it comes from. For another skill's output, name that skill and output. Name only skills it uses, never a caller.
    - `## Out`: what it returns, where, and its exact headings and line forms.

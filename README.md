@@ -12,6 +12,54 @@ How to write skills and run them well, plus the two skills that bracket any piec
 
 `write-skill` also needs Anthropic's `skill-creator` skill, installed separately.
 
+## Tested like code
+
+A skill's rules are checked by Python, never by a model grading a model.
+
+- `scripts/check-*.py` checks the shape of what a skill writes and prints each FAIL, then `FAILS: <n>`. `write-skill` has `check-skill.py`; `settle-question` has `check-result.py`.
+- `tests/grade.py` grades saved model trials: one check per requirement of the skill's Out and Act, each failing only when that requirement breaks.
+- `tests/baseline/` holds a frozen copy of the old skill. When the tests change, it runs too and must fail, or the suite could not catch a regression.
+- Unit tests prove the checkers and the grader on fake trials. No model, no cost:
+
+  ```
+  python3 -m unittest discover -s skills/write-skill/tests
+  python3 -m unittest discover -s skills/settle-question/tests
+  ```
+
+- Model trials run through `tests/run.sh`, pinned models, every session jailed to its trial folder. They cost money, so they run on a change, not in CI. Each run's results and cost are in `tests/RESULTS.md`.
+
+| Skill | Unit tests | Model trials |
+|---|---|---|
+| `write-skill` | yes | yes, graded by `grade.py` |
+| `settle-question` | yes | yes, graded by `grade.py` |
+| `check-work` | none | eval cases in `evals/` (the `claude plugin eval` format), graded by a model |
+| `capture-intent` | none yet | none yet |
+| `check-evidence` | none yet | none yet |
+
+CI runs `claude plugin validate --strict .` and both unit suites on every push to `main` and every pull request.
+
+## Example
+
+Ask for a skill and give it a real case:
+
+```
+Use write-skill. The skill: total a CSV of expenses by category, one line per
+category with its total, largest first. Real case: expenses.csv. Output to out/.
+```
+
+What comes back, illustrative:
+
+```
+Skill: skills/total-expenses/SKILL.md
+Check: skills/total-expenses/scripts/check-totals.py
+Output: out/totals.md
+check-skill.py: FAILS: 0
+check-totals.py on out/: FAILS: 0
+Question: row 14 has no category. Pick: "uncategorised".
+```
+
+The skill has `## In`, `## Out`, `## Think` and `## Act`; it was run on the real case before it came back, and both checks ran on the final files.
+
 ## Install
 
 ```

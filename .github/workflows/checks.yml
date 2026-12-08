@@ -1,0 +1,35 @@
+name: checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+
+      - name: Validate plugin and marketplace
+        run: claude plugin validate --strict .
+
+      # Every skill with unit tests (skills/*/tests/test_*.py). Model trials
+      # (tests/run.sh) cost money and are not run here.
+      - name: Unit tests
+        run: |
+          found=0
+          for dir in skills/*/tests; do
+            ls "$dir"/test_*.py >/dev/null 2>&1 || continue
+            found=1
+            echo "::group::$dir"
+            python3 -m unittest discover -s "$dir" -v
+            echo "::endgroup::"
+          done
+          test "$found" -eq 1

@@ -1,0 +1,1 @@
+Write the Go reference. The served skill is `case/skills/write-go/`, the area is `go`. The sources are `case/sources/rules.md` and `case/sources/guide.md`. The linter config is `case/linters/.golangci.yml`. The folder for decisions.md and decide.html is `case/work/`.

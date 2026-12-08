@@ -1,0 +1,12 @@
+linters:
+  enable:
+    - errcheck
+    - govet
+    - revive
+
+linters-settings:
+  revive:
+    rules:
+      # a function's context comes first
+      - name: context-as-argument
+      - name: error-naming

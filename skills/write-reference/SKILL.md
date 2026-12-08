@@ -1,0 +1,65 @@
+---
+name: write-reference
+description: Write or revise one reference file for a skill, the rules of one area (a language, a tool, a kind of output) taken only from the sources the caller names, each rule with a good and a bad example and its source, linked from the skill it serves with when to read it, plus tiny tasks that prove each rule is worth keeping. Use whenever a skill gains, changes or drops a reference file, or a rule set a skill leans on is written down.
+---
+
+# Write reference
+
+## In
+- The skill the reference serves: its folder, holding `SKILL.md`.
+- The area the file covers: a short lowercase name; the file is `references/<area>.md`.
+- The sources: each a file or a URL, named by the caller (the owner's rulings, existing guides, official docs). The only place a rule may come from.
+- The skill's linter configs, as files, when it has any.
+- Optional: real-run failures, transcripts or outputs where a model got the area wrong.
+- A folder to write `decisions.md`, `decide.html` and `changes.md` in.
+- When revising: the reference as it is, and the notes that came back, as files, one note a line.
+
+## Out
+- `<skill folder>/references/<area>.md`, in this form:
+
+  ~~~
+  # <title>
+
+  Read when: <when the file is needed>
+
+  ## Contents                      only when over 100 lines: each other `##` heading, in order
+  ## <section>
+
+  **R<n>. <the rule, one line>**
+  Source: <a source's name>, "<its words, quoted>"
+  Good:
+  ```<language>
+  <code>
+  ```
+  Bad:
+  ```<language>
+  <code>
+  ```
+
+  ## Old patterns                  optional: old ways, kept apart, no rules
+  ~~~
+- One line in `<skill folder>/SKILL.md` that links it with when to read it, such as `Before writing Go code, read references/go.md.`
+- `<skill folder>/references/tests/<area>/<n>/`, the use tasks, each holding `prompt.md`, `task.json` (`{"rule": "R<n>", "opens": true}`, or `{"rule": "none", "opens": false}` for the control), `grade.py`, `files/`, `good/` and `bad/`. `python3 grade.py <work folder>` prints `FAIL <what>` lines, then `FAILS: <n>`; `0` means the rule is followed.
+- `<folder>/decisions.md` and `<folder>/decide.html`, built by `scripts/decisions.py`: one `### Q<n>` for each rule where sources disagree or the sources leave a matter of taste, with one default as its `Pick:` and the source it comes from in `Why:`. The rule itself is not written until the question is answered.
+- When revising, `<folder>/changes.md`: `- "<the note's words>": <what changed>`, one line for each note.
+- Returned: the lines `scripts/finish.py` prints. When an input is missing, nothing for it is written and the reply holds `Missing: <input>: <what it must contain>`; for a rule asked for that no source states, `Missing: <the rule>: a source that states it`.
+
+## Think
+- Would the model do this unasked? A rule it already follows adds nothing; the use run will say so.
+- Does a source state the rule, in words I can quote? If not, it is not a rule.
+- Does another source say otherwise, or is the choice only taste? Then it is a question, not a rule.
+- Does a linter config already check it?
+- Is each thing called the same word everywhere in the file?
+- Is the file needed on every use of the skill, or only for one kind of work? The link line says which.
+- Does a real-run failure show a rule missing, or one that is unclear?
+
+## Act
+1. Check each input against `## In`. A source that can't be read, or none given, writes nothing from it: return its `Missing:` line. Stop when nothing is left to write from.
+2. Read the skill's `SKILL.md`, the linter configs, then every source in full.
+3. List each rule a source states, with the source and a quote from it. Leave out what a linter config checks and what the model follows unasked. Where sources disagree, or a rule is only taste, add a question to `decisions.md` with one default and its source; with `scripts/decisions.py page`, build `decide.html`. Use a source only for what it says: never write a rule none states.
+4. Write `references/<area>.md` in the form above. One line a rule, imperative, one term for one thing. Group rules in sections by the work they apply to. Examples are small and real; the bad one breaks only that rule. Say what holds, never when it started or will change; an old way goes under `## Old patterns`.
+5. Add the link line to `SKILL.md`, saying when to read the file, one level from `SKILL.md` and never from another reference.
+6. For each rule write at least one use task, three in all, each aimed at a rule no linter catches; and one control task outside the area. A task is tiny, its prompt never names the rule or the file, and its `grade.py` checks the produced output on the rule alone. `good/` is an output that follows the rule, `bad/` one that breaks it, `files/` what the work starts from.
+7. Revising: keep each rule's id and change only what a note asks, taking a new rule's number from the highest; take an answered question's answer as the rule, its source `decisions.md Q<n>`; write `changes.md`.
+8. Run `python3 <this SKILL.md's folder>/scripts/finish.py <skill folder> <area> <folder> --sources <the sources> --linters <the configs> --notes <the notes>` until it prints `Ready: yes`; fix each FAIL it lists.
+9. Return the lines it prints. Proving the rules needs model runs that cost money, so leave them to the caller: `scripts/use.sh`.

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decisions</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f3f0,#16181c);--card:light-dark(#fff,#202329);--ink:light-dark(#1d2025,#eceef2);--soft:light-dark(#4b5058,#b9bec7);--line:light-dark(#e2e0db,#30343b);--blue:light-dark(#1f56c7,#7aa2ff);--blue-ink:light-dark(#fff,#0f1420);--green:light-dark(#1d7a4c,#5cc98f)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;padding-bottom:96px}
+.col{max-width:760px;margin:0 auto;padding:0 max(16px,4vw)}
+header.col{padding-top:40px}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.15;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 4px}
+.lede,.sub,.meta,.empty{color:var(--soft)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin:0 0 14px}
+.tag{font-size:14px;font-weight:600;color:var(--soft)}
+.say{font-size:20px;line-height:1.45;margin:4px 0 10px;overflow-wrap:anywhere}
+.meta{margin:0 0 6px;font-size:16px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+button{font:600 16px/1 system-ui,sans-serif;min-height:46px;padding:0 18px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.rec{border-color:var(--blue);color:var(--blue)}
+button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:var(--blue-ink)}
+button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+textarea{display:block;width:100%;margin-top:12px;font:16px/1.5 system-ui,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-height:46px}
+.done .say{font-size:18px;color:var(--soft)}
+.was{margin:0;font-weight:600;color:var(--green)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line)}
+.bar .col{padding-top:12px;padding-bottom:12px}
+.bar p{margin:0 0 6px;font-weight:600}
+.rule{height:6px;border-radius:999px;background:var(--line);overflow:hidden}
+.rule i{display:block;height:100%;background:var(--green);width:0}
+.note{font-size:15px;color:var(--soft)}
+</style>
+</head>
+<body>
+<header class="col">
+  <h1 id="title">Decisions</h1>
+  <p class="lede">Each card is a rule the sources leave open. The default is marked; use it or answer differently.</p>
+</header>
+<main class="col">
+  <h2>Proposed rules</h2>
+  <p class="sub">No source states these. An accepted one becomes a rule.</p>
+  <div id="proposals"></div>
+  <h2>Questions</h2>
+  <p class="sub">The reference holds back each rule until it is answered.</p>
+  <div id="questions"></div>
+  <p class="note" id="saved" hidden>Your choices and notes are saved as you make them; Claude reads them from here.</p>
+</main>
+<div class="bar"><div class="col"><p id="left"></p><div class="rule"><i id="fill"></i></div></div></div>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+{
+const DATA = JSON.parse(document.getElementById("data").textContent);
+const KEY = "decisions:" + DATA.title;
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+let calls = {};
+try { calls = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { calls = {}; }
+const items = [...DATA.proposals.map((p) => ({...p, kind: "p"})), ...DATA.questions.map((q) => ({...q, kind: "q"}))];
+const open = items.filter((i) => i.status === "open");
+const decided = (i) => i.status !== "open" || calls[i.id]?.call;
+// where the page is published with a store, the calls are saved there too; elsewhere they stay in this browser
+let remote = null;
+function lines() {
+  return open.filter((i) => calls[i.id]?.call).map((i) => {
+    const c = calls[i.id], t = (c.text || "").replace(/\s+/g, " ").trim();
+    return c.call === "change" || c.call === "answer" ? `${i.id}: ${c.call}: ${t}` : `${i.id}: ${c.call}`;
+  }).join("\n");
+}
+function notes() {
+  return open.filter((i) => (calls[i.id]?.note || "").trim()).map((i) => `${i.id}: ${calls[i.id].note.replace(/\s+/g, " ").trim()}`).join("\n");
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(calls)); } catch (e) {}
+  if (remote) remote.set({calls, lines: lines(), notes: notes(), at: new Date().toString()}).catch(() => {});
+}
+(async () => {
+  const db = await window.claude?.use?.("db");
+  if (!db) return;
+  remote = db.doc("decisions/calls");
+  try {
+    const snap = await remote.get();
+    const saved = snap.exists ? snap.data()?.calls : null;
+    if (saved && typeof saved === "object") { calls = JSON.parse(JSON.stringify(saved)); draw(); }
+  } catch (e) {}
+  document.getElementById("saved").hidden = false;
+})();
+function card(i) {
+  const label = i.kind === "p" ? "Proposed rule " + i.id : "Question " + i.id;
+  const say = i.kind === "p" ? i.text : i.question;
+  if (i.status !== "open") {
+    return `<div class="card done" id="row-${esc(i.id)}"><span class="tag">${esc(label)}</span><p class="say">${esc(say)}</p><p class="was">${esc(i.status[0].toUpperCase() + i.status.slice(1))}${i.decided ? ", " + esc(i.decided) : ""}</p></div>`;
+  }
+  const c = calls[i.id] || {};
+  const rec = i.kind === "p" ? (i.pick === "reject" ? "reject" : "accept") : "pick";
+  const btns = i.kind === "p" ? [["accept", "Accept"], ["change", "Change it"], ["reject", "Reject"]] : [["pick", "Use: " + i.pick], ["answer", "Answer differently"]];
+  const box = c.call === "change" || c.call === "answer";
+  return `<div class="card" id="row-${esc(i.id)}"><span class="tag">${esc(label)}</span><p class="say">${esc(say)}</p>
+    ${i.blocks ? `<p class="meta"><b>Holds up:</b> ${esc(i.blocks)}</p>` : ""}${i.why ? `<p class="meta"><b>Why:</b> ${esc(i.why)}</p>` : ""}
+    <div class="acts">${btns.map(([k, text]) => `<button type="button" id="${esc(i.id)}-${k}" class="${k === rec ? "rec" : ""}" data-id="${esc(i.id)}" data-call="${k}" aria-pressed="${c.call === k}">${esc(text)}</button>`).join("")}</div>
+    ${box ? `<textarea id="${esc(i.id)}-text" data-id="${esc(i.id)}" aria-label="Your wording for ${esc(i.id)}">${esc(c.text ?? (i.kind === "p" ? i.text : ""))}</textarea>` : ""}
+    <textarea data-note="${esc(i.id)}" aria-label="Note on ${esc(i.id)}" placeholder="Add a note (optional)">${esc(c.note ?? "")}</textarea></div>`;
+}
+function draw() {
+  document.getElementById("proposals").innerHTML = DATA.proposals.length ? DATA.proposals.map((p) => card({...p, kind: "p"})).join("") : `<p class="empty">None.</p>`;
+  document.getElementById("questions").innerHTML = DATA.questions.length ? DATA.questions.map((q) => card({...q, kind: "q"})).join("") : `<p class="empty">None.</p>`;
+  const done = items.filter(decided).length;
+  document.getElementById("left").textContent = done === items.length ? "All decided" : `${done} of ${items.length} decided`;
+  document.getElementById("fill").style.width = (items.length ? 100 * done / items.length : 100) + "%";
+}
+document.getElementById("title").textContent = "Decisions for " + DATA.title;
+document.title = "Decisions: " + DATA.title;
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-call]");
+  if (!b) return;
+  const id = b.dataset.id, call = b.dataset.call;
+  calls[id] = {...calls[id], call: calls[id]?.call === call ? undefined : call};
+  save(); draw();
+  const t = document.getElementById(id + "-text");
+  if (t) t.focus();
+});
+document.addEventListener("input", (e) => {
+  const n = e.target.closest("textarea[data-note]");
+  if (n) { calls[n.dataset.note] = {...calls[n.dataset.note], note: n.value}; save(); return; }
+  const t = e.target.closest("textarea[data-id]");
+  if (t) { calls[t.dataset.id] = {...calls[t.dataset.id], text: t.value}; save(); }
+});
+draw();
+}
+</script>
+</body>
+</html>

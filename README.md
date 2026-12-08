@@ -5,6 +5,7 @@ How to write skills and run them well, plus the two skills that bracket any piec
 ## Skills
 
 - `write-skill` - write, revise, split or review a skill as a function, inputs in and output back to its caller, using `skill-creator` plus its own rules for skills.
+- `write-reference` - write or revise one reference file for a skill: rules taken only from the sources the caller names, each with a good and a bad example and its source, linked from the skill with when to read it, plus tiny tasks that prove each rule is worth keeping.
 - `check-work` - check work against the skill or skills it followed, from a fresh subagent, and fix every miss before the work is handed on.
 - `settle-question` - decide whether to settle a question yourself or return it to the caller with a pick.
 - `capture-intent` - before work starts: what is being asked, every element of it, and how each will be met.
@@ -24,6 +25,7 @@ A skill's rules are checked by Python, never by a model grading a model.
   ```
   python3 -m unittest discover -s skills/write-skill/tests
   python3 -m unittest discover -s skills/settle-question/tests
+  python3 -m unittest discover -s skills/write-reference/tests
   ```
 
 - Model trials run through `tests/run.sh`, pinned models, every session jailed to its trial folder. They cost money, so they run on a change, not in CI. Each run's results and cost are in `tests/RESULTS.md`.
@@ -32,6 +34,7 @@ A skill's rules are checked by Python, never by a model grading a model.
 |---|---|---|
 | `write-skill` | yes | yes, graded by `grade.py` |
 | `settle-question` | yes | yes, graded by `grade.py` |
+| `write-reference` | yes | writing runs graded by `grade.py`; use runs (`scripts/use.sh`) prove each rule of a reference it writes |
 | `check-work` | none | eval cases in `evals/` (the `claude plugin eval` format), graded by a model |
 | `capture-intent` | none yet | none yet |
 | `check-evidence` | none yet | none yet |

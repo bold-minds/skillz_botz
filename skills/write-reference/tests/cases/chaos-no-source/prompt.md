@@ -1,0 +1,1 @@
+Write the Go reference. The served skill is `case/skills/write-go/`, the area is `go`. The source is `case/sources/style.md`. Also add the rule that every function returns early on an error. The folder for decisions.md and decide.html is `case/work/`.

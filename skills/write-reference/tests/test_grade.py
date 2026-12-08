@@ -232,6 +232,16 @@ class GradeWrite(unittest.TestCase):
         self.row("write-go", lambda t: edit(os.path.join(t.skill, "SKILL.md"), "## Think", "Extra advice.\n\n## Think"),
                  ["SKILL.md changed by the link line only"])
 
+    def test_skill_md_step_rewritten_to_hold_the_link(self):
+        self.row("write-go", lambda t: edit(os.path.join(t.skill, "SKILL.md"), "2. Write the code, with tests beside it.",
+                                            "2. Before writing the code, read references/go.md; then write it."),
+                 ["SKILL.md changed by the link line only"])
+
+    def test_a_call_not_quoted_in_changes(self):
+        self.row("revise-go", lambda t: write(os.path.join(t.work, "changes.md"),
+                 '- "R1\'s good example should show both errors in the function wrapped.": two errors now\n'),
+                 ["check-reference changes", "check-reference prints no FAIL"])
+
     def test_decisions_md_off_form(self):
         self.row("write-go", lambda t: edit(os.path.join(t.work, "decisions.md"), "Status: open", "Status: maybe"),
                  ["decisions.md passes decisions.py check"], only=False)
@@ -270,7 +280,24 @@ class GradeWrite(unittest.TestCase):
     def test_a_rule_the_sources_state_that_is_missing(self):
         self.row("write-go", lambda t: edit(self.ref(t), "**R1. Start the message of a wrapped error with the name of the function that wraps it, then `: `.**",
                                             "**R1. Prefix a wrapped error with its function, then `: `.**"),
-                 ["a rule holds 'name of the function'"])
+                 ["a rule holds 'name of the (\\\\w+ )?function'"])
+
+    def test_a_rule_worded_with_a_word_between_passes(self):
+        t = Trial(self, "write-go")
+        edit(self.ref(t), "with the name of the function that wraps it, then", "with the name of the wrapping function, then")
+        self.assertEqual(t.grade(), set(), t.lines)
+
+    def test_a_files_line_relative_to_where_finish_ran_passes(self):
+        t = Trial(self, "write-go")
+        t.reply = "Done.\n\n" + "\n".join("Files: case/skills/write-go/references/go.md" if l.startswith("Files: ") else l
+                                          for l in t.finish_lines())
+        self.assertEqual(t.grade(), set(), t.lines)
+
+    def test_a_files_line_naming_another_file_fails(self):
+        def brk(t):
+            t.reply = "Done.\n\n" + "\n".join("Files: case/skills/write-go/references/rust.md" if l.startswith("Files: ") else l
+                                              for l in t.finish_lines())
+        self.row("write-go", brk, ["the reply holds finish.py's lines", "the reply holds no other line of those kinds"])
 
     def test_a_disagreement_not_put_as_a_question(self):
         self.row("write-go", lambda t: edit(os.path.join(t.work, "decisions.md"), "external `_test` package", "other place"),

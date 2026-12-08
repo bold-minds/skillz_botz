@@ -12,7 +12,7 @@ description: Write or revise one reference file for a skill, the rules of one ar
 - The skill's linter configs, as files, when it has any.
 - Optional: real-run failures, transcripts or outputs where a model got the area wrong.
 - A folder to write `decisions.md`, `decide.html` and `changes.md` in.
-- When revising: the reference as it is, and the notes that came back, as files, one note a line.
+- When revising: the reference as it is, and the notes that came back, as files, one note a line. The decision page's calls (`Q<n>: <pick>`) are notes too: each call is a line in a notes file, a date comes with them, and every notes file goes to `--notes`.
 
 ## Out
 - `<skill folder>/references/<area>.md`, in this form:
@@ -58,8 +58,8 @@ description: Write or revise one reference file for a skill, the rules of one ar
 2. Read the skill's `SKILL.md`, the linter configs, then every source in full.
 3. List each rule a source states, with the source and a quote from it. Leave out what a linter config checks and what the model follows unasked. Where sources disagree, or a rule is only taste, add a question to `decisions.md` with one default and its source; with `scripts/decisions.py page`, build `decide.html`. Use a source only for what it says: never write a rule none states.
 4. Write `references/<area>.md` in the form above. One line a rule, imperative, one term for one thing. Group rules in sections by the work they apply to. Examples are small and real; the bad one breaks only that rule. Say what holds, never when it started or will change; an old way goes under `## Old patterns`.
-5. Add the link line to `SKILL.md`, saying when to read the file, one level from `SKILL.md` and never from another reference.
+5. Add the link line to `SKILL.md` as one new line, saying when to read the file, one level from `SKILL.md` and never from another reference. Leave every other line of `SKILL.md` as it is: do not rewrite a step to hold the link.
 6. For each rule write at least one use task, three in all, each aimed at a rule no linter catches; and one control task outside the area. A task is tiny, its prompt never names the rule or the file, and its `grade.py` checks the produced output on the rule alone. `good/` is an output that follows the rule, `bad/` one that breaks it, `files/` what the work starts from.
-7. Revising: keep each rule's id and change only what a note asks, taking a new rule's number from the highest; take an answered question's answer as the rule, its source `decisions.md Q<n>`; write `changes.md`.
-8. Run `python3 <this SKILL.md's folder>/scripts/finish.py <skill folder> <area> <folder> --sources <the sources> --linters <the configs> --notes <the notes>` until it prints `Ready: yes`; fix each FAIL it lists.
+7. Revising: keep each rule's id and change only what a note asks, taking a new rule's number from the highest; take an answered question's answer as the rule, its source `decisions.md Q<n>`; write `changes.md`: one line for each note, the words of the note quoted as it came, each call too (`- "Q1: pick": Q1 answered; R4 added from it`). Write a call's date as the caller gave it (`decisions.py apply`'s last argument), never reformatted.
+8. Run `python3 <this SKILL.md's folder>/scripts/finish.py <skill folder> <area> <folder> --sources <the sources> --linters <the configs> --notes <every notes file, the calls' file too>` until it prints `Ready: yes`; fix each FAIL it lists.
 9. Return the lines it prints. Proving the rules needs model runs that cost money, so leave them to the caller: `scripts/use.sh`.

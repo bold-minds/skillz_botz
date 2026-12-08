@@ -41,6 +41,12 @@ Every reference write-reference makes ships its proof beside it, `references/tes
 
 then `Cut: R<n>, …` (rules both arms follow: nothing to learn from the file, so cut them), `Cost: $<n>`, and `FAILS: <n>` last. A task whose rule is followed without the reference is the use run's whole point: the file only earns the rules the model gets wrong alone.
 
+The skill folder is the served skill, the one holding `references/tests/<area>/`. For the Go fixture that is `tests/fixtures/go/write-go` (not `tests/fixtures/go`, which only holds it):
+
+```
+bash scripts/use.sh <results folder> tests/fixtures/go/write-go go 1
+```
+
 Before any model runs, `check-reference.py` already proves each task's grader: it passes the `good/` output, and fails the `bad/` output and the untouched `files/`.
 
 ## Writing runs

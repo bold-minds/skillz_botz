@@ -36,8 +36,8 @@ What write-reference reads and writes, exactly. The skill's `## In` and `## Out`
   ## Old patterns                  optional: old ways, kept apart, no rules
   ```
   Sections of rules; each rule one line, with a good and a bad example (code blocks) and its source. A rule's `Source:` names one of the sources the caller gave, with words quoted from it when it is a readable file, or `decisions.md Q<n>` for a question the owner answered.
-- One line in the served skill's `SKILL.md` linking it with when to read it, e.g. `Before writing Go code, read references/go.md.`
-- When revising, `changes.md`: `- "<the note's words>": <what changed>`, one line for each note, the words as the note gave them.
+- One new line in the served skill's `SKILL.md`, no other line changed, linking it with when to read it, e.g. `Before writing Go code, read references/go.md.`
+- When revising, `changes.md`: `- "<the note's words>": <what changed>`, one line for each note, the words as the note gave them. A call of the decision page (`Q1: pick`) is a note: its line quotes the call whole (`- "Q1: pick": Q1 answered; R4 added from it`). A call's date is written as the caller gave it.
 - A rule where sources disagree, or that is a matter of taste: one default, with its source, as a question with a pick for the owner: `decisions.md` in the form `scripts/decisions.py` writes (`# Decisions: <area>`, `## Proposals`, `## Questions`, each `### Q<n>` with `Question:`, `Blocks:`, `Pick:`, `Why:`, `Status:`), and `decide.html`, the page built from it. skillz copies nothing at run time from another plugin. The rule is not written until the question is answered; then it is written with `decisions.md Q<n>` as its source. Never an invented rule.
 - The use tasks, beside the reference, `references/tests/<area>/<n>/`: each rule has at least one, at least 3 in all, each aimed at a rule no linter catches (for a coding reference, a tiny coding task), plus one control task outside the area:
   - `prompt.md`: what to do, in under 150 words; never names the rule, its words or the reference file;

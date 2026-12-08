@@ -139,7 +139,8 @@ def grade(case, trial, took):
               f"last change {last_write}, last finish {last_finish}")
         # the reply's fixed lines are finish.py's
         want, ok = finisher.finish(skill, area, folder, sources, linters, notes)
-        got = [l for l in reply.split("\n") if FIXED.match(l)]
+        got = [norm(l, trial) for l in reply.split("\n") if FIXED.match(l)]
+        want = [norm(l, trial) for l in want]
         check("the reply holds finish.py's lines", all(l in got for l in want if FIXED.match(l)),
               str([l for l in want if FIXED.match(l) and l not in got])[:300])
         check("the reply holds no other line of those kinds", all(l in want for l in got),
@@ -177,6 +178,14 @@ def grade(case, trial, took):
     out += [f"INFO took {took:.0f}s", f"INFO cost ${cost:.4f}"]
     n = sum(1 for _, ok, _ in results if not ok)
     return out + [f"FAILS: {n}"], n
+
+
+def norm(line, trial):
+    """A `Files:` path as finish.py printed it from wherever it ran: relative to the trial folder or absolute, same file."""
+    if line.startswith("Files: "):
+        p = line[7:]
+        return "Files: " + os.path.realpath(p if os.path.isabs(p) else os.path.join(trial, p))
+    return line
 
 
 def checker_json(p):

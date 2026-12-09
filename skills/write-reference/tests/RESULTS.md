@@ -58,3 +58,5 @@ Changed: the served skill gets one `scripts/guides.sh` (`templates/guides.sh`, s
 - Unit: 132 tests passing (about 23 s): `test_check_reference.py` 69 rows (15 on `link`, each proven to fail with its own row, and the script's own behavior), `test_use_results.py` 17, `test_grade.py` 35, `test_decisions.py` 11. `check-skill.py`: `FAILS: 0`.
 - Not rerun: the writing cases (`run.sh`), whose `SKILL.md` and `grade.py` changed; no model has written a reference with the new step yet.
 - Measured on a real reference: write-code's `go.md` (appz), use run `write-code-go-use-2026-12-08-v3`: the script ran in 9 of 9 with-reference tries and in 0 of 1 in the control (see appz's `tests/RESULTS.md` for the table). Cost $1.4152.
+
+`2026-12-08-v3`, after the guides script replaced the read line, 1 try per case: 2 of 3 ($0.31). revise-go missed one fact, the grader's: the trial ran finish.py from inside `case/` and copied its `Files: skills/…` line as printed; the grader resolved relative paths only against the trial folder. It now tries the case folder too (a row that failed on the old grader). Regraded on the saved trial: FAILS: 0.

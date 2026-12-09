@@ -305,6 +305,12 @@ class GradeWrite(unittest.TestCase):
                                           for l in t.finish_lines())
         self.assertEqual(t.grade(), set(), t.lines)
 
+    def test_a_files_line_relative_to_the_case_folder_passes(self):
+        t = Trial(self, "write-go")
+        t.reply = "Done.\n\n" + "\n".join("Files: skills/write-go/references/go.md" if l.startswith("Files: ") else l
+                                          for l in t.finish_lines())
+        self.assertEqual(t.grade(), set(), t.lines)
+
     def test_a_files_line_naming_another_file_fails(self):
         def brk(t):
             t.reply = "Done.\n\n" + "\n".join("Files: case/skills/write-go/references/rust.md" if l.startswith("Files: ") else l

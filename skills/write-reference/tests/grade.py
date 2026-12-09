@@ -189,10 +189,16 @@ def grade(case, trial, took):
 
 
 def norm(line, trial):
-    """A `Files:` path as finish.py printed it from wherever it ran: relative to the trial folder or absolute, same file."""
+    """A `Files:` path as finish.py printed it from wherever it ran: absolute, or relative to the trial folder or to the
+    case folder inside it (a trial may run finish.py from either), same file."""
     if line.startswith("Files: "):
         p = line[7:]
-        return "Files: " + os.path.realpath(p if os.path.isabs(p) else os.path.join(trial, p))
+        if os.path.isabs(p):
+            return "Files: " + os.path.realpath(p)
+        for base in (trial, os.path.join(trial, "case")):
+            if os.path.exists(os.path.join(base, p)):
+                return "Files: " + os.path.realpath(os.path.join(base, p))
+        return "Files: " + os.path.realpath(os.path.join(trial, p))
     return line
 
 

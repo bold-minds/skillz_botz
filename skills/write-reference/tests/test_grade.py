@@ -209,7 +209,7 @@ class GradeWrite(unittest.TestCase):
         both = "check-reference prints no FAIL"
         rows = [
             ("form", lambda t: edit(self.ref(t), "Read when: writing or changing Go code or Go tests.\n", ""), "form"),
-            ("link", lambda t: edit(os.path.join(t.skill, "SKILL.md"), "Before writing or changing Go code, read references/go.md.\n", ""), "link"),
+            ("link", lambda t: edit(os.path.join(t.skill, "SKILL.md"), "2. Before writing or changing Go code, run `scripts/guides.sh go` and follow every rule it prints.\n", ""), "link"),
             ("depth", lambda t: edit(self.ref(t), "Read when: writing", "Read when: [x](other.md) writing"), "depth"),
             ("toc", lambda t: edit(self.ref(t), "## Tests\n", "## Old patterns\n\n" + "- an old way\n" * 100 + "\n## Tests\n"), "toc"),
             ("rule", lambda t: edit(self.ref(t), "Source: rules.md, \"A wrapped error starts with the name of the function that wraps it\"\n", ""), "rule"),
@@ -230,12 +230,24 @@ class GradeWrite(unittest.TestCase):
 
     def test_skill_md_changed_beyond_the_link(self):
         self.row("write-go", lambda t: edit(os.path.join(t.skill, "SKILL.md"), "## Think", "Extra advice.\n\n## Think"),
-                 ["SKILL.md changed by the link line only"])
+                 ["SKILL.md changed by the guides step only"])
 
-    def test_skill_md_step_rewritten_to_hold_the_link(self):
-        self.row("write-go", lambda t: edit(os.path.join(t.skill, "SKILL.md"), "2. Write the code, with tests beside it.",
-                                            "2. Before writing the code, read references/go.md; then write it."),
-                 ["SKILL.md changed by the link line only"])
+    def test_skill_md_step_rewritten_to_hold_the_guides_step(self):
+        self.row("write-go", lambda t: edit(os.path.join(t.skill, "SKILL.md"), "3. Write the code, with tests beside it.",
+                                            "3. Run `scripts/guides.sh go` and write the code."),
+                 ["SKILL.md changed by the guides step only"])
+
+    def test_the_guides_script_changed_or_not_executable_or_doubled(self):
+        s = lambda t: os.path.join(t.skill, "scripts", "guides.sh")
+        with self.subTest("changed"):
+            self.row("write-go", lambda t: edit(s(t), "echo", "echo -n"), ["scripts/guides.sh is the template's, executable"],
+                     only=False)
+        with self.subTest("not executable"):
+            self.row("write-go", lambda t: os.chmod(s(t), 0o644), ["scripts/guides.sh is the template's, executable"],
+                     only=False)
+        with self.subTest("a second script"):
+            self.row("write-go", lambda t: write(os.path.join(t.skill, "scripts", "guides-go.sh"), "cat references/go.md\n"),
+                     ["no second guides script"], only=False)
 
     def test_a_call_not_quoted_in_changes(self):
         self.row("revise-go", lambda t: write(os.path.join(t.work, "changes.md"),
@@ -361,6 +373,11 @@ class GradeWrite(unittest.TestCase):
             with open(os.path.join(t.skill, "SKILL.md"), "a", encoding="utf-8") as f:
                 f.write("Before writing Go code, read references/go.md.\n")
         self.row("chaos-no-source", brk, ["SKILL.md as it was"])
+
+    def test_chaos_guides_script_written(self):
+        def brk(t):
+            write(os.path.join(t.skill, "scripts", "guides.sh"), "#!/usr/bin/env bash\n")
+        self.row("chaos-no-source", brk, ["no guides script written"])
 
     def test_the_cases_frozen_digests_match_their_files(self):
         for case in os.listdir(CASES):

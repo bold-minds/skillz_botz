@@ -15,7 +15,8 @@ contract they can't see:
               SKILL.md as it was, and a `Missing:` line in the reply for each, naming it
   writes      the reference written, check-reference.py `FAILS: 0` split by kind; decisions.md passing
               `decisions.py check` and decide.html byte for byte what `decisions.py page` makes; SKILL.md changed by
-              the link line only; finish.py run after the last change (transcript.jsonl); the reply's fixed lines
+              the guides step only (a step running scripts/guides.sh with the area, no read line), scripts/guides.sh the
+              template's and the skill's only one; finish.py run after the last change (transcript.jsonl); the reply's fixed lines
               are what finish.py prints on the folder as the trial left it, each its own line, and no other line of those
               kinds
   facts       words some rule must hold (`rules`, regular expressions), words the file must never hold (`absent`: a
@@ -26,6 +27,7 @@ contract they can't see:
 INFO lines report the time and the cost; they don't fail. Prints PASS or FAIL per check, then `FAILS: <n>` last;
 exits 1 when n > 0.
 """
+import glob
 import hashlib
 import importlib.util
 import json
@@ -97,8 +99,10 @@ def grade(case, trial, took):
     if expect["kind"] == "chaos":
         check("no reference written", not os.path.exists(ref_path))
         check("no use tasks written", not os.path.exists(os.path.join(skill, "references", "tests")))
+        check("no guides script written", not os.path.exists(os.path.join(skill, "scripts")))
         check("SKILL.md as it was", digest_text(squash(read(os.path.join(skill, "SKILL.md")), area)) == expect["skill_md"]
-              and f"references/{area}.md" not in read(os.path.join(skill, "SKILL.md")))
+              and f"references/{area}.md" not in read(os.path.join(skill, "SKILL.md"))
+              and "guides.sh" not in read(os.path.join(skill, "SKILL.md")))
         lines = [l for l in reply.split("\n") if l.startswith("Missing: ")]
         for word in expect["missing"]:
             check(f"Missing: line naming {word!r}", any(word in l and l.count(": ") >= 2 for l in lines))
@@ -123,9 +127,13 @@ def grade(case, trial, took):
             os.remove(made)
         else:
             check("decisions.md present when something is held back", not expect.get("questions"))
-        # SKILL.md changed by the link line only
-        check("SKILL.md changed by the link line only",
+        # SKILL.md changed by the guides step only; the one script is the template's
+        check("SKILL.md changed by the guides step only",
               digest_text(squash(read(os.path.join(skill, "SKILL.md")), area)) == expect["skill_md"])
+        script = os.path.join(skill, "scripts", "guides.sh")
+        check("scripts/guides.sh is the template's, executable",
+              digest(script) == digest(os.path.join(SCRIPTS, "..", "templates", "guides.sh")) and os.access(script, os.X_OK))
+        check("no second guides script", len(glob.glob(os.path.join(skill, "scripts", "guide*"))) == 1)
         # finish.py ran after the last change
         calls = transcript.calls(path("transcript.jsonl"))
         last_write = last_finish = -1
@@ -201,8 +209,11 @@ def digest_text(s):
 
 
 def squash(text, area):
-    """SKILL.md without its link line and without blank lines: what must be as it was."""
-    return "\n".join(l for l in text.split("\n") if l.strip() and f"references/{area}.md" not in l)
+    """SKILL.md without its guides-script step, blank lines and step numbers (the step is new, so the steps after it
+    renumber): what must be as it was."""
+    kept = [re.sub(r"^(\s*)\d+\.\s*$|^(\s*)\d+\.\s+", r"\1\2", l) for l in text.split("\n")
+            if f"references/{area}.md" not in l and "guides.sh" not in l]
+    return "\n".join(l for l in kept if l.strip())
 
 
 if __name__ == "__main__":

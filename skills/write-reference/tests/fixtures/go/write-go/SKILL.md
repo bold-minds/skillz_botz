@@ -5,8 +5,6 @@ description: Write or change Go code for a service, to the team's standards, and
 
 # Write go
 
-Before writing or changing Go code, read references/go.md.
-
 ## In
 - What the code must do, and the package it goes in.
 
@@ -18,5 +16,6 @@ Before writing or changing Go code, read references/go.md.
 
 ## Act
 1. Check the request against `## In`. If it is missing, return what it must contain.
-2. Write the code, with tests beside it.
-3. Run `go vet ./...` and return each `Changed:` line.
+2. Before writing or changing Go code, run `scripts/guides.sh go` and follow every rule it prints.
+3. Write the code, with tests beside it.
+4. Run `go vet ./...` and return each `Changed:` line.

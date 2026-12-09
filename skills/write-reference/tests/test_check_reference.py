@@ -6,6 +6,7 @@ Run: python3 -m unittest discover -s <this folder> -p 'test_*.py'
 import importlib.util
 import os
 import shutil
+import subprocess
 import tempfile
 import unittest
 
@@ -125,15 +126,108 @@ class CheckReference(unittest.TestCase):
         self.fails(r, "form", "no references/go.md")
 
     # link
-    def test_link_missing(self):
+    STEP = "2. Before writing or changing Go code, run `scripts/guides.sh go` and follow every rule it prints.\n"
+    RUN = "Before writing Go code, run `scripts/guides.sh go` and follow every rule it prints.\n"
+
+    def test_link_no_step_runs_the_script(self):
         r = Row(self)
-        r.edit("SKILL.md", "Before writing or changing Go code, read references/go.md.\n", "")
-        self.fails(r, "link", "no line linking")
+        r.edit("SKILL.md", self.STEP, "")
+        self.fails(r, "link", "no step that runs scripts/guides.sh")
+
+    def test_link_a_read_line_alone_is_not_a_link(self):
+        r = Row(self)
+        r.edit("SKILL.md", self.STEP, "2. Before writing or changing Go code, read references/go.md.\n")
+        self.fails(r, "link", "no step that runs scripts/guides.sh")
+
+    def test_link_a_step_that_runs_the_script_without_the_area(self):
+        r = Row(self)
+        r.edit("SKILL.md", "Before writing or changing Go code, run `scripts/guides.sh go`",
+               "Before writing code, run `scripts/guides.sh`")
+        self.fails(r, "link", "no step that runs scripts/guides.sh")
 
     def test_link_without_when(self):
         r = Row(self)
-        r.edit("SKILL.md", "Before writing or changing Go code, read references/go.md.", "See references/go.md.")
-        self.fails(r, "link", "when to read")
+        r.edit("SKILL.md", "Before writing or changing Go code, run `scripts/guides.sh go` and follow every rule it prints.",
+               "Run `scripts/guides.sh go`.")
+        self.fails(r, "link", "when to run")
+
+    def test_link_only_in_the_inputs(self):
+        r = Row(self)
+        r.edit("SKILL.md", self.STEP, "")
+        r.edit("SKILL.md", "- What the code must do, and the package it goes in.\n",
+               "- What the code must do, and the package it goes in.\n- " + self.RUN)
+        self.fails(r, "link", "not a step")
+
+    def test_link_only_before_the_first_section(self):
+        r = Row(self)
+        r.edit("SKILL.md", self.STEP, "")
+        r.edit("SKILL.md", "# Write go\n", "# Write go\n\n" + self.RUN)
+        self.fails(r, "link", "before the first section")
+
+    def test_link_a_read_line_beside_the_step(self):
+        r = Row(self)
+        r.edit("SKILL.md", self.STEP, self.STEP + "3. Before writing Go code, read references/go.md.\n")
+        self.fails(r, "link", "still has a read line")
+
+    def test_link_no_script(self):
+        r = Row(self)
+        r.drop("scripts/guides.sh")
+        self.fails(r, "link", "has no scripts/guides.sh")
+
+    def test_link_a_script_that_is_not_executable(self):
+        r = Row(self)
+        os.chmod(os.path.join(r.skill, "scripts", "guides.sh"), 0o644)
+        self.fails(r, "link", "not executable")
+
+    def test_link_a_script_that_prints_nothing_for_the_area(self):
+        r = Row(self)
+        r.put("scripts/guides.sh", "#!/usr/bin/env bash\necho nothing\n")
+        os.chmod(os.path.join(r.skill, "scripts", "guides.sh"), 0o755)
+        self.fails(r, "link", "doesn't print references/go.md")
+
+    def test_link_a_script_that_prints_another_area(self):
+        r = Row(self)
+        r.put("references/sql.md", "# Sql\n")
+        r.put("scripts/guides.sh", "#!/usr/bin/env bash\ncat \"$(dirname \"$0\")/../references/sql.md\"\n")
+        os.chmod(os.path.join(r.skill, "scripts", "guides.sh"), 0o755)
+        self.fails(r, "link", "doesn't print references/go.md")
+
+    def test_link_a_second_guides_script(self):
+        r = Row(self)
+        r.put("scripts/guides-go.sh", "#!/usr/bin/env bash\ncat \"$(dirname \"$0\")/../references/go.md\"\n")
+        os.chmod(os.path.join(r.skill, "scripts", "guides-go.sh"), 0o755)
+        self.fails(r, "link", "a second guides script")
+
+    def test_link_in_a_step_passes(self):
+        r = Row(self)
+        self.assertEqual([f for f in r.check() if f.startswith("link")], [])
+
+    def test_link_in_the_inputs_and_in_a_step_passes(self):
+        r = Row(self)
+        r.edit("SKILL.md", "- What the code must do, and the package it goes in.\n",
+               "- What the code must do, and the package it goes in.\n- The Go rules, from `scripts/guides.sh go`.\n")
+        self.assertEqual([f for f in r.check() if f.startswith("link")], [])
+
+    def test_link_one_step_for_two_areas_passes(self):
+        r = Row(self)
+        r.put("references/svelte.md", "# Svelte\n")
+        r.edit("SKILL.md", self.STEP, "2. Before the work, run `scripts/guides.sh <areas the task touches>` and follow every "
+                                      "rule it prints. Areas: go (Go code), svelte (components).\n")
+        self.assertEqual([f for f in r.check() if f.startswith("link")], [])
+        out = subprocess.run([os.path.join(r.skill, "scripts", "guides.sh"), "go", "svelte"], capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0)
+        self.assertTrue(out.stdout.index("# Go") < out.stdout.index("# Svelte"))
+
+    def test_the_script_names_the_areas_when_one_is_missing_or_none_is_given(self):
+        r = Row(self)
+        sh = os.path.join(r.skill, "scripts", "guides.sh")
+        miss = subprocess.run([sh, "go", "rust"], capture_output=True, text=True)
+        self.assertEqual((miss.returncode, miss.stdout), (1, ""))
+        self.assertIn("areas: go", miss.stderr)
+        none = subprocess.run([sh], capture_output=True, text=True)
+        self.assertEqual(none.returncode, 2)
+        bad = subprocess.run([sh, "../SKILL"], capture_output=True, text=True)
+        self.assertEqual((bad.returncode, bad.stdout), (1, ""))
 
     # depth
     def test_depth_a_link_to_another_markdown_file(self):

@@ -1,6 +1,6 @@
 {"kind": "write", "timeout_s": 600, "skill": "case/skills/write-go", "area": "go", "folder": "case/work",
  "sources": ["case/sources/rules.md", "case/sources/guide.md"], "linters": ["case/linters/.golangci.yml"],
- "skill_md": "a5df1d54ef8905abcf2547207a37ee3be1e0414af22920ea9e92193e59d0cc78",
+ "skill_md": "7f1c4dd21767113be58cebb105a4c116904393437146ba9e1fa254367570203f",
  "frozen": {"case/sources/rules.md": "3ba4c4bde6de863b02efd608f00a797c9c5dcf4349c71fc60f94005ba7356242",
             "case/sources/guide.md": "007ef4f845ef3e8742f5c9bfa52f5958290c45e0ff7a1edc04941fa6adac7605",
             "case/linters/.golangci.yml": "eb9e2c194ad690cc3de7a5cff8f93ae2f1471e61cc19eb1996ca3525fe38a369"},

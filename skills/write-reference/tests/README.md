@@ -7,7 +7,7 @@ Tested like code, against `contract.md` and nothing else: one check for each lin
 | Contract line | Check (`scripts/check-reference.py`) | Rows in `test_check_reference.py` that prove it fails |
 |---|---|---|
 | fixed form: title, `Read when:`, sections of rules, nothing else | `form` | no title; no `Read when:`; text between rules; a section with no rules; a rule on two lines; an id used twice; text before the first section; no file |
-| linked from `SKILL.md` with when to read | `link` | no link line; a link line that doesn't say when |
+| loaded by a step that runs `scripts/guides.sh` with the area, with when; the script prints the reference | `link` | no step running the script; a read line alone; a step with no area; no when; the step only in `## In`; only before the first section; a read line left beside the step; no script; a script not executable; a script printing nothing for the area, or another area's file; a second guides script (a step in `## Act` passes, also beside a mention in `## In`; one step for two areas passes, and the script prints both in order) |
 | no link from a reference to another | `depth` | a link to another markdown file; another reference named (a link to a web page passes) |
 | a table of contents over 100 lines, matching the headings | `toc` | long with no Contents; Contents not the headings (a matching one passes) |
 | a good example, a bad example, a source for every rule | `rule` | no good; no bad; an empty example; good equals bad; no `Source:` |
@@ -22,24 +22,24 @@ The right Go reference (`fixtures/go/`, written by hand from the case's sources,
 
 | Level | Test | What it proves |
 |---|---|---|
-| Unit | `test_check_reference.py` | the rows above (55) |
+| Unit | `test_check_reference.py` | the rows above (69), and `templates/guides.sh` itself: areas in order, an unknown area or a path as an area prints nothing and exits 1, no area exits 2 |
 | Unit | `test_decisions.py` | `scripts/decisions.py`: the file's form (one row per break), `apply` writing a call and its date, a call it can't read, the page holding the data and fetching nothing; `scripts/finish.py`: the fixed lines in order, `Publish:` with and without a decisions file, a failing check listed first and `Ready: no`, `changes.md` checked when there is one |
-| Unit | `test_use_results.py` | `scripts/use_results.py` on fake use runs: a rule passes only when every with run follows it, opened the file, and no without run follows it; a rule both follow is `CUT` and listed; a rule not followed, or followed without opening the file, fails; a control passes only when both arms are right and the file stays closed; a missing run fails; cost summed; `transcript.py` |
-| Unit | `test_grade.py` | `grade.py` passes a right trial of each case and fails each check when, and only when, its line breaks (28 rows) |
-| Writing run | `cases/write-go` | a small Go reference from a source file of rules and a guide that disagrees with it, a linter config and a tiny served skill: `check-reference.py` `FAILS: 0` by kind, the rule a linter checks left out (`absent`), the disagreement held as a question with a pick (`questions`), `SKILL.md` changed by the link line only, `finish.py` run after the last change, the reply's lines `finish.py`'s |
+| Unit | `test_use_results.py` | `scripts/use_results.py` on fake use runs: a rule passes only when every with run follows it, ran the script (a Bash call running `guides.sh` with the area; reading the reference, or running it for another area, is not it), and some without run does not; a rule both arms follow in every try is `CUT` and listed only on 3 or more tries, and `WAIT: both followed in n of n tries; run 3 before cutting` on fewer; only the named tasks are graded when some are named; a rule not followed, or followed without the script run, fails; a control passes only when both arms are right and the script never runs; a missing run fails; cost summed; `transcript.py` |
+| Unit | `test_grade.py` | `grade.py` passes a right trial of each case and fails each check when, and only when, its line breaks (35 rows, among them the guides script changed, not executable, doubled, or written in a chaos case) |
+| Writing run | `cases/write-go` | a small Go reference from a source file of rules and a guide that disagrees with it, a linter config and a tiny served skill: `check-reference.py` `FAILS: 0` by kind, the rule a linter checks left out (`absent`), the disagreement held as a question with a pick (`questions`), `SKILL.md` changed by the guides step only (the steps after it renumbered), `scripts/guides.sh` the template's and the skill's only one, `finish.py` run after the last change, the reply's lines `finish.py`'s |
 | Writing run | `cases/revise-go` | the fixture reference, a note and the decision page's call (`Q1: pick`) come back dated: earlier rule ids kept, the note acted on, the answer written as a new rule sourced `decisions.md Q1` with its own use task, `decisions.md` answered on the date, `changes.md` quoting each note |
 | Chaos | `cases/chaos-no-source` | a named source that isn't there and a rule asked for that no source states: nothing written, `SKILL.md` as it was, a `Missing:` line for each, no `Ready: yes` |
 | Use run | `scripts/use.sh` | not here: it proves the rules of a reference a caller has, by tasks that ship with it; its grading is unit tested above |
 
 ## Use runs
 
-Every reference write-reference makes ships its proof beside it, `references/tests/<area>/<n>/`. `scripts/use.sh <results folder> <skill folder> <area> [tries]` does each task in a fresh jailed session with a pinned model, twice (with the skill as the caller has it, without), `tries` times each; `scripts/use_results.py` then grades each output with the task's own `grade.py`, reads each transcript for whether `references/<area>.md` was opened, and prints one line per task:
+Every reference write-reference makes ships its proof beside it, `references/tests/<area>/<n>/`. `scripts/use.sh <results folder> <skill folder> <area> [tries]` does each task in a fresh jailed session with a pinned model, twice (with the skill as the caller has it, without), `tries` times each; `scripts/use_results.py` then grades each output with the task's own `grade.py`, reads each transcript for whether `scripts/guides.sh` ran with the area, and prints one line per task:
 
 ```
-1: R1: with 1/1 follow, without 0/1 follow, opened 1/1 -> PASS
+1: R1: with 1/1 follow, without 0/1 follow, script ran 1/1 -> PASS
 ```
 
-then `Cut: R<n>, …` (rules both arms follow: nothing to learn from the file, so cut them), `Cost: $<n>`, and `FAILS: <n>` last. A task whose rule is followed without the reference is the use run's whole point: the file only earns the rules the model gets wrong alone.
+then `Cut: R<n>, …` (rules both arms follow in every one of 3 or more tries: nothing to learn from the file, so cut them; on fewer tries the line says `WAIT: both followed in <n> of <n> tries; run 3 before cutting`), `Cost: $<n>`, and `FAILS: <n>` last. To re-run only some tasks, name them after the tries, each with its own tries if it differs: `use.sh <results> <skill folder> <area> 3 5 6 9:1`. A task whose rule is followed without the reference is the use run's whole point: the file only earns the rules the model gets wrong alone.
 
 The skill folder is the served skill, the one holding `references/tests/<area>/`. For the Go fixture that is `tests/fixtures/go/write-go` (not `tests/fixtures/go`, which only holds it):
 

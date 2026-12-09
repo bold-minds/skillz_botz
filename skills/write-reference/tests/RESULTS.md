@@ -48,3 +48,13 @@ Use run on `tests/fixtures/go/write-go` (the use.sh folder argument is the serve
 | 4 control | 1/1 | 1/1 | 0/1 | PASS |
 
 No rule `CUT`; `FAILS: 0`. Cost: v2 $0.2672, use run $0.3411, new total $0.6083 (v1 trials $0.34 for the two failing cases, earlier).
+
+## December 8th, 2026: a reference loads by script, not by a read line
+
+Why: in the first use runs of write-code's `go.md`, the model skipped the step "read `references/go.md`" in 1 or 2 of 3 tries, even as a step in `## Act`. Anthropic's guidance: when something must happen every time, a script beats an instruction. Owner: "go".
+
+Changed: the served skill gets one `scripts/guides.sh` (`templates/guides.sh`, shared by all its references; `scripts/guides.sh go svelte` prints those references in order, an unknown area prints nothing and exits 1 naming the areas, none exits 2) and one step that runs it with the areas the task touches. `check-reference.py`'s `link` check now fails on: no step running the script with the area; a read line alone; a step with no area; no when; the step only in `## In` or before the first section; a read line left beside it; no script; not executable; a script printing nothing for the area or another area's file; a second guides script. It runs the script, read-only, to see it print the reference. `use.sh` and `use_results.py` count "the script ran" (a Bash call running `guides.sh` with the area, from the transcript) where they counted "opened"; reading the reference or running the script for another area is not it. `grade.py` (the writing runs) checks `SKILL.md` changed by the guides step only, `scripts/guides.sh` the template's, executable and the skill's only one, and none written when nothing is. Contract, `SKILL.md`, README, CHANGELOG updated.
+
+- Unit: 132 tests passing (about 23 s): `test_check_reference.py` 69 rows (15 on `link`, each proven to fail with its own row, and the script's own behavior), `test_use_results.py` 17, `test_grade.py` 35, `test_decisions.py` 11. `check-skill.py`: `FAILS: 0`.
+- Not rerun: the writing cases (`run.sh`), whose `SKILL.md` and `grade.py` changed; no model has written a reference with the new step yet.
+- Measured on a real reference: write-code's `go.md` (appz), use run `write-code-go-use-2026-12-08-v3`: the script ran in 9 of 9 with-reference tries and in 0 of 1 in the control (see appz's `tests/RESULTS.md` for the table). Cost $1.4152.

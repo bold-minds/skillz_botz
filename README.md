@@ -5,7 +5,7 @@ How to write skills and run them well, plus the two skills that bracket any piec
 ## Skills
 
 - `write-skill` - write, revise, split or review a skill as a function, inputs in and output back to its caller, using `skill-creator` plus its own rules for skills.
-- `write-reference` - write or revise one reference file for a skill: rules taken only from the sources the caller names, each with a good and a bad example and its source, linked from the skill with when to read it, plus tiny tasks that prove each rule is worth keeping.
+- `write-reference` - write or revise one reference file for a skill: rules taken only from the sources the caller names, each with a good and a bad example and its source, loaded by a step of the skill that runs its `scripts/guides.sh` for the area (a script runs every time, a "read" line gets skipped), plus tiny tasks that prove each rule is worth keeping (a rule is cut only after 3 tries).
 - `check-work` - check work against the skill or skills it followed, from a fresh subagent, and fix every miss before the work is handed on.
 - `settle-question` - decide whether to settle a question yourself or return it to the caller with a pick.
 - `capture-intent` - before work starts: what is being asked, every element of it, and how each will be met.

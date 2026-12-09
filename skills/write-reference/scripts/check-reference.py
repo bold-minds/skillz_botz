@@ -30,7 +30,11 @@ The reference's form, which is checked:
 Fails, each printed as `FAIL <kind>: <what>`:
   form      no title, no `Read when:` line, other text outside a rule or section, a section with no rules, a rule line
             that isn't one line `**R<n>. <rule>**`, an id used twice
-  link      the skill's SKILL.md has no line linking references/<area>.md with when to read it
+  link      the skill loads its references by a script, never a read line: SKILL.md has no step running
+            scripts/guides.sh with the area and when to run it (a line in `## In`/`## Out` or before the first section
+            is not a step), or still has a read line for references/<area>.md; or the skill has no scripts/guides.sh,
+            it isn't executable, a second guides script sits beside it, or `scripts/guides.sh <area>` (run here,
+            read-only) doesn't print references/<area>.md
   depth     the reference links to, or names, another reference file or any other markdown file by a link
   toc       over 100 lines with no `## Contents`, or Contents entries that aren't the file's other `##` headings
   rule      a rule without a good example, a bad example (each a code block, not empty, the two different) or a Source
@@ -280,12 +284,54 @@ def check_depth(text, area):
     return fails
 
 
-def check_link(skill_md, area):
-    lines = [l for l in read(skill_md).split("\n") if f"references/{area}.md" in l]
+GUIDES = "scripts/guides.sh"
+
+
+def check_link(skill, area):
+    """The reference is loaded by a script, never by a read line: a step runs scripts/guides.sh with the area, and the
+    script prints references/<area>.md."""
+    section, lines, places, reads = "", [], [], []
+    word = re.compile(r"(?<![\w-])" + re.escape(area) + r"(?![\w-])", re.I)
+    for l in read(os.path.join(skill, "SKILL.md")).split("\n"):
+        m = re.match(r"^##\s+(.+?)\s*$", l)
+        if m:
+            section = m.group(1).strip().lower()
+        if GUIDES in l and word.search(l):
+            lines.append(l)
+            places.append(section)
+        if f"references/{area}.md" in l and re.search(r"\bread\b", l, re.I):
+            reads.append(l)
     if not lines:
-        return [f"link: SKILL.md has no line linking references/{area}.md"]
+        return [f"link: SKILL.md has no step that runs {GUIDES} with the area `{area}`"]
     if not any(WHEN.search(l) for l in lines):
-        return [f"link: SKILL.md's line for references/{area}.md doesn't say when to read it"]
+        return [f"link: SKILL.md's line running {GUIDES} for `{area}` doesn't say when to run it"]
+    # a step is where the work is done: a line in `## In` (a list of inputs), `## Out` or before any section is not one
+    if all(p in ("", "in", "out") for p in places):
+        return [f"link: SKILL.md's only line running {GUIDES} for `{area}` is "
+                f"{'in `## ' + places[0].title() + '`' if places[0] else 'before the first section'}, "
+                f"not a step; put it in the step before the work the reference is for"]
+    if reads:
+        return [f"link: SKILL.md still has a read line for references/{area}.md; the script loads it, a read line is skipped"]
+    return check_script(skill, area)
+
+
+def check_script(skill, area):
+    """scripts/guides.sh: one per skill, runnable, printing references/<area>.md for the area."""
+    script = os.path.join(skill, "scripts", "guides.sh")
+    others = [os.path.basename(p) for p in glob.glob(os.path.join(skill, "scripts", "guide*"))
+              if os.path.abspath(p) != os.path.abspath(script)]
+    if others:
+        return [f"link: a second guides script {others[0]!r}; the skill has one {GUIDES}, shared by all its references"]
+    if not os.path.isfile(script):
+        return [f"link: the skill has no {GUIDES}"]
+    if not os.access(script, os.X_OK):
+        return [f"link: {GUIDES} is not executable"]
+    try:
+        p = subprocess.run(sandbox() + ["bash", os.path.abspath(script), area], capture_output=True, text=True, timeout=30)
+    except subprocess.TimeoutExpired:
+        return [f"link: `{GUIDES} {area}` timed out"]
+    if p.returncode != 0 or norm(read(os.path.join(skill, "references", f"{area}.md"))) not in norm(p.stdout):
+        return [f"link: `{GUIDES} {area}` doesn't print references/{area}.md (exit {p.returncode})"]
     return []
 
 
@@ -472,7 +518,7 @@ def check(folder, area, args):
     fails += check_rules(ref, args)
     fails += check_toc(ref)
     fails += check_depth(text, area)
-    fails += check_link(skill_md, area)
+    fails += check_link(folder, area)
     fails += check_time(ref, text)
     tasks_dir = os.path.join(folder, "references", "tests", area)
     fails += check_case(text, tasks_dir, args["sources"])

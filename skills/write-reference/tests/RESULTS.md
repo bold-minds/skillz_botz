@@ -49,6 +49,15 @@ Use run on `tests/fixtures/go/write-go` (the use.sh folder argument is the serve
 
 No rule `CUT`; `FAILS: 0`. Cost: v2 $0.2672, use run $0.3411, new total $0.6083 (v1 trials $0.34 for the two failing cases, earlier).
 
+## December 8th, 2026: cheaper use runs (owner: "go")
+
+Why: a with-reference session cost about $0.14 over 16 to 18 turns because it loaded the whole served skill and walked its steps for a tiny task; a without session $0.05 to $0.09.
+
+Changed: a rule task's with arm gets the task and the rules the served skill's `scripts/guides.sh` prints for the area, in the prompt; the without arm the task alone; both the same opening words and tools, 6 sessions at a time (`xargs -P 6`). `use_results.py` no longer reads "the script ran" per rule. One loading check per served skill replaces it: `use.sh --load <results> <skill> <area>` runs the whole served skill on the area's first rule task and on the control (`load/<task>/try-1`), `use_results.py --load` passes when the transcript shows a Bash call running `guides.sh` with the area for the first and none for the control. CUT still needs 3 or more tries with both arms following. Contract, `SKILL.md`, README, CHANGELOG updated.
+
+- Unit: 145 tests passing (23 s); `check-skill.py`: `FAILS: 0`. New rows, each proven to fail when its line breaks: the loading check (rule task ran no script, read the reference only, ran it for another area, the control ran it, a session missing for either, the script's printed lines and exit code), and `use.sh` with a fake jail and fake `claude` (with prompt holds exactly what `guides.sh` prints and no skill, without prompt the task alone in the same opening, own tries per task, `--load` two sessions with the whole skill and tasks left out, failing when the skill never runs the script, `-P 6`). The four per-rule "script ran" rows were replaced by one row proving it is not looked at.
+- Measured on write-code's `astro` (appz `tests/RESULTS.md`): a session $0.046 to $0.089 over 3 to 7 turns; 24 rule sessions plus 2 loading sessions $1.5873.
+
 ## December 8th, 2026: a reference loads by script, not by a read line
 
 Why: in the first use runs of write-code's `go.md`, the model skipped the step "read `references/go.md`" in 1 or 2 of 3 tries, even as a step in `## Act`. Anthropic's guidance: when something must happen every time, a script beats an instruction. Owner: "go".

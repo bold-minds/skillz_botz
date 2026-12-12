@@ -1,15 +1,12 @@
 # skillz
 
-How to write skills and run them well, plus the two skills that bracket any piece of work.
+How to write skills and run them well.
 
 ## Skills
 
 - `write-skill` - write, revise, split or review a skill as a function, inputs in and output back to its caller, using `skill-creator` plus its own rules for skills.
 - `write-reference` - write or revise one reference file for a skill: rules taken only from the sources the caller names, each with a good and a bad example and its source, loaded by a step of the skill that runs its `scripts/guides.sh` for the area (a script runs every time, a "read" line gets skipped), plus tiny tasks that prove each rule is worth keeping (a rule is cut only after 3 tries).
 - `settle-question` - decide whether to settle a question yourself or return it to the caller with a pick.
-- `capture-intent` - before work starts: what is being asked, every element of it, and how each will be met.
-- `check-evidence` - before calling anything done: trace the work back to the request and check it, not just say it.
-
 `write-skill` also needs Anthropic's `skill-creator` skill, installed separately.
 
 ## Tested like code
@@ -33,9 +30,6 @@ A skill's rules are checked by Python, never by a model grading a model.
 | `write-skill` | yes | yes, graded by `grade.py` |
 | `settle-question` | yes | yes, graded by `grade.py` |
 | `write-reference` | yes | writing runs graded by `grade.py`; use runs (`scripts/use.sh`) prove each rule of a reference it writes |
-| `capture-intent` | none yet | none yet |
-| `check-evidence` | none yet | none yet |
-
 CI runs `claude plugin validate --strict .` and every skill's unit suite, each in its own job side by side, on every push to `main` and every pull request; a newer run cancels an older one on the same branch.
 
 ## Example

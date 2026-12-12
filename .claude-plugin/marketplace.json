@@ -1,13 +1,13 @@
 {
   "name": "skillz",
-  "description": "Skills for writing skills and running them well, plus the two that bracket any piece of work: capture the intent first, check the evidence before calling it done.",
+  "description": "Skills for writing skills and running them well.",
   "owner": {
     "name": "Bold Minds"
   },
   "plugins": [
     {
       "name": "skillz",
-      "description": "Write a skill and test it like code, write its reference files, settle a question or hand it back, capture intent before work, and check evidence before calling it done.",
+      "description": "Write a skill and test it like code, write its reference files, and settle a question or hand it back.",
       "source": "./",
       "category": "productivity"
     }

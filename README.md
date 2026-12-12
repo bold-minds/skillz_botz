@@ -18,7 +18,6 @@ A skill's rules are checked by Python, never by a model grading a model.
 
 - `scripts/check-*.py` checks the shape of what a skill writes and prints each FAIL, then `FAILS: <n>`. `write-skill` has `check-skill.py`; `settle-question` has `check-result.py`.
 - `tests/grade.py` grades saved model trials: one check per requirement of the skill's Out and Act, each failing only when that requirement breaks.
-- `tests/baseline/` holds a frozen copy of the old skill. When the tests change, it runs too and must fail, or the suite could not catch a regression.
 - Unit tests prove the checkers and the grader on fake trials. No model, no cost:
 
   ```

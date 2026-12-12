@@ -58,6 +58,6 @@ Before any model runs, `check-reference.py` already proves each task's grader: i
 ./run.sh <results folder> 1 chaos-no-source
 ```
 
-Models are pinned (`claude-sonnet-5-5`); sessions run with no user settings, plugins, hooks or MCP servers, with every tool, inside a jail (`bwrap`) where only the trial folder can be written; each is capped at `BUDGET` dollars (default 0.50). Cost is summed at the end. There is no baseline arm: write-reference has no earlier version to fail.
+Models are pinned (`claude-sonnet-5-5`); sessions run with no user settings, plugins, hooks or MCP servers, with every tool, inside a jail (`bwrap`) where only the trial folder can be written; each is capped at `BUDGET` dollars (default 0.50). Cost is summed at the end.
 
 Not covered by script: whether a rule is something the model would not do unasked (the use run says so, by cutting it); whether a rule's quote truly states the rule; whether an example's bad half breaks only its rule; whether a source-free taste question deserves the owner's time; whether a linter's rule is repeated in other words (the check sees a linter rule's name or the words of a hyphenated one). A person reads one result per change.

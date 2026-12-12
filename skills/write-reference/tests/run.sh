@@ -6,7 +6,6 @@
 # killed as hung, and one past BUDGET dollars is stopped. A session has every tool, as a caller's agent does, inside a
 # jail (bwrap) where only its trial folder can be written. Its tool calls are kept in transcript.jsonl. A case passes
 # only when every trial passes. The cost of every session is summed at the end.
-# There is no baseline arm: write-reference has no earlier version to fail.
 #
 # Use runs, which prove a written reference's rules, are scripts/use.sh: they cost money and run on the reference a
 # caller gets, not here.

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `check-work` retired: its only caller was appz's old `build-app` chain, which appz is deleting, and it graded work with a model where this repo's skills are checked by Python.
 - `write-skill`: a skill's unit tests run side by side and fast, nothing skipped or weakened for speed: an expensive fixture built once per module or class and copied for each test that changes it; a table's independent rows run at once, each asserted in its own `subTest` (in processes when the code under test swaps `sys.argv`, stdout, the working folder or the environment); no sleeps, a wait on the condition instead.
 - Tests: the `grade.py` tables of `write-reference`, `write-skill` and `settle-question` run their rows side by side (`write-reference`'s 46 rows in processes, since `finish.py` swaps `sys.argv` and stdout), each row its own `subTest`. `write-reference`'s `test_grade.py` went from 20 s to under 3 s.
 - CI: one job per skill's unit suite, found by itself, side by side, each with a timeout; Claude Code's npm downloads cached; a branch is checked through its pull request and `main` on push, and a newer run cancels an older one.

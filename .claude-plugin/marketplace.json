@@ -7,7 +7,7 @@
   "plugins": [
     {
       "name": "skillz",
-      "description": "Write a skill and test it like code, check work against the skills it followed, settle a question or hand it back, capture intent before work, and check evidence before calling it done.",
+      "description": "Write a skill and test it like code, write its reference files, settle a question or hand it back, capture intent before work, and check evidence before calling it done.",
       "source": "./",
       "category": "productivity"
     }

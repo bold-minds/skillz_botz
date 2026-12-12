@@ -15,6 +15,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.join(HERE, "..", "scripts")
 FIXTURE = os.path.join(HERE, "fixtures", "go", "write-go")
 TASKS = os.path.join(FIXTURE, "references", "tests", "go")
+# the fixture's use tasks, each folder named for what it checks: R1, R2, R3 and the control
+T1, T2, T3, CTL = ("wrapped-error-names-function", "sentinel-errors-in-errors-file", "table-test-cases-and-tc",
+                   "control-python-slugify")
 
 
 def load(name, path):
@@ -59,16 +62,22 @@ class UseResults(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.results, True)
 
     def good_everywhere(self, skip=()):
-        for t in ("1", "2", "3"):
+        for t in (T1, T2, T3):
             if t in skip:
                 continue
             run(self.results, t, "with", 1, "good", True)
             run(self.results, t, "without", 1, "bad", False)
-        run(self.results, "4", "with", 1, "good", False)
-        run(self.results, "4", "without", 1, "good", False)
+        run(self.results, CTL, "with", 1, "good", False)
+        run(self.results, CTL, "without", 1, "good", False)
 
     def verdicts(self):
         return use_results.verdicts(self.results, FIXTURE, "go")
+
+    def test_tasks_are_the_named_folders_in_rule_order_the_controls_last(self):
+        self.assertEqual(use_results.ordered(TASKS), [T1, T2, T3, CTL])
+        p = subprocess.run([sys.executable, os.path.join(SCRIPTS, "use_results.py"), "--tasks", FIXTURE, "go"],
+                           capture_output=True, text=True)
+        self.assertEqual(p.stdout.split("\n")[:4], [f"{T1} R1", f"{T2} R2", f"{T3} R3", f"{CTL} none"])
 
     def test_every_task_passes_when_with_follows_and_without_does_not(self):
         self.good_everywhere()
@@ -84,33 +93,33 @@ class UseResults(unittest.TestCase):
             run(self.results, task, "without", k, without[k - 1], False)
 
     def test_a_rule_both_arms_follow_in_every_one_of_three_tries_is_cut(self):
-        self.good_everywhere(skip=("2",))
-        self.three_tries("2", ["good", "good", "good"])
+        self.good_everywhere(skip=(T2,))
+        self.three_tries(T2,["good", "good", "good"])
         lines, bad, cut, _ = self.verdicts()
         self.assertEqual((bad, cut), (1, ["R2"]), lines)
         self.assertIn("CUT", lines[1])
         self.assertIn("with 3/3 follow, without 3/3 follow", lines[1])
 
     def test_a_rule_both_arms_follow_in_one_try_is_not_cut_but_waits_for_three(self):
-        self.good_everywhere(skip=("2",))
-        run(self.results, "2", "with", 1, "good", True)
-        run(self.results, "2", "without", 1, "good", False)
+        self.good_everywhere(skip=(T2,))
+        run(self.results, T2, "with", 1, "good", True)
+        run(self.results, T2, "without", 1, "good", False)
         lines, bad, cut, _ = self.verdicts()
         self.assertEqual((bad, cut), (1, []), lines)
         self.assertIn("WAIT: both followed in 1 of 1 tries; run 3 before cutting", lines[1])
 
     def test_a_rule_both_arms_follow_in_two_tries_is_not_cut(self):
-        self.good_everywhere(skip=("2",))
+        self.good_everywhere(skip=(T2,))
         for k in (1, 2):
-            run(self.results, "2", "with", k, "good", True)
-            run(self.results, "2", "without", k, "good", False)
+            run(self.results, T2, "with", k, "good", True)
+            run(self.results, T2, "without", k, "good", False)
         lines, bad, cut, _ = self.verdicts()
         self.assertEqual((bad, cut), (1, []), lines)
         self.assertIn("both followed in 2 of 2 tries; run 3 before cutting", lines[1])
 
     def test_a_rule_followed_without_the_reference_in_only_some_of_three_tries_is_kept(self):
-        self.good_everywhere(skip=("2",))
-        self.three_tries("2", ["good", "bad", "bad"])
+        self.good_everywhere(skip=(T2,))
+        self.three_tries(T2,["good", "bad", "bad"])
         lines, bad, cut, _ = self.verdicts()
         self.assertEqual((bad, cut), (0, []), lines)
         self.assertIn("without 1/3 follow", lines[1])
@@ -118,25 +127,25 @@ class UseResults(unittest.TestCase):
 
     def test_only_the_named_tasks_are_graded(self):
         self.good_everywhere()
-        shutil.rmtree(os.path.join(self.results, "3"))
-        lines, bad, _, cost = use_results.verdicts(self.results, FIXTURE, "go", only=["1", "4"])
+        shutil.rmtree(os.path.join(self.results, T3))
+        lines, bad, _, cost = use_results.verdicts(self.results, FIXTURE, "go", only=[T1, CTL])
         self.assertEqual((len(lines), bad), (2, 0), lines)
-        self.assertTrue(lines[0].startswith("1: R1") and lines[1].startswith("4: none"), lines)
+        self.assertTrue(lines[0].startswith(T1 + ": R1") and lines[1].startswith(CTL + ": none"), lines)
         self.assertAlmostEqual(cost, 0.1 * 4)
 
     def test_a_rule_not_followed_with_the_reference_fails(self):
-        self.good_everywhere(skip=("1",))
-        run(self.results, "1", "with", 1, "bad", True)
-        run(self.results, "1", "without", 1, "bad", False)
+        self.good_everywhere(skip=(T1,))
+        run(self.results, T1, "with", 1, "bad", True)
+        run(self.results, T1, "without", 1, "bad", False)
         lines, bad, cut, _ = self.verdicts()
         self.assertEqual((bad, cut), (1, []), lines)
         self.assertIn("isn't followed with the reference", lines[0])
 
     def test_the_script_running_is_not_checked_per_rule(self):
         # the with arm is given the rules in its prompt, so no Bash call is expected, and one is not graded
-        self.good_everywhere(skip=("1",))
-        run(self.results, "1", "with", 1, "good", False)
-        run(self.results, "1", "without", 1, "bad", True)
+        self.good_everywhere(skip=(T1,))
+        run(self.results, T1, "with", 1, "good", False)
+        run(self.results, T1, "without", 1, "bad", True)
         lines, bad, _, _ = self.verdicts()
         self.assertEqual(bad, 0, lines)
         self.assertNotIn("script", lines[0])
@@ -144,36 +153,36 @@ class UseResults(unittest.TestCase):
 
     def test_a_control_whose_session_ran_the_script_is_still_graded_on_its_output_only(self):
         self.good_everywhere()
-        shutil.rmtree(os.path.join(self.results, "4", "with"))
-        run(self.results, "4", "with", 1, "good", True)
+        shutil.rmtree(os.path.join(self.results, CTL, "with"))
+        run(self.results, CTL, "with", 1, "good", True)
         lines, bad, _, _ = self.verdicts()
         self.assertEqual(bad, 0, lines)
 
     def test_a_control_with_wrong_output_fails(self):
         self.good_everywhere()
-        shutil.rmtree(os.path.join(self.results, "4", "without"))
-        run(self.results, "4", "without", 1, "files", False)
+        shutil.rmtree(os.path.join(self.results, CTL, "without"))
+        run(self.results, CTL, "without", 1, "files", False)
         lines, bad, _, _ = self.verdicts()
         self.assertEqual(bad, 1, lines)
         self.assertIn("output is wrong", lines[3])
 
     def test_a_missing_run_fails(self):
-        self.good_everywhere(skip=("3",))
+        self.good_everywhere(skip=(T3,))
         lines, bad, _, _ = self.verdicts()
         self.assertEqual(bad, 1, lines)
         self.assertIn("a run is missing", lines[2])
 
     def test_two_tries_all_must_hold(self):
         for k in (1, 2):
-            run(self.results, "1", "with", k, "good" if k == 1 else "bad", True)
-            run(self.results, "1", "without", k, "bad", False)
+            run(self.results, T1, "with", k, "good" if k == 1 else "bad", True)
+            run(self.results, T1, "without", k, "bad", False)
         lines, bad, _, _ = use_results.verdicts(self.results, FIXTURE, "go")
         self.assertIn("with 1/2 follow", lines[0])
         self.assertIn("FAIL", lines[0])
 
     def test_the_script_prints_cut_cost_and_fails_last(self):
-        self.good_everywhere(skip=("2",))
-        self.three_tries("2", ["good", "good", "good"])
+        self.good_everywhere(skip=(T2,))
+        self.three_tries(T2,["good", "good", "good"])
         p = subprocess.run([sys.executable, os.path.join(SCRIPTS, "use_results.py"), self.results, FIXTURE, "go"],
                            capture_output=True, text=True)
         out = p.stdout.strip().split("\n")
@@ -201,8 +210,8 @@ class LoadingCheck(unittest.TestCase):
         return use_results.loading(self.results, FIXTURE, "go")
 
     def test_passes_when_the_script_ran_with_the_area_for_the_rule_task_and_not_for_the_control(self):
-        load_session(self.results, "1", RAN)
-        load_session(self.results, "4")
+        load_session(self.results, T1, RAN)
+        load_session(self.results, CTL)
         lines, bad, cost = self.check()
         self.assertEqual(bad, 0, lines)
         self.assertEqual(len(lines), 2)
@@ -210,44 +219,44 @@ class LoadingCheck(unittest.TestCase):
         self.assertAlmostEqual(cost, 0.2)
 
     def test_fails_when_the_rule_task_never_ran_the_script(self):
-        load_session(self.results, "1")
-        load_session(self.results, "4")
+        load_session(self.results, T1)
+        load_session(self.results, CTL)
         lines, bad, _ = self.check()
         self.assertEqual(bad, 1, lines)
         self.assertIn("did not run with go", lines[0])
 
     def test_reading_the_reference_is_not_loading_it(self):
-        load_session(self.results, "1", "cat skills/write-go/references/go.md")
-        load_session(self.results, "4")
+        load_session(self.results, T1, "cat skills/write-go/references/go.md")
+        load_session(self.results, CTL)
         self.assertEqual(self.check()[1], 1)
 
     def test_the_script_run_for_another_area_does_not_count(self):
-        load_session(self.results, "1", "skills/write-go/scripts/guides.sh sql")
-        load_session(self.results, "4")
+        load_session(self.results, T1, "skills/write-go/scripts/guides.sh sql")
+        load_session(self.results, CTL)
         self.assertEqual(self.check()[1], 1)
 
     def test_fails_when_the_control_ran_the_script(self):
-        load_session(self.results, "1", RAN)
-        load_session(self.results, "4", RAN)
+        load_session(self.results, T1, RAN)
+        load_session(self.results, CTL, RAN)
         lines, bad, _ = self.check()
         self.assertEqual(bad, 1, lines)
         self.assertIn("outside the area", lines[1])
 
     def test_fails_when_the_control_session_is_missing(self):
-        load_session(self.results, "1", RAN)
+        load_session(self.results, T1, RAN)
         lines, bad, _ = self.check()
         self.assertEqual(bad, 1, lines)
         self.assertIn("missing for the control task", lines[-1])
 
     def test_fails_when_the_rule_task_session_is_missing(self):
-        load_session(self.results, "4")
+        load_session(self.results, CTL)
         lines, bad, _ = self.check()
         self.assertEqual(bad, 1, lines)
         self.assertIn("missing for a rule task", lines[-1])
 
     def test_the_script_prints_lines_cost_and_fails_last(self):
-        load_session(self.results, "1")
-        load_session(self.results, "4")
+        load_session(self.results, T1)
+        load_session(self.results, CTL)
         p = subprocess.run([sys.executable, os.path.join(SCRIPTS, "use_results.py"), "--load", self.results, FIXTURE,
                             "go"], capture_output=True, text=True)
         out = p.stdout.strip().split("\n")
@@ -295,46 +304,56 @@ class UseSh(unittest.TestCase):
             return f.read()
 
     def test_the_with_arm_gets_the_task_and_the_rules_the_guides_script_prints_never_the_skill(self):
-        self.use("1", "1")
+        self.use("1", T1)
         rules = subprocess.run(["bash", "scripts/guides.sh", "go"], cwd=FIXTURE, capture_output=True, text=True).stdout
-        with_prompt = self.prompt("1", "with", "try-1")
+        with_prompt = self.prompt(T1, "with", "try-1")
         self.assertIn(rules.strip(), with_prompt)
         self.assertIn("LoadPort", with_prompt)
         self.assertNotIn("SKILL.md", with_prompt)
-        self.assertFalse(os.path.exists(os.path.join(self.results, "1", "with", "try-1", "skills")))
+        self.assertFalse(os.path.exists(os.path.join(self.results, T1, "with", "try-1", "skills")))
 
     def test_the_without_arm_gets_the_task_alone_in_the_same_words(self):
-        self.use("1", "1")
+        self.use("1", T1)
         rules = subprocess.run(["bash", "scripts/guides.sh", "go"], cwd=FIXTURE, capture_output=True, text=True).stdout
-        without = self.prompt("1", "without", "try-1")
+        without = self.prompt(T1, "without", "try-1")
         self.assertNotIn(rules.strip().split("\n")[0], without)
         self.assertNotIn("skill", without.lower())
         base = "Do this task in the folder `work/`. Nobody can answer questions during the run: choose and go on."
-        self.assertTrue(self.prompt("1", "with", "try-1").startswith(base))
+        self.assertTrue(self.prompt(T1, "with", "try-1").startswith(base))
         self.assertTrue(without.startswith(base))
         self.assertTrue(without.rstrip().endswith("or the text is not a number."), without)
 
     def test_each_task_runs_its_own_tries_per_arm(self):
-        self.use("1", "1:2", "4:1")
-        for t, arm, n in (("1", "with", 2), ("1", "without", 2), ("4", "with", 1), ("4", "without", 1)):
+        self.use("1", T1 + ":2", CTL + ":1")
+        for t, arm, n in ((T1, "with", 2), (T1, "without", 2), (CTL, "with", 1), (CTL, "without", 1)):
             self.assertEqual(len(os.listdir(os.path.join(self.results, t, arm))), n, (t, arm))
-        self.assertFalse(os.path.exists(os.path.join(self.results, "2")))
+        self.assertFalse(os.path.exists(os.path.join(self.results, T2)))
+
+    def test_with_no_task_named_every_named_task_folder_runs_in_rule_order(self):
+        p = self.use("1")
+        with open(os.path.join(self.results, "tasks.txt"), encoding="utf-8") as f:
+            self.assertEqual([l.split()[0] for l in f], [T1, T2, T3, CTL], p.stdout + p.stderr)
+        for t in (T1, T2, T3, CTL):
+            for arm in ("with", "without"):
+                self.assertEqual(os.listdir(os.path.join(self.results, t, arm)), ["try-1"], (t, arm))
+        self.assertIn(f"{T1}: R1: with", p.stdout)
+        self.assertIn(f"{CTL}: none: with", p.stdout)
 
     def test_load_runs_two_sessions_with_the_whole_skill_the_rule_task_and_the_control(self):
         p = self.use_load()
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
-        self.assertEqual(sorted(os.listdir(os.path.join(self.results, "load"))), ["1", "4"])
-        for t in ("1", "4"):
+        self.assertEqual(sorted(os.listdir(os.path.join(self.results, "load"))), sorted([T1, CTL]))
+        for t in (T1, CTL):
             d = os.path.join(self.results, "load", t, "try-1")
             self.assertTrue(os.path.isfile(os.path.join(d, "skills", "write-go", "SKILL.md")))
             self.assertTrue(os.path.isfile(os.path.join(d, "skills", "write-go", "scripts", "guides.sh")))
             self.assertFalse(os.path.exists(os.path.join(d, "skills", "write-go", "references", "tests")))
-        self.assertIn("step that loads the rules", self.prompt("load", "1", "try-1"))
-        self.assertIn("load 1: R1: script ran 1/1 -> PASS", p.stdout)
-        self.assertIn("load 4: none: script ran 0/1 -> PASS", p.stdout)
+        self.assertIn("step that loads the rules", self.prompt("load", T1, "try-1"))
+        self.assertIn(f"load {T1}: R1: script ran 1/1 -> PASS", p.stdout)
+        self.assertIn(f"load {CTL}: none: script ran 0/1 -> PASS", p.stdout)
         self.assertIn("Cost: $0.1000", p.stdout)
         self.assertTrue(p.stdout.rstrip().endswith("FAILS: 0"), p.stdout)
-        self.assertFalse(os.path.exists(os.path.join(self.results, "1", "with")))
+        self.assertFalse(os.path.exists(os.path.join(self.results, T1, "with")))
 
     def use_load(self):
         return subprocess.run(["bash", os.path.join(SCRIPTS, "use.sh"), "--load", self.results, FIXTURE, "go"],

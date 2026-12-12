@@ -4,7 +4,7 @@
 Usage: python3 check-reference.py <skill folder> <area> [--sources <name> ...] [--linters <config> ...]
                                   [--decisions <decisions.md>] [--notes <file> ...] [--changes <changes.md>]
   skill folder: <skills folder>/<name>/, holding SKILL.md and references/<area>.md
-  area:         the reference's name: references/<area>.md, its use tasks in references/tests/<area>/<n>/
+  area:         the reference's name: references/<area>.md, its use tasks in references/tests/<area>/<task>/
   --sources:    each source as the caller named it, a file path or a URL; the only place a rule may come from
   --linters:    the skill's linter config files; a rule one of them already checks is not repeated
   --decisions:  the decisions.md beside the reference; a rule may take its answered question as its source
@@ -44,15 +44,18 @@ Fails, each printed as `FAIL <kind>: <what>`:
   time      wording that dates the file (currently, latest, a year, soon, ...) outside `## Old patterns`
   case      the reference names something one of its use tasks defines or quotes
   tasks     the use tasks: at least 3 for rules, each aimed at an existing rule and every rule with one, one control
-            outside the area; each with prompt.md (short, never giving the rule away), task.json, grade.py and a good/
+            outside the area; each folder named for what it checks, a few lowercase words joined by `-`, never a
+            number or a rule id; each with prompt.md (short, never giving the rule away), task.json, grade.py and a good/
             output the grader passes; a rule task also a bad/ output and the untouched files/, which the grader fails
   changes   changes.md that isn't `- "<a note's words>": <what changed>` per line, quotes that aren't in the notes, or
             a note no line quotes
 Prints each FAIL, then `FAILS: <n>` last; exits 1 when n > 0.
 
-A use task is references/tests/<area>/<n>/: prompt.md, task.json {"rule": "R<n>" | "none", "opens": true | false},
-grade.py (`python3 grade.py <work folder>` prints `FAIL <what>` lines, then `FAILS: <n>`; 0 means the rule is followed),
-files/ (what the work starts from), good/ and bad/ (outputs laid over files/).
+A use task is references/tests/<area>/<task>/, <task> a few lowercase words joined by `-` saying what it checks
+(e.g. wrapped-error-names-function; the control control-<what it is>): prompt.md, task.json
+{"rule": "R<n>" | "none", "opens": true | false}, grade.py (`python3 grade.py <work folder>` prints `FAIL <what>`
+lines, then `FAILS: <n>`; 0 means the rule is followed), files/ (what the work starts from), good/ and bad/ (only the
+files an output changes or adds, laid over files/ to grade).
 """
 import glob
 import json
@@ -408,6 +411,20 @@ def check_case(ref_text, tasks_dir, sources):
             if re.search(r"(?<![\w])" + re.escape(t.lower()) + r"(?![\w])", low)]
 
 
+TASK_NAME = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)+")
+
+
+def task_name(n):
+    """A use task's folder is named for what it checks, a few lowercase words joined by `-`; never a number or a rule
+    id, which says nothing of what is inside (the rule id goes only in task.json)."""
+    if re.fullmatch(r"\d+", n) or any(re.fullmatch(r"r\d+", w) for w in n.lower().split("-")):
+        return [f"tasks: task folder {n!r} is named by a number or a rule id: name it for what it checks, "
+                "a few lowercase words joined by `-` (the rule id goes only in task.json)"]
+    if not TASK_NAME.fullmatch(n):
+        return [f"tasks: task folder {n!r} isn't a few lowercase words joined by `-` saying what it checks"]
+    return []
+
+
 def check_tasks(tasks_dir, ref, area):
     fails = []
     task_dirs = sorted(d for d in glob.glob(os.path.join(tasks_dir, "*")) if os.path.isdir(d))
@@ -415,7 +432,8 @@ def check_tasks(tasks_dir, ref, area):
     aimed, controls, rule_tasks = set(), 0, 0
     for d in task_dirs:
         n = os.path.basename(d)
-        prompt = read(os.path.join(d, "prompt.md")).strip()
+        fails += task_name(n)
+        prompt =read(os.path.join(d, "prompt.md")).strip()
         grade_py = os.path.join(d, "grade.py")
         meta = {}
         try:

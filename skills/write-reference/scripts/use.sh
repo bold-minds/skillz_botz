@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Use runs: prove each rule of a reference by doing its tiny tasks twice, with the rules and without them.
-# For each task in <skill folder>/references/tests/<area>/<n>/, a fresh session does the task TRIES times per arm, the same
+# For each task in <skill folder>/references/tests/<area>/<task>/, a fresh session does the task TRIES times per arm, the same
 # way (the same short prompt, the same tools):
 #   with     the task and the rules the skill's own scripts/guides.sh prints for the area, in the prompt (never the whole skill)
 #   without  the task alone
@@ -10,14 +10,15 @@
 # It costs money: run it on a change, not in CI.
 #
 # Usage: use.sh <results folder> <skill folder> <area> [tries, default 1] [<task>[:<tries>] ...]
-#   task: only these tasks are run and graded, each with its own tries when `:<tries>` is given; none means every task.
+#   task: a use task's folder name (named for what it checks, e.g. wrapped-error-names-function); only these tasks
+#   are run and graded, each with its own tries when `:<tries>` is given; none means every task.
 #   A rule is cut only on 3 or more tries; run 3 before cutting.
 #
 # The loading check, once for a served skill: use.sh --load <results folder> <skill folder> <area>
 #   Two sessions with the whole served skill (SKILL.md, scripts/, references/; the tasks left out), one doing the area's
-#   first rule task, one the control, each told to do the skill's step that loads the rules before the work. use_results.py
-#   --load then reads the transcripts: the guides script must have run with the area for the rule task, and not for the
-#   control. Sessions go to <results folder>/load/<task>/try-1.
+#   first rule task in rule order, one the control, each told to do the skill's step that loads the rules before the
+#   work. use_results.py --load then reads the transcripts: the guides script must have run with the area for the rule
+#   task, and not for the control. Sessions go to <results folder>/load/<task>/try-1.
 #
 #   env MODEL (default claude-sonnet-5-5), BUDGET (dollars a session may spend, default 0.50), LIMIT (seconds, 300),
 #   JAIL (the command that jails a session, default bwrap with the arguments below; tests set it to run a fake)
@@ -27,7 +28,7 @@ MODEL="${MODEL:-claude-sonnet-5-5}"; BUDGET="${BUDGET:-0.50}"; LIMIT="${LIMIT:-3
 LOADMODE=0; [[ "${1:-}" == --load ]] && { LOADMODE=1; shift; }
 OUT="$(mkdir -p "$1" && cd "$1" && pwd)"; SKILL="$(cd "$2" && pwd)"; AREA="$3"; TRIES="${4:-1}"
 shift 4 2>/dev/null || shift $#
-PICKED=("$@") # task ids, each `<id>` or `<id>:<tries>`
+PICKED=("$@") # task names, each `<task>` or `<task>:<tries>`
 NAME="$(basename "$SKILL")"; TASKS="$SKILL/references/tests/$AREA"
 [[ -d "$TASKS" ]] || { echo "no use tasks in $TASKS"; exit 1; }
 
@@ -69,11 +70,11 @@ $(cat "$TASKS/$task/prompt.md")"
 export -f trial; export OUT SKILL AREA NAME TASKS MODEL BUDGET LIMIT RULES JAIL
 
 if [[ $LOADMODE == 1 ]]; then
-  # the area's first rule task and its control
+  # the area's first rule task (in rule order) and its control
   first="" ctl=""
-  for t in $(ls "$TASKS" | grep -E '^[0-9]+$' | sort -n); do
-    if grep -q '"rule": *"none"' "$TASKS/$t/task.json"; then [[ -z "$ctl" ]] && ctl="$t"; else [[ -z "$first" ]] && first="$t"; fi
-  done
+  while read -r t r; do
+    if [[ "$r" == none ]]; then [[ -z "$ctl" ]] && ctl="$t"; else [[ -z "$first" ]] && first="$t"; fi
+  done < <(python3 "$HERE/use_results.py" --tasks "$SKILL" "$AREA")
   [[ -n "$first" && -n "$ctl" ]] || { echo "need a rule task and a control task in $TASKS"; exit 1; }
   rm -rf "$OUT/load"
   printf '%s load 1\n%s load 1\n' "$first" "$ctl" | xargs -P 2 -L 1 bash -c 'trial "$0" "$1" "$2"' | sort
@@ -81,9 +82,9 @@ if [[ $LOADMODE == 1 ]]; then
   exit $?
 fi
 
-# the tasks to run, each with its tries: `<id> <tries>`
+# the tasks to run, each with its tries: `<task> <tries>`
 if [[ ${#PICKED[@]} == 0 ]]; then
-  for t in $(ls "$TASKS" | grep -E '^[0-9]+$'); do echo "$t $TRIES"; done
+  python3 "$HERE/use_results.py" --tasks "$SKILL" "$AREA" | while read -r t _; do echo "$t $TRIES"; done
 else
   for p in "${PICKED[@]}"; do echo "${p%%:*} $([[ "$p" == *:* ]] && echo "${p#*:}" || echo "$TRIES")"; done
 fi > "$OUT/tasks.txt"

@@ -3,10 +3,14 @@
 
 Usage: python3 use_results.py <results folder> <skill folder> <area> [<task> ...]
        python3 use_results.py --load <results folder> <skill folder> <area>
+       python3 use_results.py --tasks <skill folder> <area>
   results folder: use.sh's, holding <task>/<arm>/try-<k>/{work/, transcript.jsonl}, arm `with` or `without`
                   (and, for --load, load/<task>/try-<k>/transcript.jsonl)
   skill folder:   holds references/tests/<area>/<task>/ (task.json, grade.py)
-  task:           only these tasks are graded (a run of some tasks); none given means every task
+  task:           a use task's folder name, a few lowercase words joined by `-` saying what it checks (never a
+                  number or a rule id; the rule is in its task.json); only these tasks are graded (a run of some
+                  tasks); none given means every task
+Tasks are taken in rule order (R1's first), the controls last. --tasks prints `<task> <rule>` for each, in that order.
 
 Rule runs. The with arm got the task and the rules the served skill's guides script prints for the area; the without
 arm got the task alone. Every try's output is graded by the task's own grade.py (`FAILS: 0` means the rule is
@@ -66,14 +70,23 @@ def rule_of(base, task):
         return None
 
 
+def ordered(base):
+    """The use tasks in <base>, each a folder named for what it checks: rule tasks by rule number, then the controls."""
+    def key(task):
+        rule = rule_of(base, task) or ""
+        num = int(rule[1:]) if rule[:1] == "R" and rule[1:].isdigit() else float("inf")
+        return (rule == "none", num, task)
+    return sorted((d for d in os.listdir(base) if os.path.isdir(os.path.join(base, d))), key=key)
+
+
 CUT_TRIES = 3
 
 
 def verdicts(results, skill, area, only=None):
-    """(lines, number of tasks not passing, the rules to cut, the cost). `only`: the task ids to grade, or all."""
+    """(lines, number of tasks not passing, the rules to cut, the cost). `only`: the task names to grade, or all."""
     base = os.path.join(skill, "references", "tests", area)
     lines, bad, cut, cost = [], 0, [], 0.0
-    for task in sorted((d for d in os.listdir(base) if d.isdigit() and (not only or d in only)), key=int):
+    for task in (t for t in ordered(base) if not only or t in only):
         rule = rule_of(base, task)
         grade_py = os.path.join(base, task, "grade.py")
         got = {}
@@ -107,8 +120,8 @@ def loading(results, skill, area):
     base = os.path.join(skill, "references", "tests", area)
     lines, bad, cost = [], 0, 0.0
     seen = {"rule": False, "none": False}
-    for task in sorted((d for d in os.listdir(base) if d.isdigit()), key=int):
-        runs = sorted(glob.glob(os.path.join(results, "load", task, "try-*")))
+    for task in ordered(base):
+        runs =sorted(glob.glob(os.path.join(results, "load", task, "try-*")))
         if not runs:
             continue
         rule = rule_of(base, task)
@@ -135,6 +148,14 @@ def loading(results, skill, area):
 
 if __name__ == "__main__":
     args = sys.argv[1:]
+    if args[:1] == ["--tasks"]:
+        if len(args) != 3:
+            print(__doc__)
+            sys.exit(2)
+        base = os.path.join(args[1], "references", "tests", args[2])
+        for task in ordered(base):
+            print(task, rule_of(base, task))
+        sys.exit(0)
     if args[:1] == ["--load"]:
         if len(args) != 4:
             print(__doc__)

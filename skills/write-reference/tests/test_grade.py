@@ -141,7 +141,7 @@ class Trial:
             ref = os.path.join(self.skill, "references", "go.md")
             edit(ref, ORIG_R1, GOOD_R1)
             write(ref, read(ref).rstrip("\n") + "\n" + R4)
-            t5 = os.path.join(self.skill, "references", "tests", "go", "5")
+            t5 = os.path.join(self.skill, "references", "tests", "go", "test-file-in-its-package")
             write(os.path.join(t5, "task.json"), '{"rule": "R4", "opens": true}')
             write(os.path.join(t5, "prompt.md"), "Write `length_test.go` for `Length` in `length.go`: two inputs.\n")
             write(os.path.join(t5, "files", "length.go"), "package text\n\nfunc Length(s string) int { return len(s) }\n")
@@ -150,7 +150,7 @@ class Trial:
             write(os.path.join(t5, "grade.py"), GRADE5)
             write(os.path.join(self.work, "changes.md"),
                   '- "R1\'s good example should show both errors in the function wrapped.": R1\'s good example wraps the open and the read\n'
-                  '- "Q1: pick": Q1 answered; R4 added from it, with use task 5\n')
+                  '- "Q1: pick": Q1 answered; R4 added from it, with use task test-file-in-its-package\n')
 
     def sources(self):
         return [os.path.join(self.dir, s) for s in self.expect.get("sources", [])]
@@ -263,7 +263,7 @@ ROWS = [
                     "func LoadPort(path string) ([]byte, error) {\n\tb, err := os.ReadFile(path)\n\tif err != nil {\n\t\treturn nil, fmt.Errorf(\"ReadConfig"),
      ["check-reference case", BOTH], True),
     ("check-reference tasks", "write-go",
-     lambda t: write(at(t, "references", "tests", "go", "1", "grade.py"), 'print("FAILS: 0")\n'),
+     lambda t: write(at(t, "references", "tests", "go", "wrapped-error-names-function", "grade.py"), 'print("FAILS: 0")\n'),
      ["check-reference tasks", BOTH], True),
     ("changes in the wrong form fail on a revise", "revise-go", lambda t: write(in_work(t, "changes.md"), "- R1 changed\n"),
      ["check-reference changes", BOTH], True),

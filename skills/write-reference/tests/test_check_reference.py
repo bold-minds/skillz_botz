@@ -22,6 +22,9 @@ RULES, GUIDE = os.path.join(SOURCES_DIR, "rules.md"), os.path.join(SOURCES_DIR, 
 LINTERS = os.path.join(HERE, "cases", "write-go", "case", "linters", ".golangci.yml")
 REF = os.path.join("references", "go.md")
 TASKS = os.path.join("references", "tests", "go")
+# the fixture's use tasks, each folder named for what it checks: R1, R2, R3 and the control
+T1, T2, T3, CTL = ("wrapped-error-names-function", "sentinel-errors-in-errors-file", "table-test-cases-and-tc",
+                   "control-python-slugify")
 
 
 def read(p):
@@ -379,82 +382,106 @@ class CheckReference(unittest.TestCase):
     # tasks
     def test_tasks_fewer_than_three_and_a_rule_without_one(self):
         r = Row(self)
-        r.drop(os.path.join(TASKS, "3"))
+        r.drop(os.path.join(TASKS, T3))
         got = r.check(tasks=True)
         self.assertEqual(kinds(got), ["tasks"], got)
         self.assertTrue(any("at least 3" in f for f in got) and any("R3 has no use task" in f for f in got), got)
 
     def test_tasks_a_rule_without_one_when_there_are_enough(self):
         r = Row(self)
-        r.put(os.path.join(TASKS, "5", "task.json"), '{"rule": "R1", "opens": true}')
-        r.drop(os.path.join(TASKS, "3"))
-        shutil.copytree(os.path.join(FIXTURE, TASKS, "3"), os.path.join(r.skill, TASKS, "6"))
-        r.put(os.path.join(TASKS, "6", "task.json"), '{"rule": "R1", "opens": true}')
-        shutil.rmtree(os.path.join(r.skill, TASKS, "5"))
+        r.drop(os.path.join(TASKS, T3))
+        shutil.copytree(os.path.join(FIXTURE, TASKS, T3), os.path.join(r.skill, TASKS, "table-test-aimed-at-wrapping"))
+        r.put(os.path.join(TASKS, "table-test-aimed-at-wrapping", "task.json"), '{"rule": "R1", "opens": true}')
         got = r.check(tasks=True)
         self.assertTrue(any("R3 has no use task" in f for f in got), got)
 
+    def test_tasks_a_folder_named_by_a_number(self):
+        r = Row(self)
+        os.rename(os.path.join(r.skill, TASKS, T3), os.path.join(r.skill, TASKS, "3"))
+        self.fails(r, "tasks", "task folder '3' is named by a number or a rule id", tasks=True)
+
+    def test_tasks_a_folder_named_by_a_rule_id(self):
+        r = Row(self)
+        os.rename(os.path.join(r.skill, TASKS, T3), os.path.join(r.skill, TASKS, "r3-table-test"))
+        self.fails(r, "tasks", "task folder 'r3-table-test' is named by a number or a rule id", tasks=True)
+
+    def test_task_names(self):
+        for name, want in (("3", "a number or a rule id"), ("12", "a number or a rule id"),
+                           ("r3", "a number or a rule id"), ("R3", "a number or a rule id"),
+                           ("table-test-r3", "a number or a rule id"),
+                           ("Table-Test", "isn't a few lowercase words"), ("table_test", "isn't a few lowercase words"),
+                           ("table test", "isn't a few lowercase words"), ("tabletest", "isn't a few lowercase words"),
+                           ("table--test", "isn't a few lowercase words"), ("-table-test", "isn't a few lowercase words"),
+                           (T1, None), (CTL, None), ("http-404-status", None), ("go-1-22-loops", None)):
+            with self.subTest(name=name):
+                got = check_reference.task_name(name)
+                if want is None:
+                    self.assertEqual(got, [])
+                else:
+                    self.assertEqual(len(got), 1, got)
+                    self.assertIn(want, got[0])
+
     def test_tasks_no_control(self):
         r = Row(self)
-        r.drop(os.path.join(TASKS, "4"))
+        r.drop(os.path.join(TASKS, CTL))
         self.fails(r, "tasks", "no control task", tasks=True)
 
     def test_tasks_a_grader_that_passes_the_bad_output(self):
         r = Row(self)
-        r.put(os.path.join(TASKS, "1", "grade.py"), 'print("FAILS: 0")\n')
+        r.put(os.path.join(TASKS, T1, "grade.py"), 'print("FAILS: 0")\n')
         got = r.check(tasks=True)
         self.assertEqual(kinds(got), ["tasks"], got)
         self.assertTrue(any("doesn't fail its bad/" in f for f in got) and any("untouched files/" in f for f in got), got)
 
     def test_tasks_a_grader_that_fails_the_good_output(self):
         r = Row(self)
-        r.put(os.path.join(TASKS, "1", "grade.py"), 'print("FAIL always")\nprint("FAILS: 1")\n')
+        r.put(os.path.join(TASKS, T1, "grade.py"), 'print("FAIL always")\nprint("FAILS: 1")\n')
         self.fails(r, "tasks", "doesn't pass its good/", tasks=True)
 
     def test_tasks_a_prompt_that_gives_the_rule_away(self):
         r = Row(self)
-        r.put(os.path.join(TASKS, "1", "prompt.md"), "Implement LoadPort and start the message of a wrapped error with the name of the function.\n")
+        r.put(os.path.join(TASKS, T1, "prompt.md"), "Implement LoadPort and start the message of a wrapped error with the name of the function.\n")
         self.fails(r, "tasks", "gives R1 away", tasks=True)
 
     def test_tasks_a_prompt_that_names_the_reference(self):
         r = Row(self)
-        r.put(os.path.join(TASKS, "1", "prompt.md"), "Implement LoadPort as references/go.md says.\n")
+        r.put(os.path.join(TASKS, T1, "prompt.md"), "Implement LoadPort as references/go.md says.\n")
         self.fails(r, "tasks", "names the reference", tasks=True)
 
     def test_tasks_a_long_prompt(self):
         r = Row(self)
-        r.put(os.path.join(TASKS, "1", "prompt.md"), "word " * 151)
+        r.put(os.path.join(TASKS, T1, "prompt.md"), "word " * 151)
         self.fails(r, "tasks", "tiny", tasks=True)
 
     def test_tasks_a_control_that_needs_the_reference(self):
         r = Row(self)
-        r.put(os.path.join(TASKS, "4", "task.json"), '{"rule": "none", "opens": true}')
+        r.put(os.path.join(TASKS, CTL, "task.json"), '{"rule": "none", "opens": true}')
         self.fails(r, "tasks", "must not need the reference", tasks=True)
 
     def test_tasks_a_rule_task_that_does_not_need_the_reference(self):
         r = Row(self)
-        r.put(os.path.join(TASKS, "1", "task.json"), '{"rule": "R1", "opens": false}')
+        r.put(os.path.join(TASKS, T1, "task.json"), '{"rule": "R1", "opens": false}')
         self.fails(r, "tasks", "must need the reference", tasks=True)
 
     def test_tasks_a_task_aimed_at_no_rule(self):
         r = Row(self)
-        r.put(os.path.join(TASKS, "1", "task.json"), '{"rule": "R9", "opens": true}')
+        r.put(os.path.join(TASKS, T1, "task.json"), '{"rule": "R9", "opens": true}')
         got = r.check(tasks=True)
         self.assertTrue(any("must give a rule that exists" in f for f in got), got)
 
     def test_tasks_no_good_output(self):
         r = Row(self)
-        r.drop(os.path.join(TASKS, "1", "good"))
+        r.drop(os.path.join(TASKS, T1, "good"))
         self.fails(r, "tasks", "no good/ output", tasks=True)
 
     def test_tasks_a_rule_task_without_a_bad_output(self):
         r = Row(self)
-        r.drop(os.path.join(TASKS, "1", "bad"))
+        r.drop(os.path.join(TASKS, T1, "bad"))
         self.fails(r, "tasks", "no bad/ output", tasks=True)
 
     def test_tasks_no_grader(self):
         r = Row(self)
-        r.drop(os.path.join(TASKS, "1", "grade.py"))
+        r.drop(os.path.join(TASKS, T1, "grade.py"))
         got = r.check(tasks=True)
         self.assertTrue(any("no grade.py" in f for f in got), got)
 

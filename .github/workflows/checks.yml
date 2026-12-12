@@ -1,5 +1,6 @@
 name: checks
 
+# A branch is checked through its pull request; main is checked on each push. One commit, one run.
 on:
   push:
     branches: [main]
@@ -8,28 +9,68 @@ on:
 permissions:
   contents: read
 
+# A newer run on the same branch or pull request cancels the older one.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  checks:
+  validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+      # npm's download cache, so Claude Code's install reuses what it fetched last time. Claude Code is not pinned:
+      # each run saves a fresh cache and restores the latest one.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.npm
+          key: npm-claude-code-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: npm-claude-code-${{ runner.os }}-
       - name: Install Claude Code
         run: npm install -g @anthropic-ai/claude-code
-
       - name: Validate plugin and marketplace
         run: claude plugin validate --strict .
 
-      # Every skill with unit tests (skills/*/tests/test_*.py). Model trials
-      # (tests/run.sh) cost money and are not run here.
-      - name: Unit tests
+  # Every skill with unit tests (skills/*/tests/test_*.py), so a new skill's suite is picked up without editing this file.
+  suites:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: list
         run: |
-          found=0
-          for dir in skills/*/tests; do
-            ls "$dir"/test_*.py >/dev/null 2>&1 || continue
-            found=1
-            echo "::group::$dir"
-            python3 -m unittest discover -s "$dir" -v
-            echo "::endgroup::"
-          done
-          test "$found" -eq 1
+          for d in skills/*/tests; do
+            if ls "$d"/test_*.py >/dev/null 2>&1; then echo "$d"; fi
+          done > suites.txt
+          cat suites.txt
+          test -s suites.txt
+          echo "list=$(jq -R . suites.txt | jq -cs .)" >> "$GITHUB_OUTPUT"
+
+  # One job per suite, side by side: the slowest sets the time, not the sum of them.
+  # Unit tests only: model trials (skills/*/tests/run.sh) cost money and are not run here.
+  tests:
+    needs: suites
+    name: tests (${{ matrix.suite }})
+    runs-on: ubuntu-latest
+    # Each suite takes seconds; one that creeps past five minutes fails, to be looked at.
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(needs.suites.outputs.list) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The suites use the standard library only: no packages to install or cache.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Unit tests
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: python3 -m unittest discover -s "$SUITE" -v --durations 10

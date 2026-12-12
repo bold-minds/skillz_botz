@@ -39,7 +39,7 @@ A skill's rules are checked by Python, never by a model grading a model.
 | `capture-intent` | none yet | none yet |
 | `check-evidence` | none yet | none yet |
 
-CI runs `claude plugin validate --strict .` and both unit suites on every push to `main` and every pull request.
+CI runs `claude plugin validate --strict .` and every skill's unit suite, each in its own job side by side, on every push to `main` and every pull request; a newer run cancels an older one on the same branch.
 
 ## Example
 

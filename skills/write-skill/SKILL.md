@@ -37,7 +37,10 @@ description: Write, revise, split or review a skill as a function whose output, 
    - Questions go back to the caller with a pick, and so does anything needing approval.
 7. `## Think`: questions the model asks itself while working; their answers aren't returned.
 8. `## Act`: short imperative steps, a why only where one would be misread. Name each subagent's smallest good model, effort and inputs. Start independent steps together.
-9. Where a script can check what the next step needs, write it in `scripts/` and have the skill run it until it passes. No AI judges or graded test cases; chains are proven end to end by script.
+9. Where a script can check what the next step needs, write it in `scripts/` and have the skill run it until it passes. No AI judges or graded test cases; chains are proven end to end by script. Its unit tests (`tests/test_*.py`, `unittest`) run side by side and fast, nothing skipped or weakened for speed:
+   - Build an expensive fixture once per module or class; a test that changes it works on its own copy.
+   - Run a table's independent rows at once, then assert each in its own `subTest`; in processes, not threads, when the code under test swaps `sys.argv`, stdout, the working folder or the environment.
+   - No sleeps: wait on the condition, with a timeout.
 10. Run `python3 <this SKILL.md's folder>/scripts/check-skill.py <the skill's folder>`; fix until `FAILS: 0`.
 11. Run the skill once on the real case in a fresh subagent given only its `## In`, then its own check. Don't rerun; shortfalls go to the caller.
 12. Return what `## Out` says.

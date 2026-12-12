@@ -1,9 +1,10 @@
 """Unit test: grade.py fails each requirement when, and only when, that requirement breaks. One table test on
-fake trials built from the frozen cases; no model; runs in about a second.
+fake trials built from the frozen cases; no model; its rows graded side by side, each its own subTest.
 
 Run: python3 -m unittest discover -s <this folder> -p 'test_*.py'
 """
 import json
+from concurrent.futures import ThreadPoolExecutor
 import os
 import subprocess
 import sys
@@ -189,17 +190,26 @@ CASES = [
 ]
 
 
+def graded(case, kw):
+    """grade.py's output on a fresh trial of one row, in its own folder."""
+    with tempfile.TemporaryDirectory() as root:
+        trial = integration_trial(root, kw) if case == INTEGRATION else oversized_trial(root, **kw)
+        return subprocess.run([sys.executable, os.path.join(HERE, "grade.py"), case, trial, "1"],
+                              capture_output=True, text=True, timeout=60).stdout
+
+
 class TestGrade(unittest.TestCase):
     def test_requirements(self):
-        for name, case, kw, want in CASES:
-            with self.subTest(name), tempfile.TemporaryDirectory() as root:
-                trial = integration_trial(root, kw) if case == INTEGRATION else oversized_trial(root, **kw)
-                p = subprocess.run([sys.executable, os.path.join(HERE, "grade.py"), case, trial, "1"],
-                                   capture_output=True, text=True)
-                failed = [l[5:] for l in p.stdout.splitlines() if l.startswith("FAIL ")]
-                self.assertEqual(len(failed), len(want), p.stdout)
-                for w in want:
-                    self.assertTrue(any(f.startswith(w) for f in failed), f"{w!r} not in {failed}")
+        # Rows are independent, each in its own folder with grade.py in its own process: graded side by side.
+        with ThreadPoolExecutor() as pool:
+            pending = [pool.submit(graded, case, kw) for _, case, kw, _ in CASES]
+            for (name, _, _, want), result in zip(CASES, pending):
+                with self.subTest(name):
+                    out = result.result()
+                    failed = [l[5:] for l in out.splitlines() if l.startswith("FAIL ")]
+                    self.assertEqual(len(failed), len(want), out)
+                    for w in want:
+                        self.assertTrue(any(f.startswith(w) for f in failed), f"{w!r} not in {failed}")
 
 
 if __name__ == "__main__":

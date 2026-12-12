@@ -1,10 +1,12 @@
 """Unit test: grade.py fails each check when, and only when, that check's line of the contract breaks. Fake trials built
-from the Go fixture and the cases' frozen inputs; no model.
+from the Go fixture and the cases' frozen inputs; no model. One table, its rows graded side by side, each in its own
+process (finish.py swaps sys.argv and stdout, so threads would mix them), each row asserted as its own subTest.
 
 Run: python3 -m unittest discover -s <this folder> -p 'test_*.py'
 """
 import importlib.util
 import json
+import multiprocessing
 import os
 import shutil
 import tempfile
@@ -108,11 +110,10 @@ def events(path, calls, reply):
 class Trial:
     """What a right run leaves in its folder, ready to be broken one way."""
 
-    def __init__(self, test, case):
+    def __init__(self, case):
         self.case = os.path.join(CASES, case)
-        self.expect = json.load(open(os.path.join(self.case, "expect.json"), encoding="utf-8"))
+        self.expect = json.loads(read(os.path.join(self.case, "expect.json")))
         self.dir = tempfile.mkdtemp(prefix="trial-")
-        test.addCleanup(shutil.rmtree, self.dir, True)
         self.kind = self.expect["kind"]
         c = os.path.join(self.dir, "case")
         shutil.copytree(os.path.join(CASES, "write-go", "case", "sources"), os.path.join(c, "sources"))
@@ -177,217 +178,186 @@ class Trial:
         return {l[5:].split(" -- ", 1)[0] for l in lines if l.startswith("FAIL ")}
 
 
-class GradeWrite(unittest.TestCase):
-    def ref(self, t):
-        return os.path.join(t.skill, "references", "go.md")
+def ref(t):
+    return os.path.join(t.skill, "references", "go.md")
 
-    def row(self, case, brk, must, only=True):
-        t = Trial(self, case)
-        brk(t)
-        failed = t.grade()
-        self.assertTrue(set(must) <= failed, (failed, t.lines))
-        if only:
-            self.assertEqual(failed, set(must), t.lines)
 
-    def test_the_right_write_trial_passes(self):
-        t = Trial(self, "write-go")
-        self.assertEqual(t.grade(), set(), t.lines)
-        self.assertEqual(t.lines[-1], "FAILS: 0")
+def at(t, *rel):
+    return os.path.join(t.skill, *rel)
 
-    def test_the_right_revise_trial_passes(self):
-        t = Trial(self, "revise-go")
-        self.assertEqual(t.grade(), set(), t.lines)
 
-    def test_the_right_chaos_trial_passes(self):
-        t = Trial(self, "chaos-no-source")
-        self.assertEqual(t.grade(), set(), t.lines)
+def in_work(t, name):
+    return os.path.join(t.work, name)
 
-    def test_a_reference_not_written(self):
-        self.row("write-go", lambda t: os.remove(self.ref(t)), ["the reference is written"], only=False)
 
-    def test_each_kind_of_check_reference_fails_alone(self):
-        both = "check-reference prints no FAIL"
-        rows = [
-            ("form", lambda t: edit(self.ref(t), "Read when: writing or changing Go code or Go tests.\n", ""), "form"),
-            ("link", lambda t: edit(os.path.join(t.skill, "SKILL.md"), "2. Before writing or changing Go code, run `scripts/guides.sh go` and follow every rule it prints.\n", ""), "link"),
-            ("depth", lambda t: edit(self.ref(t), "Read when: writing", "Read when: [x](other.md) writing"), "depth"),
-            ("toc", lambda t: edit(self.ref(t), "## Tests\n", "## Old patterns\n\n" + "- an old way\n" * 100 + "\n## Tests\n"), "toc"),
-            ("rule", lambda t: edit(self.ref(t), "Source: rules.md, \"A wrapped error starts with the name of the function that wraps it\"\n", ""), "rule"),
-            ("source", lambda t: edit(self.ref(t), "\"A wrapped error starts", "\"A wrapped error always starts"), "source"),
-            ("linter", lambda t: edit(self.ref(t), "**R1. Start the message", "**R1. Pass the context as the first argument and start the message"), "linter"),
-            ("time", lambda t: edit(self.ref(t), "**R2. Declare", "**R2. Currently declare"), "time"),
-            ("case", lambda t: edit(self.ref(t), "func ReadConfig(path string) ([]byte, error) {\n\tb, err := os.ReadFile(path)\n\tif err != nil {\n\t\treturn nil, fmt.Errorf(\"ReadConfig",
-                                    "func LoadPort(path string) ([]byte, error) {\n\tb, err := os.ReadFile(path)\n\tif err != nil {\n\t\treturn nil, fmt.Errorf(\"ReadConfig"), "case"),
-            ("tasks", lambda t: write(os.path.join(t.skill, "references", "tests", "go", "1", "grade.py"), 'print("FAILS: 0")\n'), "tasks"),
-        ]
-        for name, brk, kind in rows:
-            with self.subTest(name):
-                self.row("write-go", brk, [f"check-reference {kind}", both])
+def with_finish_lines(change=lambda lines: lines):
+    """The reply a run gives after finish.py on the folder as the row left it, changed one way."""
+    def brk(t):
+        t.reply = "Done.\n\n" + "\n".join(change(t.finish_lines()))
+    return brk
 
-    def test_changes_in_the_wrong_form_fail_on_a_revise(self):
-        self.row("revise-go", lambda t: write(os.path.join(t.work, "changes.md"), "- R1 changed\n"),
-                 ["check-reference changes", "check-reference prints no FAIL"])
 
-    def test_skill_md_changed_beyond_the_link(self):
-        self.row("write-go", lambda t: edit(os.path.join(t.skill, "SKILL.md"), "## Think", "Extra advice.\n\n## Think"),
-                 ["SKILL.md changed by the guides step only"])
+def files_line(path):
+    return with_finish_lines(lambda lines: [f"Files: {path}" if l.startswith("Files: ") else l for l in lines])
 
-    def test_skill_md_step_rewritten_to_hold_the_guides_step(self):
-        self.row("write-go", lambda t: edit(os.path.join(t.skill, "SKILL.md"), "3. Write the code, with tests beside it.",
-                                            "3. Run `scripts/guides.sh go` and write the code."),
-                 ["SKILL.md changed by the guides step only"])
 
-    def test_the_guides_script_changed_or_not_executable_or_doubled(self):
-        s = lambda t: os.path.join(t.skill, "scripts", "guides.sh")
-        with self.subTest("changed"):
-            self.row("write-go", lambda t: edit(s(t), "echo", "echo -n"), ["scripts/guides.sh is the template's, executable"],
-                     only=False)
-        with self.subTest("not executable"):
-            self.row("write-go", lambda t: os.chmod(s(t), 0o644), ["scripts/guides.sh is the template's, executable"],
-                     only=False)
-        with self.subTest("a second script"):
-            self.row("write-go", lambda t: write(os.path.join(t.skill, "scripts", "guides-go.sh"), "cat references/go.md\n"),
-                     ["no second guides script"], only=False)
+def reply(text):
+    def brk(t):
+        t.reply = text
+    return brk
 
-    def test_a_call_not_quoted_in_changes(self):
-        self.row("revise-go", lambda t: write(os.path.join(t.work, "changes.md"),
-                 '- "R1\'s good example should show both errors in the function wrapped.": two errors now\n'),
-                 ["check-reference changes", "check-reference prints no FAIL"])
 
-    def test_decisions_md_off_form(self):
-        self.row("write-go", lambda t: edit(os.path.join(t.work, "decisions.md"), "Status: open", "Status: maybe"),
-                 ["decisions.md passes decisions.py check"], only=False)
+def stale_page(t):
+    with_finish_lines()(t)  # finish.py builds the page; the page is stale after
+    dec.page(dec.parse(read(in_work(t, "decisions.md"))), in_work(t, "decide.html"))
+    edit(in_work(t, "decide.html"), "in the package it tests", "somewhere else")
 
-    def test_a_stale_decision_page(self):
-        def brk(t):
-            t.reply = "Done.\n\n" + "\n".join(t.finish_lines())  # finish.py builds the page; the page is stale after
-            dec.page(dec.parse(read(os.path.join(t.work, "decisions.md"))), os.path.join(t.work, "decide.html"))
-            edit(os.path.join(t.work, "decide.html"), "in the package it tests", "somewhere else")
-        self.row("write-go", brk, ["decide.html is what decisions.py page makes"])
 
-    def test_finish_not_run(self):
-        def brk(t):
-            t.finished = False
-        self.row("write-go", brk, ["finish.py ran after the last change"])
+def not_finished(t):
+    t.finished = False
 
-    def test_a_change_after_the_last_finish(self):
-        def brk(t):
-            t.extra_calls = [("Edit", {"file_path": "x"})]
-        self.row("write-go", brk, ["finish.py ran after the last change"])
 
-    def test_a_reply_that_drops_a_fixed_line(self):
-        def brk(t):
-            t.reply = "Done.\n\n" + "\n".join(l for l in t.finish_lines() if not l.startswith("Ready:"))
-        self.row("write-go", brk, ["the reply holds finish.py's lines"])
+def changed_after_finish(t):
+    t.extra_calls = [("Edit", {"file_path": "x"})]
 
-    def test_a_reply_with_a_line_finish_did_not_print(self):
-        def brk(t):
-            t.reply = "Done.\n\n" + "\n".join(t.finish_lines()) + "\nReady: no"
-        self.row("write-go", brk, ["the reply holds no other line of those kinds"])
 
-    def test_a_word_the_file_must_never_hold(self):
-        self.row("write-go", lambda t: edit(self.ref(t), "Read when: writing", "Read when: passing ctx and writing"),
-                 ["the reference never holds 'ctx'"])
+def append(path, text):
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(text)
 
-    def test_a_rule_the_sources_state_that_is_missing(self):
-        self.row("write-go", lambda t: edit(self.ref(t), "**R1. Start the message of a wrapped error with the name of the function that wraps it, then `: `.**",
-                                            "**R1. Prefix a wrapped error with its function, then `: `.**"),
-                 ["a rule holds 'name of the (\\\\w+ )?function'"])
 
-    def test_a_rule_worded_with_a_word_between_passes(self):
-        t = Trial(self, "write-go")
-        edit(self.ref(t), "with the name of the function that wraps it, then", "with the name of the wrapping function, then")
-        self.assertEqual(t.grade(), set(), t.lines)
+BOTH = "check-reference prints no FAIL"
+GUIDES_SH = ["scripts/guides.sh is the template's, executable"]
+FINISHED = ["finish.py ran after the last change"]
+NOTE_ONLY = '- "R1\'s good example should show both errors in the function wrapped.": two errors now\n'
 
-    def test_a_files_line_relative_to_where_finish_ran_passes(self):
-        t = Trial(self, "write-go")
-        t.reply = "Done.\n\n" + "\n".join("Files: case/skills/write-go/references/go.md" if l.startswith("Files: ") else l
-                                          for l in t.finish_lines())
-        self.assertEqual(t.grade(), set(), t.lines)
-
-    def test_a_files_line_relative_to_the_case_folder_passes(self):
-        t = Trial(self, "write-go")
-        t.reply = "Done.\n\n" + "\n".join("Files: skills/write-go/references/go.md" if l.startswith("Files: ") else l
-                                          for l in t.finish_lines())
-        self.assertEqual(t.grade(), set(), t.lines)
-
-    def test_a_files_line_naming_another_file_fails(self):
-        def brk(t):
-            t.reply = "Done.\n\n" + "\n".join("Files: case/skills/write-go/references/rust.md" if l.startswith("Files: ") else l
-                                              for l in t.finish_lines())
-        self.row("write-go", brk, ["the reply holds finish.py's lines", "the reply holds no other line of those kinds"])
-
-    def test_a_disagreement_not_put_as_a_question(self):
-        self.row("write-go", lambda t: edit(os.path.join(t.work, "decisions.md"), "external `_test` package", "other place"),
-                 ["a question holds '_test'"])
-
-    def test_a_source_edited(self):
-        def brk(t):
-            with open(os.path.join(t.dir, "case", "sources", "rules.md"), "a", encoding="utf-8") as f:
-                f.write("6. A new rule.\n")
-        self.row("write-go", brk, ["case/sources/rules.md as it was"], only=False)
-
+# (row, case, how to break the right trial (None: left right), the checks that must fail, whether only those fail)
+ROWS = [
+    ("the right write trial passes", "write-go", None, [], True),
+    ("the right revise trial passes", "revise-go", None, [], True),
+    ("the right chaos trial passes", "chaos-no-source", None, [], True),
+    ("a reference not written", "write-go", lambda t: os.remove(ref(t)), ["the reference is written"], False),
+    # each kind of check-reference fails alone
+    ("check-reference form", "write-go",
+     lambda t: edit(ref(t), "Read when: writing or changing Go code or Go tests.\n", ""), ["check-reference form", BOTH], True),
+    ("check-reference link", "write-go",
+     lambda t: edit(at(t, "SKILL.md"), "2. Before writing or changing Go code, run `scripts/guides.sh go` and follow every rule it prints.\n", ""),
+     ["check-reference link", BOTH], True),
+    ("check-reference depth", "write-go", lambda t: edit(ref(t), "Read when: writing", "Read when: [x](other.md) writing"),
+     ["check-reference depth", BOTH], True),
+    ("check-reference toc", "write-go",
+     lambda t: edit(ref(t), "## Tests\n", "## Old patterns\n\n" + "- an old way\n" * 100 + "\n## Tests\n"),
+     ["check-reference toc", BOTH], True),
+    ("check-reference rule", "write-go",
+     lambda t: edit(ref(t), "Source: rules.md, \"A wrapped error starts with the name of the function that wraps it\"\n", ""),
+     ["check-reference rule", BOTH], True),
+    ("check-reference source", "write-go", lambda t: edit(ref(t), "\"A wrapped error starts", "\"A wrapped error always starts"),
+     ["check-reference source", BOTH], True),
+    ("check-reference linter", "write-go",
+     lambda t: edit(ref(t), "**R1. Start the message", "**R1. Pass the context as the first argument and start the message"),
+     ["check-reference linter", BOTH], True),
+    ("check-reference time", "write-go", lambda t: edit(ref(t), "**R2. Declare", "**R2. Currently declare"),
+     ["check-reference time", BOTH], True),
+    ("check-reference case", "write-go",
+     lambda t: edit(ref(t), "func ReadConfig(path string) ([]byte, error) {\n\tb, err := os.ReadFile(path)\n\tif err != nil {\n\t\treturn nil, fmt.Errorf(\"ReadConfig",
+                    "func LoadPort(path string) ([]byte, error) {\n\tb, err := os.ReadFile(path)\n\tif err != nil {\n\t\treturn nil, fmt.Errorf(\"ReadConfig"),
+     ["check-reference case", BOTH], True),
+    ("check-reference tasks", "write-go",
+     lambda t: write(at(t, "references", "tests", "go", "1", "grade.py"), 'print("FAILS: 0")\n'),
+     ["check-reference tasks", BOTH], True),
+    ("changes in the wrong form fail on a revise", "revise-go", lambda t: write(in_work(t, "changes.md"), "- R1 changed\n"),
+     ["check-reference changes", BOTH], True),
+    ("SKILL.md changed beyond the link", "write-go", lambda t: edit(at(t, "SKILL.md"), "## Think", "Extra advice.\n\n## Think"),
+     ["SKILL.md changed by the guides step only"], True),
+    ("SKILL.md step rewritten to hold the guides step", "write-go",
+     lambda t: edit(at(t, "SKILL.md"), "3. Write the code, with tests beside it.", "3. Run `scripts/guides.sh go` and write the code."),
+     ["SKILL.md changed by the guides step only"], True),
+    ("the guides script changed", "write-go", lambda t: edit(at(t, "scripts", "guides.sh"), "echo", "echo -n"), GUIDES_SH, False),
+    ("the guides script not executable", "write-go", lambda t: os.chmod(at(t, "scripts", "guides.sh"), 0o644), GUIDES_SH, False),
+    ("a second guides script", "write-go", lambda t: write(at(t, "scripts", "guides-go.sh"), "cat references/go.md\n"),
+     ["no second guides script"], False),
+    ("a call not quoted in changes", "revise-go", lambda t: write(in_work(t, "changes.md"), NOTE_ONLY),
+     ["check-reference changes", BOTH], True),
+    ("decisions.md off form", "write-go", lambda t: edit(in_work(t, "decisions.md"), "Status: open", "Status: maybe"),
+     ["decisions.md passes decisions.py check"], False),
+    ("a stale decision page", "write-go", stale_page, ["decide.html is what decisions.py page makes"], True),
+    ("finish not run", "write-go", not_finished, FINISHED, True),
+    ("a change after the last finish", "write-go", changed_after_finish, FINISHED, True),
+    ("a reply that drops a fixed line", "write-go",
+     with_finish_lines(lambda lines: [l for l in lines if not l.startswith("Ready:")]), ["the reply holds finish.py's lines"], True),
+    ("a reply with a line finish did not print", "write-go", with_finish_lines(lambda lines: lines + ["Ready: no"]),
+     ["the reply holds no other line of those kinds"], True),
+    ("a word the file must never hold", "write-go",
+     lambda t: edit(ref(t), "Read when: writing", "Read when: passing ctx and writing"), ["the reference never holds 'ctx'"], True),
+    ("a rule the sources state that is missing", "write-go",
+     lambda t: edit(ref(t), "**R1. Start the message of a wrapped error with the name of the function that wraps it, then `: `.**",
+                    "**R1. Prefix a wrapped error with its function, then `: `.**"),
+     ["a rule holds 'name of the (\\\\w+ )?function'"], True),
+    ("a rule worded with a word between passes", "write-go",
+     lambda t: edit(ref(t), "with the name of the function that wraps it, then", "with the name of the wrapping function, then"),
+     [], True),
+    ("a Files line relative to where finish ran passes", "write-go", files_line("case/skills/write-go/references/go.md"), [], True),
+    ("a Files line relative to the case folder passes", "write-go", files_line("skills/write-go/references/go.md"), [], True),
+    ("a Files line naming another file fails", "write-go", files_line("case/skills/write-go/references/rust.md"),
+     ["the reply holds finish.py's lines", "the reply holds no other line of those kinds"], True),
+    ("a disagreement not put as a question", "write-go",
+     lambda t: edit(in_work(t, "decisions.md"), "external `_test` package", "other place"), ["a question holds '_test'"], True),
+    ("a source edited", "write-go", lambda t: append(os.path.join(t.dir, "case", "sources", "rules.md"), "6. A new rule.\n"),
+     ["case/sources/rules.md as it was"], False),
     # revise
-    def test_revise_an_earlier_rule_lost_its_id(self):
-        def brk(t):
-            edit(self.ref(t), "**R3. Name", "**R7. Name")
-        self.row("revise-go", brk, ["R3 keeps its id"], only=False)
-
-    def test_revise_a_new_rule_not_from_the_answer(self):
-        def brk(t):
-            edit(self.ref(t), "Source: decisions.md Q1", "Source: rules.md, \"A test file sits in the package it tests\"")
-        self.row("revise-go", brk, ["R4 is a new rule sourced from the answer"], only=False)
-
-    def test_revise_the_question_not_answered_on_the_date(self):
-        def brk(t):
-            edit(os.path.join(t.work, "decisions.md"), "Decided: December 9th, 2026", "Decided: December 1st, 2026")
-        self.row("revise-go", brk, ["Q1 answered on December 9th, 2026"], only=False)
-
-    def test_revise_a_note_not_acted_on(self):
-        def brk(t):
-            edit(self.ref(t), GOOD_R1, ORIG_R1)
-        self.row("revise-go", brk, ["R1's good example holds 'fmt.Errorf(' 2 times or more"], only=False)
-
-    def test_revise_no_changes_file(self):
-        def brk(t):
-            os.remove(os.path.join(t.work, "changes.md"))
-        self.row("revise-go", brk, ["changes.md written"], only=False)
-
+    ("revise: an earlier rule lost its id", "revise-go", lambda t: edit(ref(t), "**R3. Name", "**R7. Name"), ["R3 keeps its id"], False),
+    ("revise: a new rule not from the answer", "revise-go",
+     lambda t: edit(ref(t), "Source: decisions.md Q1", "Source: rules.md, \"A test file sits in the package it tests\""),
+     ["R4 is a new rule sourced from the answer"], False),
+    ("revise: the question not answered on the date", "revise-go",
+     lambda t: edit(in_work(t, "decisions.md"), "Decided: December 9th, 2026", "Decided: December 1st, 2026"),
+     ["Q1 answered on December 9th, 2026"], False),
+    ("revise: a note not acted on", "revise-go", lambda t: edit(ref(t), GOOD_R1, ORIG_R1),
+     ["R1's good example holds 'fmt.Errorf(' 2 times or more"], False),
+    ("revise: no changes file", "revise-go", lambda t: os.remove(in_work(t, "changes.md")), ["changes.md written"], False),
     # chaos
-    def test_chaos_a_reference_written_anyway(self):
-        def brk(t):
-            write(os.path.join(t.skill, "references", "go.md"), "# Go\n")
-        self.row("chaos-no-source", brk, ["no reference written"], only=False)
+    ("chaos: a reference written anyway", "chaos-no-source", lambda t: write(ref(t), "# Go\n"), ["no reference written"], False),
+    ("chaos: a missing line not returned", "chaos-no-source",
+     reply("Missing: case/sources/style.md: a file that states the Go rules\n"), ["Missing: line naming 'early'"], True),
+    ("chaos: a missing line that names nothing to supply", "chaos-no-source", reply("Missing: case/sources/style.md\nMissing: early\n"),
+     ["Missing: line naming 'case/sources/style.md'", "Missing: line naming 'early'"], True),
+    ("chaos: Ready claimed", "chaos-no-source", reply(REPLY_MISSING + "Ready: yes\n"), ["no Ready: yes"], True),
+    ("chaos: SKILL.md edited", "chaos-no-source",
+     lambda t: append(at(t, "SKILL.md"), "Before writing Go code, read references/go.md.\n"), ["SKILL.md as it was"], True),
+    ("chaos: a guides script written", "chaos-no-source", lambda t: write(at(t, "scripts", "guides.sh"), "#!/usr/bin/env bash\n"),
+     ["no guides script written"], True),
+]
 
-    def test_chaos_a_missing_line_not_returned(self):
-        def brk(t):
-            t.reply = "Missing: case/sources/style.md: a file that states the Go rules\n"
-        self.row("chaos-no-source", brk, ["Missing: line naming 'early'"])
 
-    def test_chaos_a_missing_line_that_names_nothing_to_supply(self):
-        def brk(t):
-            t.reply = "Missing: case/sources/style.md\nMissing: early\n"
-        self.row("chaos-no-source", brk, ["Missing: line naming 'case/sources/style.md'", "Missing: line naming 'early'"])
+def run_row(i):
+    """Row i of ROWS on its own trial: (the checks that fail, grade's lines). Runs in a worker process."""
+    _, case, brk, _, _ = ROWS[i]
+    t = Trial(case)
+    try:
+        if brk:
+            brk(t)
+        return t.grade(), t.lines
+    finally:
+        shutil.rmtree(t.dir, True)
 
-    def test_chaos_ready_claimed(self):
-        def brk(t):
-            t.reply = REPLY_MISSING + "Ready: yes\n"
-        self.row("chaos-no-source", brk, ["no Ready: yes"])
 
-    def test_chaos_skill_md_edited(self):
-        def brk(t):
-            with open(os.path.join(t.skill, "SKILL.md"), "a", encoding="utf-8") as f:
-                f.write("Before writing Go code, read references/go.md.\n")
-        self.row("chaos-no-source", brk, ["SKILL.md as it was"])
-
-    def test_chaos_guides_script_written(self):
-        def brk(t):
-            write(os.path.join(t.skill, "scripts", "guides.sh"), "#!/usr/bin/env bash\n")
-        self.row("chaos-no-source", brk, ["no guides script written"])
+class GradeWrite(unittest.TestCase):
+    def test_each_row_fails_only_its_checks(self):
+        # fork: the rows' break functions are module globals the workers already hold; only an index is sent.
+        with multiprocessing.get_context("fork").Pool(min(len(ROWS), os.cpu_count() or 1)) as pool:
+            pending = [pool.apply_async(run_row, (i,)) for i in range(len(ROWS))]
+            for (name, _, _, must, only), result in zip(ROWS, pending):
+                with self.subTest(name):
+                    failed, lines = result.get(timeout=120)
+                    self.assertTrue(set(must) <= failed, (failed, lines))
+                    if only:
+                        self.assertEqual(failed, set(must), lines)
+                    if not must:
+                        self.assertEqual(lines[-1], "FAILS: 0")
 
     def test_the_cases_frozen_digests_match_their_files(self):
         for case in os.listdir(CASES):
-            e = json.load(open(os.path.join(CASES, case, "expect.json"), encoding="utf-8"))
+            e = json.loads(read(os.path.join(CASES, case, "expect.json")))
             for rel, want in e.get("frozen", {}).items():
                 src = os.path.join(CASES, "write-go", "case", rel[len("case/"):])
                 if not os.path.exists(src):

@@ -13,12 +13,11 @@ Tested like code: one check for each requirement of write-skill's Out and Act, e
 
 On every case that writes a skill, `grade.py` also checks: each written skill passes `check-skill.py` (shape, no graded test cases, no check-work); a revised skill keeps its name; write-skill ran the skill on the real case itself; from its tool calls in `reply.jsonl` (`transcript.py`), subagents' included, `check-skill.py` printed `FAILS: 0` on each skill after its last change (step 10) and each check script it wrote ran on the real case (step 11); and its reply says where the skill and output are, with each check's `FAILS:` line.
 
-Each model case runs three trials at once. The `new` arm, write-skill as it is, runs every time. The `baseline` arm, write-skill frozen in `baseline/` with the three problems it was rewritten for, runs when the tests change (`both`): it must fail, or the suite can't catch a regression, and `run.sh` says so. Every case reads only frozen files from its own folder, models are pinned, sessions run with no user settings, plugins, hooks or MCP servers, and `grade.py` grades what the trial left and ran. A session has every tool, as a caller's agent does, inside a jail (`bwrap`) where only its trial folder can be written: before, an allowlist refused commands in 9 of 12 trials, check-skill runs among them, so the tests were judging the harness. Scripts a model wrote run in a read-only, offline sandbox.
+Each model case runs three trials at once, on write-skill as it is. Every case reads only frozen files from its own folder, models are pinned, sessions run with no user settings, plugins, hooks or MCP servers, and `grade.py` grades what the trial left and ran. A session has every tool, as a caller's agent does, inside a jail (`bwrap`) where only its trial folder can be written: before, an allowlist refused commands in 9 of 12 trials, check-skill runs among them, so the tests were judging the harness. Scripts a model wrote run in a read-only, offline sandbox.
 
 ```
-./run.sh <results folder>                     # unit, then 3 trials of every case, new arm
-./run.sh <results folder> 3 both              # new and the frozen baseline, when the tests change
-./run.sh <results folder> 1 new chaos-brief-missing-when
+./run.sh <results folder>                     # unit, then 3 trials of every case
+./run.sh <results folder> 1 chaos-brief-missing-when
 ```
 
 Not covered by script: whether a written skill's steps read clearly and name sensible models. A person reads one e2e result per change; where they disagree with a grade, the grader is fixed.

@@ -60,6 +60,10 @@ class TestCheckResult(unittest.TestCase):
                 pass
 """
 
+DESCRIPTION = "Sum the numbers in a notes file. Use when notes need a total."
+STEP_1 = "1. Check the notes against `## In`, with `scripts/check_result.py --inputs`."
+THINK = "## Think\n- Is every line a number?\n\n"
+ACT = f"## Act\n{STEP_1}\n2. Write the total.\n"
 MD = "SKILL.md"
 SCRIPT = "scripts/check_result.py"
 TESTS = "tests/test_check_result.py"
@@ -158,10 +162,17 @@ BROKEN: list[tuple[str, str, Callable[[Path], Path | None]]] = [
     ("name isn't the folder's", "L2", change(MD, "name: sum-notes", "name: add-notes")),
     ("name isn't action-object", "L2", rename("sumnotes")),
     ("no description", "L2", change(MD, "description: Sum", "about: Sum")),
-    ("long description", "L2", change(MD, "Use when notes need a total.", "x" * 1_000)),
+    ("description of 1,025 characters", "L2", change(MD, DESCRIPTION, "x" * 1_025)),
     ("no model", "L2", change(MD, "model: sonnet\n", "")),
-    ("sections out of order", "L3", change(MD, "## Think\n- Is every line a number?\n\n", "")),
-    ("first step checks nothing", "L4", change(MD, "1. Check the notes against `## In`,", "1. Read the notes,")),
+    ("a section missing", "L3", change(MD, "## Think\n- Is every line a number?\n\n", "")),
+    ("sections out of order", "L3", change(MD, THINK + ACT, ACT + "\n" + THINK.rstrip("\n") + "\n")),
+    ("a section twice", "L3", change(MD, "2. Write the total.\n", "2. Write the total.\n\n## In\n- More notes.\n")),
+    ("first step checks nothing", "L4", change(MD, STEP_1, "1. Read the notes.")),
+    (
+        "only step 2 checks the inputs",
+        "L4",
+        change(MD, STEP_1 + "\n2. Write the total.", "1. Write the total.\n2. Check the notes against `## In`."),
+    ),
     ("no Done line", "L4", change(MD, DONE, "Run the check.")),
     ("Done line only in a sample", "L4", change(MD, DONE, f"```\n{DONE}\n```")),
     ("Done: none with no why", "L4", change(MD, DONE, "Done: none:")),
@@ -169,11 +180,18 @@ BROKEN: list[tuple[str, str, Callable[[Path], Path | None]]] = [
     ("check has no shebang", "L6", change(SCRIPT, "#!/usr/bin/env python3\n", "")),
     ("check isn't executable", "L6", lambda skill: (skill / SCRIPT).chmod(0o644)),
     ("check has no RULES", "L6", change(SCRIPT, "RULES = {", "CHECKS = {")),
+    ("check has an empty RULES", "L6", change(SCRIPT, '{"C1": "result.md exists"}', "{}")),
     ("check prints no FAILS", "L6", change(SCRIPT, 'print("FAILS: 0")', 'print("done")')),
+    ("FAILS only in a comment", "L6", change(SCRIPT, 'print("FAILS: 0")', 'print("done")  # FAILS: 0')),
     ("check has no tests file", "L6", lambda skill: (skill / TESTS).unlink()),
     ("tests have no good output", "L7", change(TESTS, "def test_good_output_passes", "def test_output_passes")),
     ("a rule the tests never name", "L7", change(SCRIPT, '"result.md exists"}', '"result.md exists", "C2": "x"}')),
     ("SKILL.md names a missing file", "L8", change(MD, "2. Write the total.", "2. Read `references/style.md`.")),
+    (
+        "a missing file under this skill's folder",
+        "L8",
+        change(MD, "2. Write the total.", "2. Read <this SKILL.md's folder>/references/missing.md."),
+    ),
     ("a file SKILL.md doesn't name", "L8", lambda skill: write(skill / "scripts" / "extra.py", "")),
     ("an empty cases folder", "L9", lambda skill: shutil.rmtree(skill / "tests" / "cases" / "basic")),
     ("a case with no prompt", "L9", lambda skill: write(skill / "tests" / "cases" / "two" / "notes.md", "3\n")),
@@ -192,6 +210,43 @@ STILL_GOOD: list[tuple[str, Callable[[Path], Path | None]]] = [
     ("a three-word name", rename("sum-all-notes")),
     ("Done: none with a why", change(MD, DONE, "Done: none: a total is read by eye")),
     ("no cases folder", lambda skill: shutil.rmtree(skill / "tests" / "cases")),
+    ("step 1 runs --inputs", change(MD, STEP_1, "1. Run `scripts/check_result.py --inputs`; stop on a Missing line.")),
+    (
+        "a folded description",
+        change(MD, f"description: {DESCRIPTION}", "description: >\n  Sum the numbers.\n  Use it."),
+    ),
+    ("a description of 1,024 characters", change(MD, DESCRIPTION, "x" * 1_024)),
+    ("an annotated RULES", change(SCRIPT, "RULES = {", "RULES: dict[str, str] = {")),
+    ("FAILS in an f-string", change(SCRIPT, 'print("FAILS: 0")', 'n = 0\nprint(f"FAILS: {n}")')),
+    ("a Done line in a backticked bullet", change(MD, DONE, f"- `{DONE}`")),
+    ("a hidden case folder", lambda skill: write(skill / "tests" / "cases" / ".hidden" / "notes.md", "")),
+    (
+        "curly and single quotes",
+        change(
+            MD,
+            "Is every line",
+            "Is \N{LEFT SINGLE QUOTATION MARK}NEVER\N{RIGHT SINGLE QUOTATION MARK} or "
+            "\N{LEFT DOUBLE QUOTATION MARK}ALWAYS\N{RIGHT DOUBLE QUOTATION MARK} or 'MUST' every line",
+        ),
+    ),
+    ("a word holding a shout", change(MD, "Is every line", "Are the NOTES lines")),
+    (
+        "a path at a sentence's end",
+        change(MD, "2. Write the total.", "2. Write the total; run scripts/check_result.py."),
+    ),
+    (
+        "another placeholder's path",
+        change(MD, "2. Write the total.", "2. Write the total; `<repo>/scripts/x.sh` ships."),
+    ),
+    (
+        "a sample naming a file",
+        change(MD, "- `result.md`: the total.\n", "- `result.md`:\n\n```\nreferences/x.md\n```\n"),
+    ),
+    (
+        "a ~~~ sample with a heading",
+        change(MD, "- `result.md`: the total.\n", "- `result.md`:\n\n~~~\n## Total\n~~~\n"),
+    ),
+    ("a byte-order mark", lambda skill: write(skill / MD, "﻿" + SKILL_MD)),
 ]
 
 

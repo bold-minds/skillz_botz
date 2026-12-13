@@ -16,7 +16,11 @@ vars:
     if [ "$list" = none ]; then list=""
     elif [ -z "$list" ]; then list=$(for d in skills/*/; do [ -d "$d" ] && basename "$d"; done)
     fi
-    list=$(for s in $list; do [ -d "skills/$s" ] && echo "$s"; done)  # a skill the change deleted has nothing to check
+    kept=""
+    for s in $list; do
+      if [ -d "skills/$s" ]; then kept="$kept $s"; else echo "skipped $s: no skills/$s folder (deleted, or misspelled)"; fi
+    done
+    list=$kept
 
 tasks:
   validate:

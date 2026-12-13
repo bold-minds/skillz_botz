@@ -19,10 +19,10 @@ from pathlib import Path
 RULES = {
     "L1": "the folder has a SKILL.md",
     "L2": "frontmatter name is the folder's name, action-object; a description of at most 1,024 characters; a model",
-    "L3": "## In, ## Out, ## Think, ## Act, in that order",
-    "L4": "Act's first step checks the inputs against ## In; Out's last line is Done: <command> or Done: none: <why>",
+    "L3": "## In, ## Out, ## Think, ## Act, each once, in that order",
+    "L4": "Act's first step checks the inputs (## In or --inputs); Out ends Done: <command> or Done: none: <why>",
     "L5": "no shouted word (IMPORTANT, CRITICAL, NEVER, ALWAYS, MUST, NOTE, WARNING) outside backticks, quotes or code",
-    "L6": "each scripts/check_*.py has a shebang, is executable, has RULES, prints FAILS:, and has its tests file",
+    "L6": "each scripts/check_*.py has a shebang, is executable, has rules in RULES, prints FAILS:, and has its tests",
     "L7": "each check script's tests file has a test_good_ test and names every RULES id",
     "L8": "every path SKILL.md names under its folder exists; SKILL.md names every file in its folder outside tests/",
     "L9": "a tests/cases/ folder holds at least one case, and each case has a prompt.md",
@@ -30,12 +30,15 @@ RULES = {
 SECTIONS = ("In", "Out", "Think", "Act")
 MAX_DESCRIPTION = 1024
 SHOUTS = re.compile(r"\b(?:IMPORTANT|CRITICAL|NEVER|ALWAYS|MUST|NOTE|WARNING)\b")
-FENCE = re.compile(r"^\s*```.*?^\s*```[^\n]*$", re.MULTILINE | re.DOTALL)
+FENCE = re.compile(r"^\s*(```|~~~).*?^\s*\1[^\n]*$", re.MULTILINE | re.DOTALL)
 DONE = re.compile(r"Done: (none: \S.*|(?!none:)\S.*)")
 NAMED_PATH = re.compile(
-    r"(?:(?<=>/)|(?<![\w/.<>-]))((?:references|templates|scripts|assets)/[\w.-]+(?:/[\w.-]+)*)(?![\w<*/-])"
+    r"(?:(?<=<this SKILL\.md's folder>/)|(?<![\w/.<>-]))"
+    r"((?:references|templates|scripts|assets)/[\w.-]+(?:/[\w.-]+)*)(?![\w<*/-])"
 )
 UNNAMED = frozenset({"SKILL.md", "__init__.py"})
+OPEN_1, SHUT_1 = "\N{LEFT SINGLE QUOTATION MARK}", "\N{RIGHT SINGLE QUOTATION MARK}"
+OPEN_2, SHUT_2 = "\N{LEFT DOUBLE QUOTATION MARK}", "\N{RIGHT DOUBLE QUOTATION MARK}"
 
 
 @dataclass
@@ -71,15 +74,25 @@ def frontmatter(text: str) -> dict[str, str]:
     return {k: re.sub(r"^[>|][-+]?\s*", "", v).strip().strip("\"'") for k, v in fields.items()}
 
 
-def sections(text: str) -> dict[str, str]:
+def sections(text: str) -> list[tuple[str, str]]:
     """Split a SKILL.md by its `## ` headings; a fenced code block is a sample, so it is dropped first.
 
     Returns:
-        Each section's body by its heading, in the file's order.
+        Each section's heading and body, in the file's order, repeats included.
 
     """
     parts = re.split(r"^## (.+?)\s*$", FENCE.sub("", text), flags=re.MULTILINE)
-    return {parts[i]: parts[i + 1] for i in range(1, len(parts), 2)}
+    return [(parts[i], parts[i + 1]) for i in range(1, len(parts), 2)]
+
+
+def section(text: str, name: str) -> str:
+    """Read the first section with this heading.
+
+    Returns:
+        Its body, or an empty string.
+
+    """
+    return next((body for head, body in sections(text) if head == name), "")
 
 
 def done_line(text: str) -> str | None:
@@ -89,7 +102,7 @@ def done_line(text: str) -> str | None:
         The command, or `none: <why>`; None when the last line is neither.
 
     """
-    lines = [line.strip() for line in sections(text).get("Out", "").splitlines() if line.strip()]
+    lines = [line.strip() for line in section(text, "Out").splitlines() if line.strip()]
     if not lines:
         return None
     match = DONE.fullmatch(lines[-1].removeprefix("- ").strip("`").strip())
@@ -116,7 +129,8 @@ def unquoted(text: str) -> str:
     """
     text = FENCE.sub("", text)
     text = re.sub(r"`[^`\n]*`", "", text)
-    return re.sub(r'"[^"\n]*"|“[^”\n]*”', "", text)
+    text = re.sub(r"(?<!\w)'[^'\n]*'(?!\w)", "", text)  # single quotes, not an apostrophe inside a word
+    return re.sub(rf'"[^"\n]*"|{OPEN_2}[^{SHUT_2}\n]*{SHUT_2}|{OPEN_1}[^{SHUT_1}\n]*{SHUT_1}', "", text)
 
 
 def lint_frontmatter(skill: Path, text: str, report: Report) -> None:
@@ -143,20 +157,20 @@ def lint_frontmatter(skill: Path, text: str, report: Report) -> None:
 
 
 def lint_sections(text: str, report: Report) -> None:
-    """L3 and L4: the four sections in order, Act's first step, and the Done line."""
-    body = sections(text)
-    heads = [name for name in body if name in SECTIONS]
+    """L3 and L4: the four sections, each once and in order; Act's first step; and the Done line."""
+    heads = [head for head, _ in sections(text) if head in SECTIONS]
     if heads != list(SECTIONS):
         report.fail(
             "L3",
             f"the sections are {', '.join(heads) or 'none'}",
-            "use `## In`, `## Out`, `## Think`, `## Act`, in that order",
+            "use `## In`, `## Out`, `## Think`, `## Act`, each once, in that order",
         )
-    if "## In" not in first_step(body.get("Act", "")):
+    step = first_step(section(text, "Act"))
+    if "## In" not in step and "--inputs" not in step:
         report.fail(
             "L4",
-            "Act's first step doesn't check the inputs against `## In`",
-            "make step 1 check each input against `## In` and say what is missing",
+            "Act's first step doesn't check the inputs",
+            "make step 1 run the check with `--inputs`, or check each input against `## In`, and say what is missing",
         )
     if done_line(text) is None:
         report.fail(
@@ -172,16 +186,40 @@ def lint_shouts(text: str, report: Report) -> None:
         report.fail("L5", f"{word} is shouted", "say it in plain case, or quote it in backticks")
 
 
-def rule_ids(text: str) -> list[str] | None:
+def parse(text: str) -> ast.Module | None:
+    """Parse a script.
+
+    Returns:
+        Its syntax tree, or None when it doesn't parse.
+
+    """
+    try:
+        return ast.parse(text)
+    except SyntaxError:
+        return None
+
+
+def prints_fails(tree: ast.Module | None) -> bool:
+    """Whether a script holds `FAILS:` in a string it can print, not only in a comment.
+
+    Returns:
+        True when a string constant, or part of an f-string, holds it.
+
+    """
+    return tree is not None and any(
+        isinstance(node, ast.Constant) and isinstance(node.value, str) and "FAILS:" in node.value
+        for node in ast.walk(tree)
+    )
+
+
+def rule_ids(tree: ast.Module | None) -> list[str] | None:
     """Read the keys of a script's top-level RULES dict.
 
     Returns:
         The rule ids, or None when there is no RULES dict to read.
 
     """
-    try:
-        tree = ast.parse(text)
-    except SyntaxError:
+    if tree is None:
         return None
     for node in tree.body:
         target = node.targets[0] if isinstance(node, ast.Assign) and len(node.targets) == 1 else None
@@ -194,20 +232,21 @@ def rule_ids(text: str) -> list[str] | None:
 
 def lint_check(skill: Path, script: Path, report: Report) -> None:
     """L6 and L7 for one check script and its tests file."""
-    text = script.read_text(encoding="utf-8")
+    text = script.read_text(encoding="utf-8-sig")
     rel = script.relative_to(skill).as_posix()
+    tree = parse(text)
     if not text.startswith("#!") or not os.access(script, os.X_OK):
         report.fail("L6", f"{rel} has no shebang or isn't executable", "start it with the repo's uv shebang; chmod +x")
-    if "FAILS:" not in text:
+    if not prints_fails(tree):
         report.fail("L6", f"{rel} doesn't print `FAILS:`", "print `FAILS: <n>` last and exit 1 when n > 0")
-    ids = rule_ids(text)
-    if ids is None:
-        report.fail("L6", f"{rel} has no RULES dict", 'put `RULES = {"C1": "<rule, one line>"}` at the top')
+    ids = rule_ids(tree)
+    if not ids:
+        report.fail("L6", f"{rel} has no rules in RULES", 'put `RULES = {"C1": "<rule, one line>"}` at the top')
     test = skill / "tests" / f"test_{script.stem}.py"
     if not test.is_file():
         report.fail("L6", f"{rel} has no tests/{test.name}", "add a good output that passes, and a broken one per rule")
         return
-    tests = test.read_text(encoding="utf-8")
+    tests = test.read_text(encoding="utf-8-sig")
     if not re.search(r"def test_good_\w+", tests):
         report.fail("L7", f"tests/{test.name} has no `test_good_<what>`", "add one good output that passes")
     for rule in ids or []:
@@ -220,8 +259,8 @@ def lint_check(skill: Path, script: Path, report: Report) -> None:
 
 
 def lint_paths(skill: Path, text: str, report: Report) -> None:
-    """L8: every path SKILL.md names exists, and every file in the folder is named."""
-    for rel in sorted({match.group(1).rstrip(".") for match in NAMED_PATH.finditer(text)}):
+    """L8: every path SKILL.md names outside a code sample exists, and every file in the folder is named."""
+    for rel in sorted({match.group(1).rstrip(".") for match in NAMED_PATH.finditer(FENCE.sub("", text))}):
         if not (skill / rel).exists():
             report.fail("L8", f"SKILL.md names {rel}, which isn't in the folder", "write it, or drop the name")
     for path in sorted(skill.rglob("*")):
@@ -262,7 +301,7 @@ def lint(skill: Path) -> list[str]:
     if not skill_md.is_file():
         report.fail("L1", f"no SKILL.md in {skill}", "write SKILL.md, or point at the skill's folder")
     else:
-        text = skill_md.read_text(encoding="utf-8")
+        text = skill_md.read_text(encoding="utf-8-sig")
         lint_frontmatter(skill, text, report)
         lint_sections(text, report)
         lint_shouts(text, report)

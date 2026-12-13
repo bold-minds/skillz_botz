@@ -59,14 +59,20 @@ class Run:
         """Add a line to what the run prints."""
         self.lines.append(line)
 
-    def fill(self, cmd: str, *, quote: bool = True) -> str:
-        """Put the run's values in a command's placeholders.
+    def fill(self, text: str, *, quote: bool = True) -> str:
+        """Put the run's values in a command's or a work file's placeholders; any other `{word}` stays as written.
 
         Returns:
-            The command, each value quoted for the shell's word splitting unless quote is false.
+            The text, each value quoted for word splitting unless quote is false.
 
         """
-        return PLACEHOLDER.sub(lambda m: shlex.quote(self.values[m[1]]) if quote else self.values[m[1]], cmd)
+
+        def value(match: re.Match[str]) -> str:
+            if match[1] not in self.values:
+                return match[0]
+            return shlex.quote(self.values[match[1]]) if quote else self.values[match[1]]
+
+        return PLACEHOLDER.sub(value, text)
 
 
 def load(skill: Path) -> tuple[dict[str, Any], str]:
@@ -91,31 +97,59 @@ def load(skill: Path) -> tuple[dict[str, Any], str]:
     return workflow, ""
 
 
-def commands(workflow: dict[str, Any]) -> list[str]:
-    """List every command and work file the workflow names.
+def commands(workflow: dict[str, Any]) -> list[tuple[str, str]]:
+    """List every command and work file the workflow names, with its kind.
 
     Returns:
-        Each step's and each status entry's cmd.
+        Each step's and each status entry's (`script` or `claude`, cmd).
 
     """
     found = []
     for step in workflow["steps"]:
-        found.append(step["cmd"])
-        found += [entry["cmd"] for entry in step.get("status", [])]
+        found.append((step["type"], step["cmd"]))
+        found += [(entry["action"], entry["cmd"]) for entry in step.get("status", [])]
     return found
 
 
-def values(skill: Path, workflow: dict[str, Any], given: list[str]) -> tuple[dict[str, str], list[str]]:
-    """Match the command line's `<input>=<path>` pairs to skill.json's inputs.
+def cmd_problems(skill: Path, workflow: dict[str, Any]) -> list[str]:
+    """Find what can't run before anything runs: a script cmd that doesn't split into words, a work file not there.
 
     Returns:
-        The placeholder values, and the lines that stop the run: a pair that isn't `<input>=<path>` or names no
-        input, a cmd placeholder that isn't an input, and a `Missing:` line for each input not given.
+        A line per problem.
 
     """
+    problems = []
+    for kind, cmd in commands(workflow):
+        if kind == "claude":
+            if not (skill / cmd).is_file():
+                problems.append(f"call-skill: work file {cmd} isn't in {skill}")
+            continue
+        try:
+            words = shlex.split(cmd)
+        except ValueError as error:
+            problems.append(f"call-skill: cmd {cmd!r} doesn't split into words: {error}")
+            continue
+        if not words:
+            problems.append(f"call-skill: cmd {cmd!r} is empty")
+    return problems
+
+
+def values(skill: Path, workflow: dict[str, Any], given: list[str]) -> tuple[dict[str, str], list[str]]:
+    """Match the command line's `<input>=<path>` pairs to skill.json's inputs, and check every cmd can run.
+
+    Returns:
+        The placeholder values, and the lines that stop the run: an input named twice, a pair that isn't
+        `<input>=<path>` or names no input, a cmd placeholder that isn't an input, a cmd that can't run, and a
+        `Missing:` line for each input not given.
+
+    """
+    names = [entry["name"] for entry in workflow["inputs"]]
     inputs = {entry["name"]: entry["must"] for entry in workflow["inputs"]}
     found = {"skill": str(skill)}
-    problems = []
+    problems = [
+        f"call-skill: skill.json names input {name!r} twice" for name in sorted(set(names)) if names.count(name) > 1
+    ]
+    problems += cmd_problems(skill, workflow)
     for pair in given:
         name, sep, value = pair.partition("=")
         if not sep or not value:
@@ -124,7 +158,8 @@ def values(skill: Path, workflow: dict[str, Any], given: list[str]) -> tuple[dic
             problems.append(f"call-skill: {name!r} isn't an input of {skill.name}: {', '.join(inputs) or 'none'}")
         else:
             found[name] = value
-    named = {name for cmd in commands(workflow) for name in PLACEHOLDER.findall(cmd)} - {"skill"}
+    named = {name for kind, cmd in commands(workflow) if kind == "script" for name in PLACEHOLDER.findall(cmd)}
+    named -= {"skill"}
     problems += [
         f"call-skill: skill.json names {{{name}}}, which isn't an input" for name in sorted(named - set(inputs))
     ]
@@ -139,13 +174,12 @@ def run_script(run: Run, cmd: str) -> tuple[bool, list[str]]:
         Whether it exited 0, and its output lines.
 
     """
-    filled = run.fill(cmd)
     try:
         # the skill's own command from its skill.json, split into words, never through a shell
         proc = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true]
-            shlex.split(filled), capture_output=True, text=True, cwd=run.cwd, check=False
+            shlex.split(run.fill(cmd)), capture_output=True, text=True, errors="replace", cwd=run.cwd, check=False
         )
-    except OSError as error:
+    except (OSError, ValueError, IndexError) as error:
         return False, [f"couldn't start: {error}"]
     return proc.returncode == 0, (proc.stdout + proc.stderr).strip().splitlines()
 
@@ -167,8 +201,8 @@ def claude_args(run: Run, step: dict[str, Any], session: str | None) -> list[str
     return [*args, "--allowedTools", *DEFAULTS["allowed_tools"]]
 
 
-def run_claude(run: Run, step: dict[str, Any], fix: str = "") -> tuple[bool, str]:
-    """Run Claude on a work file, or on a fix in the session that work file already ran in.
+def run_claude(run: Run, step: dict[str, Any], fix: str = "", *, resume: bool = False) -> tuple[bool, str]:
+    """Run Claude on a work file; as an action, in the session that work file already ran in, when there is one.
 
     Returns:
         Whether it finished, and the line saying how.
@@ -177,16 +211,22 @@ def run_claude(run: Run, step: dict[str, Any], fix: str = "") -> tuple[bool, str
     work = step["cmd"]
     if run.claude is None:
         return False, "claude isn't on PATH"
-    session = run.sessions.get(work) if fix else None
+    session = run.sessions.get(work) if resume else None
+    work_text = run.fill((run.skill / work).read_text(encoding="utf-8"), quote=False).rstrip()
     if session:
-        prompt = fix
+        prompt = fix or work_text
     else:
-        text = (run.skill / work).read_text(encoding="utf-8")
         given = "".join(f"- {name}: {value}\n" for name, value in run.values.items())
-        prompt = f"{run.fill(text, quote=False).rstrip()}\n\nInputs:\n{given}" + (f"\n{fix}" if fix else "")
+        prompt = f"{work_text}\n\nInputs:\n{given}" + (f"\n{fix}" if fix else "")
     # claude is the resolved binary; the arguments are built here from skill.json and run.json
     proc = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true]
-        claude_args(run, step, session), input=prompt, capture_output=True, text=True, cwd=run.cwd, check=False
+        claude_args(run, step, session),
+        input=prompt,
+        capture_output=True,
+        text=True,
+        errors="replace",
+        cwd=run.cwd,
+        check=False,
     )
     try:
         reply = json.loads(proc.stdout)
@@ -214,9 +254,11 @@ def act(run: Run, entry: dict[str, Any], cmd: str, lines: list[str]) -> bool:
         run.say(f"  {entry['type']}: script {run.fill(entry['cmd'], quote=False)}: {'success' if ok else 'fail'}")
         run.lines += [f"    {line}" for line in ([] if ok else out)]
         return ok
-    fix = DEFAULTS["fix_prompt"].format(cmd=run.fill(cmd, quote=False), lines="\n".join(lines)) if lines else ""
+    fix = ""
+    if entry["type"] == "fail":
+        fix = DEFAULTS["fix_prompt"].format(cmd=run.fill(cmd, quote=False), lines="\n".join(lines) or "(no output)")
     step = run.claude_steps.get(entry["cmd"], {"cmd": entry["cmd"]})  # the model and budget its Claude step named
-    ok, how = run_claude(run, step, fix)
+    ok, how = run_claude(run, step, fix, resume=True)
     run.say(f"  {entry['type']}: claude {entry['cmd']}: {how}")
     return ok
 
@@ -233,13 +275,13 @@ def script_step(run: Run, step: dict[str, Any], number: int) -> bool:
     on_fail = [entry for entry in step.get("status", []) if entry["type"] == "fail"]
     retries = max((entry.get("retry", 0) for entry in on_fail), default=0)
     ok, lines = check(run, cmd, number)
-    tries = 0
+    attempt = 0
     while not ok:
-        if not on_fail or (retries and tries == retries):  # nothing to do, or the retries are spent
+        # an entry without retry acts on the first fail only; one with retry N acts on each of N fails
+        due = [entry for entry in on_fail if attempt < max(1, entry.get("retry", 0))]
+        if not due or not all(act(run, entry, cmd, lines) for entry in due) or attempt >= retries:
             return False
-        if not all(act(run, entry, cmd, lines) for entry in on_fail) or tries == retries:  # no retry: act once, stop
-            return False
-        tries += 1
+        attempt += 1
         ok, lines = check(run, cmd, number)
     return all(act(run, entry, cmd, []) for entry in on_success)
 

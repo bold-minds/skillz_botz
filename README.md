@@ -93,11 +93,14 @@ There are two kinds of step:
 A script step can have `status` entries saying what to do on `success` or `fail`: run a `script` or a `claude` step (`action`, `cmd`).
 - **With `retry`:** the script runs again after the action, up to that many times. A `claude` action on `fail` gets the script's FAIL lines.
 - **With no `status` entry:** `success` goes on to the next step, and `fail` stops the run and prints the script's lines.
-- **A fail action without `retry`** runs once, then the run stops.
+- **A fail action without `retry`** runs once, then the run stops. Beside an entry with `retry`, it acts on the first fail only.
+- **`retry` is for fail only;** the schema refuses it on a success entry.
 
-A `claude` action on a work file a step already ran continues that same session, so Claude fixes its own work with what it already knows.
+A `claude` action on a work file a step already ran continues that same session, so Claude fixes its own work with what it already knows. On fail it gets the script's lines, or `(no output)`.
 
-A `cmd` can name `{skill}`, the skill's folder, and `{<input>}` for each input. Steps run in the folder the runner is started from.
+A `cmd` can name `{skill}`, the skill's folder, and `{<input>}` for each input; each placeholder must stand as its own word, not inside the cmd's own quotes. A work file's other `{words}` are left as written. Steps run in the folder the runner is started from.
+
+Before any step runs, the runner stops at step 0 on a skill.json the schema refuses, an input named twice or not given, a placeholder that isn't an input, a cmd that doesn't split into words, or a work file that isn't there.
 
 Any `Q<n>: <question> Pick: <pick>` line in Claude's replies is printed at the end of the run, for the owner.
 

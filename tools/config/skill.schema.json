@@ -15,7 +15,7 @@
         "required": ["name", "must"],
         "additionalProperties": false,
         "properties": {
-          "name": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+          "name": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "not": {"const": "skill"}},
           "must": {"description": "what the input must be or contain, in one line", "type": "string", "minLength": 1}
         }
       }
@@ -37,7 +37,7 @@
       "additionalProperties": false,
       "properties": {
         "type": {"const": "script"},
-        "cmd": {"type": "string", "minLength": 1},
+        "cmd": {"type": "string", "pattern": "\\S"},
         "status": {
           "description": "What follows success or fail. With no entry, success goes on and fail stops the run.",
           "type": "array",
@@ -55,7 +55,7 @@
         "cmd": {"description": "the work file, relative to the skill's folder", "type": "string", "pattern": "\\.md$"},
         "model": {"type": "string", "minLength": 1},
         "effort": {"enum": ["low", "medium", "high", "xhigh", "max"]},
-        "budget_usd": {"type": "number", "exclusiveMinimum": 0}
+        "budget_usd": {"type": "number", "minimum": 0.01}
       }
     },
     "status": {
@@ -65,13 +65,17 @@
       "properties": {
         "type": {"enum": ["success", "fail"]},
         "action": {"enum": ["script", "claude"]},
-        "cmd": {"type": "string", "minLength": 1},
+        "cmd": {"type": "string", "pattern": "\\S"},
         "retry": {
-          "description": "After the action, run the script again, up to this many times; without it, a fail action ends the run",
+          "description": "On fail only: act and run the script again, up to this many times; without it, the action runs once and the run stops",
           "type": "integer",
           "minimum": 1
         }
-      }
+      },
+      "allOf": [
+        {"if": {"properties": {"type": {"const": "success"}}}, "then": {"not": {"required": ["retry"]}}},
+        {"if": {"properties": {"action": {"const": "claude"}}}, "then": {"properties": {"cmd": {"pattern": "\\.md$"}}}}
+      ]
     }
   }
 }

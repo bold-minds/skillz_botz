@@ -101,10 +101,11 @@ def run_case(skill: Path, case: Path) -> tuple[int, int, list[str]]:
     )
     printed = proc.stdout + proc.stderr
     (work / "call.log").write_text(printed, encoding="utf-8")
-    verdicts = []
+    verdicts = [] if spec["expect"] else ["FAIL the case expects something: case.json's expect is empty"]
     for expect in spec["expect"]:
         ok, found = met(work, printed, expect)
-        verdicts.append(f"PASS {expect['why']}" if ok else f"FAIL {expect['why']}: {found}")
+        why = expect.get("why") or expect.get("kind")
+        verdicts.append(f"PASS {why}" if ok else f"FAIL {why}: {found}")
     passed = sum(line.startswith("PASS") for line in verdicts)
     summary = f"e2e: {case.name}: {passed} of {len(verdicts)} passed"
     (work / "eval.txt").write_text("\n".join([*verdicts, summary]) + "\n", encoding="utf-8")

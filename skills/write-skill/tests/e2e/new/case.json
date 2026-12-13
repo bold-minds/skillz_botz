@@ -7,6 +7,7 @@
     {"kind": "file", "glob": "skills/write-standup/skill.json", "exists": true, "why": "its steps are written"},
     {"kind": "file", "glob": "skills/write-standup/rules.json", "exists": true, "why": "its check rules are written"},
     {"kind": "file", "glob": "skills/write-standup/scripts/check_*.py", "exists": true, "why": "its check script is written"},
+    {"kind": "file", "glob": "skills/write-standup/tests/test_check_*.py", "exists": true, "why": "its check script has unit tests"},
     {"kind": "row", "has": "three sections", "goes_to": ["check"], "why": "the sections are a script's call"},
     {"kind": "row", "has": "at most three items", "goes_to": ["check"], "why": "a count is a script's call"},
     {"kind": "row", "has": "Blocked says", "goes_to": ["check"], "why": "a fixed word is a script's call"},

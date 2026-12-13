@@ -7,8 +7,9 @@ Usage:
 
 The sources folder holds the job (config/sort.json's `job_file`) and the owner's words in any other .md file. Each
 sentence, list item, table row and code block of those files becomes a row of `<sources>/rulings.json`. On the first
-run, when that file isn't there yet, the skill folder's .md files and its rules.json's rules become rows too, with
-sources starting `old:`: they are the skill as it was before it was rewritten.
+run, when that file isn't there yet, the skill folder's .md files (outside its tests) and its rules.json's rules become
+rows too, with sources starting `old:`: they are the skill as it was before it was rewritten. They are also kept as
+listed, under `old`, for a check to find any row of theirs that goes missing.
 
 Run again, it keeps every row's ruling: a sentence still in the sources keeps its row, a new one gets a new row, one no
 longer there loses its row. Rows from the old skill and rows added by hand stay.
@@ -27,13 +28,16 @@ CONFIG: dict[str, Any] = json.loads((HERE / "config" / "sort.json").read_text(en
 LIST_MARKER = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 TABLE_SEPARATOR = re.compile(r"^\s*\|?[\s:|-]+\|[\s:|-]*$")
 SENTENCE_END = re.compile(r"(?<=[.!?])[\"')\]]*\s+(?=[A-Z\"'`*(\[])")
+ENDED = re.compile(r"[.!?:][\"')\]`*]*$")  # a line ending a sentence: the next line starts its own block
 MISSING = "Missing: sources: a folder holding {job}, what the skill does and when it is used"
 
 
 def blocks(text: str) -> list[tuple[int, str]]:
     """Cut a markdown file into blocks: a paragraph, a list item, a table row, a code block, a frontmatter line.
 
-    Headings, blank lines and table separators are left out, and so is a table's header row.
+    Headings, blank lines and table separators are left out, and so is a table's header row. A line that ends a
+    sentence ends its block, so a file with a rule on each line gives each its own line number; a line wrapped
+    mid-sentence joins the next.
 
     Returns:
         Each block's first line number and its text.
@@ -67,7 +71,7 @@ def blocks(text: str) -> list[tuple[int, str]]:
             if not TABLE_SEPARATOR.match(follows):
                 found.append((number + 1, [stripped]))
             current = None
-        elif LIST_MARKER.match(line) or current is None:
+        elif LIST_MARKER.match(line) or current is None or ENDED.search(current[-1]):
             current = [LIST_MARKER.sub("", line).removeprefix("> ").strip()]
             found.append((number + 1, current))
         else:
@@ -124,9 +128,11 @@ def old_rows(skill: Path) -> list[dict[str, str]]:
     prefix = CONFIG["old_prefix"]
     if not skill.is_dir():
         return []
+    skipped = set(CONFIG["old_skipped_folders"])
     found = [
         row
         for path in sorted(skill.rglob("*.md"))
+        if not skipped & set(path.relative_to(skill).parts[:-1])
         for row in rows_of(path, f"{prefix}{path.relative_to(skill).as_posix()}")
     ]
     rules = skill / "rules.json"
@@ -159,12 +165,16 @@ def merge(kept: list[dict[str, str]], listed: list[dict[str, str]], *, first: bo
     """
     old_prefix, listed_prefix = CONFIG["old_prefix"], CONFIG["listed_prefix"]
     blank = dict.fromkeys(CONFIG["row_fields"], "")
-    by_key = {(file_of(r["source"]), r["text"]): r for r in kept if r.get("id", "").startswith(listed_prefix)}
+    by_key: dict[tuple[str, str], list[dict[str, str]]] = {}
+    for r in kept:
+        if r.get("id", "").startswith(listed_prefix):
+            by_key.setdefault((file_of(r["source"]), r["text"]), []).append(r)
     numbers = [int(r["id"][len(listed_prefix) :]) for r in kept if r.get("id", "")[len(listed_prefix) :].isdigit()]
     next_number = max(numbers, default=0) + 1
     rows, new = [], 0
     for row in listed:
-        old = by_key.pop((file_of(row["source"]), row["text"]), None)
+        same = by_key.get((file_of(row["source"]), row["text"]), [])
+        old = same.pop(0) if same else None  # a sentence written twice keeps a ruling for each
         if old is not None:
             rows.append({**blank, **old, "source": row["source"]})
             continue
@@ -197,10 +207,12 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     path = sources / CONFIG["rulings_file"]
     first = not path.is_file()
-    kept = [] if first else json.loads(path.read_text(encoding="utf-8")).get("rows", [])
-    listed = source_rows(sources) + (old_rows(skill) if first else [])
-    rows, new = merge(kept, listed, first=first)
-    path.write_text(json.dumps({"rows": rows}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    data = {} if first else json.loads(path.read_text(encoding="utf-8"))
+    old = old_rows(skill) if first else data.get("old", [])
+    rows, new = merge(data.get("rows", []), source_rows(sources) + (old if first else []), first=first)
+    # `old` keeps the old skill's sentences as listed, so a check can tell when one of their rows is lost
+    text = json.dumps({"rows": rows, "old": old}, indent=2, ensure_ascii=False)
+    path.write_text(text + "\n", encoding="utf-8")
     to_rule = sum(1 for row in rows if not row.get("goes_to"))
     sys.stdout.write(f"list-rules: {len(rows)} rows, {new} new, {to_rule} to rule\n")
     return 0

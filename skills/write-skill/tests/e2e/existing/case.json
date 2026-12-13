@@ -6,6 +6,8 @@
     {"kind": "file", "glob": "skills/name-branch/skill.json", "exists": true, "why": "the skill takes the new shape"},
     {"kind": "file", "glob": "skills/name-branch/rules.json", "exists": true, "why": "its check rules are written"},
     {"kind": "file", "glob": "skills/name-branch/scripts/check_*.py", "exists": true, "why": "its check script is written"},
+    {"kind": "file", "glob": "skills/name-branch/tests/test_check_*.py", "exists": true, "why": "its check script has unit tests"},
+    {"kind": "file", "glob": "skills/name-branch/tests/e2e/login-fix/inputs/task.md", "exists": true, "why": "the skill's own e2e cases are kept"},
     {"kind": "file", "glob": "skills/name-branch/scripts/check-branch.py", "exists": false, "why": "the old script the new skill doesn't use is gone"},
     {"kind": "row", "has": "old:SKILL.md", "field": "source", "goes_to": ["teach", "check", "drop"], "why": "the old skill's sentences became rows"},
     {"kind": "row", "has": "Cap the slug at 4 words", "goes_to": ["check"], "why": "a word count is a script's call"},

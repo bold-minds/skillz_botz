@@ -39,6 +39,7 @@ def load() -> ModuleType:
 
 check_sort = load()
 FIXES = {rule_id: rule["fix"] for rule_id, rule in check_sort.RULES.items()}
+NAMED = "the folder is 'sum-notes': both one action-object name"
 
 SKILL_MD = """---
 name: sum-notes
@@ -59,6 +60,9 @@ WORK = """# Sum the notes
 
 CHECK = """#!/usr/bin/env -S uv run --no-project --python 3.14 python
 # C1: the total is right
+"""
+
+TEST = """# test_broken_C1_wrong_total
 """
 
 SKILL_JSON = {
@@ -107,6 +111,8 @@ class SortTest(unittest.TestCase):
         script = self.skill / "scripts" / "check_sum.py"
         script.write_text(CHECK, encoding="utf-8")
         script.chmod(0o755)
+        (self.skill / "tests").mkdir()
+        (self.skill / "tests" / "test_check_sum.py").write_text(TEST, encoding="utf-8")
 
     def tearDown(self) -> None:
         """Remove the temporary folder."""
@@ -119,8 +125,8 @@ class SortTest(unittest.TestCase):
 
     def edit_rows(self, change: Callable[[list[dict[str, Any]]], list[dict[str, Any]]]) -> None:
         """Rewrite the rulings file's rows through a change."""
-        rows = json.loads(self.rulings.read_text(encoding="utf-8"))["rows"]
-        self.rulings.write_text(json.dumps({"rows": change(rows)}), encoding="utf-8")
+        data = json.loads(self.rulings.read_text(encoding="utf-8"))
+        self.rulings.write_text(json.dumps(data | {"rows": change(data["rows"])}), encoding="utf-8")
 
     def edit_row(self, row_id: str, **fields: str) -> None:
         """Set fields of one row."""
@@ -153,19 +159,26 @@ class TestGood(SortTest):
             with self.subTest(stage=stage):
                 self.assertEqual(self.check(stage), (["FAILS: 0"], 0))
 
-    def test_good_skill_prints_each_question(self) -> None:
-        """A dropped row of the owner's words with a question passes, and the written stage prints the question."""
+    def test_good_stages_print_each_question(self) -> None:
+        """A dropped row of the owner's words with a question passes, and both stages print the question."""
         self.edit_row("R4", why="a story the owner told", question="Drop the story? Pick: drop")
-        self.assertEqual(self.check("written"), (["FAILS: 0", "Q1: R4: Drop the story? Pick: drop"], 0))
+        for stage in ("sort", "written"):
+            with self.subTest(stage=stage):
+                self.assertEqual(self.check(stage), (["FAILS: 0", "Q1: R4: Drop the story? Pick: drop"], 0))
 
-    def test_good_sort_prints_no_question(self) -> None:
-        """The sort stage holds questions back until the skill is written."""
-        self.edit_row("R4", why="a story the owner told", question="Drop the story? Pick: drop")
-        self.assertEqual(self.check("sort"), (["FAILS: 0"], 0))
+    def test_good_drop_that_repeats_a_kept_row_needs_no_question(self) -> None:
+        """A drop whose why names a taught or checked row it repeats passes with no question."""
+        for kept in ("R3", "R2"):
+            with self.subTest(kept=kept):
+                self.edit_row("R4", why=f"repeats {kept}: the same")
+                self.assertEqual(self.check("sort"), (["FAILS: 0"], 0))
 
-    def test_good_drop_that_repeats_needs_no_question(self) -> None:
-        """A drop whose why names the row it repeats passes with no question."""
-        self.edit_row("R4", why="repeats R3: the same")
+    def test_good_old_rows_kept(self) -> None:
+        """The old skill's sentences listed under `old` each have their row."""
+        old = [{"source": "old:SKILL.md:3", "text": "Read it."}]
+        added = {"id": "R5", "source": "old:SKILL.md:3", "text": "Read it.", "goes_to": "drop", "why": "not a rule: x"}
+        data = json.loads(self.rulings.read_text(encoding="utf-8"))
+        self.rulings.write_text(json.dumps({"rows": [*data["rows"], added], "old": old}), encoding="utf-8")
         self.assertEqual(self.check("sort"), (["FAILS: 0"], 0))
 
 
@@ -208,6 +221,20 @@ class TestBrokenSort(SortTest):
         self.edit_row("R4", why="a story the owner told")
         self.assert_fails("sort", ("S5", "R4 drops the owner's words with no question"))
 
+    def test_broken_s5_repeats_no_kept_row(self) -> None:
+        """A drop said to repeat a row that is missing, or dropped itself, still needs a question."""
+        for repeated in ("R99", "R4"):
+            with self.subTest(repeated=repeated):
+                self.edit_row("R4", why=f"repeats {repeated}: the same")
+                self.assert_fails("sort", ("S5", "R4 drops the owner's words with no question"))
+
+    def test_broken_s2_old_row_taken_out(self) -> None:
+        """A sentence of the old skill, listed under `old`, with no row."""
+        data = json.loads(self.rulings.read_text(encoding="utf-8"))
+        old = [{"source": "old:SKILL.md:3", "text": "Read it."}]
+        self.rulings.write_text(json.dumps(data | {"old": old}), encoding="utf-8")
+        self.assert_fails("sort", ("S2", "no row for old:SKILL.md:3: 'Read it.'"))
+
     def test_broken_s5_question_without_pick(self) -> None:
         """A question with no pick."""
         self.edit_row("R4", why="a story the owner told", question="Drop the story?")
@@ -233,14 +260,14 @@ class TestBrokenSkill(SortTest):
     def test_broken_w1_name(self) -> None:
         """A name that isn't the folder's."""
         (self.skill / "SKILL.md").write_text(SKILL_MD.replace("name: sum-notes", "name: other"), encoding="utf-8")
-        self.assert_fails("written", ("W1", "SKILL.md's name is 'other', the folder is 'sum-notes'"))
+        self.assert_fails("written", ("W1", f"SKILL.md's name is 'other', {NAMED}"))
 
     def test_broken_w1_no_frontmatter(self) -> None:
         """A SKILL.md with no frontmatter has no name and no description."""
         (self.skill / "SKILL.md").write_text("# Sum notes\n\nRun call_skill.py.\n", encoding="utf-8")
         self.assert_fails(
             "written",
-            ("W1", "SKILL.md's name is None, the folder is 'sum-notes'"),
+            ("W1", f"SKILL.md's name is None, {NAMED}"),
             ("W1", "SKILL.md has no description"),
         )
 
@@ -273,21 +300,48 @@ class TestBrokenSkill(SortTest):
             "written",
             ("W3", f"skill.json names work file work-sum.md, not in {self.skill}"),
             ("W3", f"skill.json names script scripts/check_sum.py, not in {self.skill}"),
-            ("W3", f"skill.json names work file work-sum.md, not in {self.skill}"),
-            ("W4", "R1: 'work-sum.md' doesn't hold 'Add every number in `{notes}`.'"),
-            ("W4", "R3: 'work-sum.md' doesn't hold 'Explain the sum in one line.'"),
+            ("W4", "R1: 'work-sum.md' has no line 'Add every number in `{notes}`.'"),
+            ("W4", "R3: 'work-sum.md' has no line 'Explain the sum in one line.'"),
+            ("W6", "skill.json runs no script that names C1"),
+            ("W8", "scripts/check_total.py has no tests/test_check_total.py"),
+        )
+
+    def test_broken_w3_cmd_that_wont_split(self) -> None:
+        """A script cmd with an unbalanced quote is reported, not a crash."""
+        flow = json.loads(json.dumps(SKILL_JSON))
+        flow["steps"][1]["cmd"] = "{skill}/scripts/check_sum.py '{notes}"
+        (self.skill / "skill.json").write_text(json.dumps(flow), encoding="utf-8")
+        self.assert_fails(
+            "written",
+            ("W3", "skill.json has a cmd that won't split into words: {skill}/scripts/check_sum.py '{notes}"),
             ("W6", "skill.json runs no script that names C1"),
         )
 
-    def test_broken_w4_line_not_in_file(self) -> None:
-        """A teach row whose line its file doesn't hold, and one with no file."""
-        self.edit_row("R1", line="Add every other number.")
-        self.edit_row("R3", file="")
+    def test_broken_w3_double_braces(self) -> None:
+        """A placeholder left in double braces, in skill.json and in a work file."""
+        flow = json.loads(json.dumps(SKILL_JSON))
+        flow["steps"][1]["cmd"] = "{skill}/scripts/check_sum.py {{notes}}"
+        (self.skill / "skill.json").write_text(json.dumps(flow), encoding="utf-8")
+        (self.skill / "work-sum.md").write_text(WORK + "3. Read {{notes}} again.\n", encoding="utf-8")
         self.assert_fails(
             "written",
-            ("W4", "R1: 'work-sum.md' doesn't hold 'Add every other number.'"),
-            ("W4", "R3: '' doesn't hold 'Explain the sum in one line.'"),
+            ("W3", "skill.json holds a placeholder in double braces"),
+            ("W3", "work-sum.md holds a placeholder in double braces"),
         )
+
+    def test_broken_w4_line_not_in_the_skill(self) -> None:
+        """A teach row whose line isn't a whole line of SKILL.md or a work file of the skill."""
+        cases = {
+            "a line the file doesn't hold": ("work-sum.md", "Add every other number."),
+            "part of a line": ("work-sum.md", "Add every"),
+            "no file": ("", "Explain the sum in one line."),
+            "a file outside the skill": ("../sources/rulings.json", "Explain the sum in one line."),
+            "a file that teaches nothing": ("rules.json", "Explain the sum in one line."),
+        }
+        for name, (file, line) in cases.items():
+            with self.subTest(name):
+                self.edit_row("R3", file=file, line=line)
+                self.assert_fails("written", ("W4", f"R3: {file!r} has no line {line!r}"))
 
     def test_broken_w5_check_row_and_rule_apart(self) -> None:
         """A check row naming no rule, and a rule no check row names."""
@@ -317,7 +371,33 @@ class TestBrokenSkill(SortTest):
         other = self.skill / "scripts" / "check_other.py"
         other.write_text(CHECK, encoding="utf-8")
         other.chmod(0o755)
+        self.assert_fails(
+            "written",
+            ("W6", "skill.json runs no script that names C1"),
+            ("W8", "scripts/check_other.py has no tests/test_check_other.py"),
+        )
+
+    def test_broken_w6_script_named_but_not_run(self) -> None:
+        """A script named only in an input's description isn't run by skill.json."""
+        flow = json.loads(json.dumps(SKILL_JSON))
+        flow["inputs"][0]["must"] = "a file scripts/check_sum.py can read"
+        flow["steps"][1] = {"type": "script", "cmd": "true"}
+        (self.skill / "skill.json").write_text(json.dumps(flow), encoding="utf-8")
         self.assert_fails("written", ("W6", "skill.json runs no script that names C1"))
+
+    def test_broken_w8_no_tests(self) -> None:
+        """A check script with no test file, and so no test naming its rule."""
+        (self.skill / "tests" / "test_check_sum.py").unlink()
+        self.assert_fails(
+            "written",
+            ("W8", "no test names C1"),
+            ("W8", "scripts/check_sum.py has no tests/test_check_sum.py"),
+        )
+
+    def test_broken_w8_rule_untested(self) -> None:
+        """A test file that names no rule."""
+        (self.skill / "tests" / "test_check_sum.py").write_text("# test_good\n", encoding="utf-8")
+        self.assert_fails("written", ("W8", "no test names C1"))
 
     def test_broken_w7_not_executable(self) -> None:
         """A check script that can't run."""

@@ -120,7 +120,7 @@ class TestFirstRun(ListTest):
     """The first run lists the sources, then the skill as it was."""
 
     def test_a_row_per_sentence_job_first(self) -> None:
-        """Sentences split, a paragraph's lines join, list markers go, a table row and a code block stay whole."""
+        """Sentences split, a line wrapped mid-sentence joins the next, list markers go, tables and code stay whole."""
         printed, code = self.run_main()
         self.assertEqual(
             self.texts(),
@@ -129,7 +129,7 @@ class TestFirstRun(ListTest):
                 ("R2", "job.md:3", "Use it daily."),
                 ("R3", "words.md:3", "Keep it short."),
                 ("R4", "words.md:3", "Say why!"),
-                ("R5", "words.md:3", "Write in plain words, wrapped over two lines."),
+                ("R5", "words.md:4", "Write in plain words, wrapped over two lines."),
                 ("R6", "words.md:7", "A list item."),
                 ("R7", "words.md:8", "A numbered item?"),
                 ("R8", "words.md:8", "Yes."),
@@ -147,8 +147,9 @@ class TestFirstRun(ListTest):
         self.assertEqual({row[f] for f in ("goes_to", "why", "file", "line", "question")}, {""})
 
     def test_the_skill_as_it_was_becomes_old_rows(self) -> None:
-        """Its .md files' frontmatter lines and sentences, and its rules.json's rules, sourced `old:`."""
-        self.skill.mkdir()
+        """Its .md files' frontmatter lines and sentences, and its rules.json's rules, sourced `old:`; not its tests."""
+        (self.skill / "tests" / "e2e").mkdir(parents=True)
+        (self.skill / "tests" / "e2e" / "task.md").write_text("A test's input.\n", encoding="utf-8")
         (self.skill / "SKILL.md").write_text(OLD_SKILL, encoding="utf-8")
         rules = [{"id": "C1", "rule": "the output is one line"}, {"id": "C2"}, "not a rule"]
         (self.skill / "rules.json").write_text(json.dumps(rules), encoding="utf-8")
@@ -160,6 +161,21 @@ class TestFirstRun(ListTest):
                 ("R12", "old:SKILL.md:3", "description: Do a thing."),
                 ("R13", "old:SKILL.md:8", "Read the input."),
                 ("R14", "old:rules.json:C1", "the output is one line"),
+            ],
+        )
+        old = json.loads((self.sources / "rulings.json").read_text(encoding="utf-8"))["old"]
+        self.assertEqual(old, [{"source": r[1], "text": r[2]} for r in self.texts()[10:]])
+
+    def test_one_rule_per_line(self) -> None:
+        """Rules on lines of their own, no blank line between them, each get their own line number."""
+        (self.sources / "words.md").write_text("One rule.\nTwo rules:\nThree, wrapped\nover a line.\n", "utf-8")
+        self.run_main()
+        self.assertEqual(
+            self.texts()[2:],
+            [
+                ("R3", "words.md:1", "One rule."),
+                ("R4", "words.md:2", "Two rules:"),
+                ("R5", "words.md:3", "Three, wrapped over a line."),
             ],
         )
 
@@ -194,6 +210,34 @@ class TestRerun(ListTest):
         )
         self.assertEqual((kept[0]["goes_to"], kept[0]["why"], kept[2]["source"]), ("teach", "the job", "words.md:1"))
         self.assertEqual((printed, code), ("list-rules: 8 rows, 1 new, 6 to rule\n", 0))
+
+    def test_a_sentence_written_twice_keeps_both_rulings(self) -> None:
+        """Two rows of the same sentence each keep their ruling, run after run."""
+        (self.sources / "words.md").write_text("Keep it short.\n\nKeep it short.\n", encoding="utf-8")
+        self.run_main()
+        self.edit_rulings({"R3": "teach", "R4": "drop"})
+        self.run_main()
+        self.run_main()
+        self.assertEqual([(r["id"], r["goes_to"]) for r in self.rows()[2:]], [("R3", "teach"), ("R4", "drop")])
+
+    def test_old_sentences_stay_listed(self) -> None:
+        """The old skill's sentences, listed on the first run, are kept under `old` on every run after."""
+        self.skill.mkdir()
+        (self.skill / "SKILL.md").write_text(OLD_SKILL, encoding="utf-8")
+        self.run_main()
+        (self.skill / "SKILL.md").write_text("# Rewritten\n\nNew text.\n", encoding="utf-8")
+        self.run_main()
+        old = json.loads((self.sources / "rulings.json").read_text(encoding="utf-8"))["old"]
+        self.assertEqual(
+            [entry["text"] for entry in old], ["name: do-thing", "description: Do a thing.", "Read the input."]
+        )
+
+    def edit_rulings(self, goes_to: dict[str, str]) -> None:
+        """Rule rows by id, keeping the rest of the file."""
+        data = json.loads((self.sources / "rulings.json").read_text(encoding="utf-8"))
+        for row in data["rows"]:
+            row["goes_to"] = goes_to.get(row["id"], row["goes_to"])
+        (self.sources / "rulings.json").write_text(json.dumps(data), encoding="utf-8")
 
 
 class TestStops(ListTest):

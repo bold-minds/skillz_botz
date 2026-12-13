@@ -11,8 +11,8 @@ Usage:
     check_sort.py written <sources folder> <skill folder>    after the writing: the S rules again, then the W rules
 
 The rules, their ids and their fixes are in rules.json, beside this script's folder. Prints
-`FAIL <id>: <what is wrong>. Fix: <fix>` for each break, then `FAILS: <n>`, and exits 1 when n > 0. When the written
-skill passes, prints a `Q<n>: <row id>: <question> Pick: <pick>` line for each row that carries a question.
+`FAIL <id>: <what is wrong>. Fix: <fix>` for each break, then `FAILS: <n>`, and exits 1 when n > 0. With no break,
+prints a `Q<n>: <row id>: <question> Pick: <pick>` line for each row that carries a question.
 """
 
 import json
@@ -35,6 +35,8 @@ RULES = {
 SCHEMA = json.loads((ROOT / "tools" / "config" / "skill.schema.json").read_text(encoding="utf-8"))
 CONFIG = list_rules.CONFIG
 NAME = re.compile(r"^[a-z]+-[a-z]+$")
+REPEATS = re.compile(CONFIG["repeats_pattern"])
+TEACH_FILE = re.compile(r"^(SKILL|work-[a-z0-9-]+)\.md$")
 
 
 class Report:
@@ -49,6 +51,20 @@ class Report:
         self.lines.append(f"FAIL {rule}: {what}. Fix: {RULES[rule]['fix']}")
 
 
+def excused(row: dict[str, Any], by_id: dict[str, dict[str, Any]]) -> bool:
+    """Tell whether a drop needs no question: it isn't a rule, or it repeats a row that is kept.
+
+    Returns:
+        Whether the drop is excused.
+
+    """
+    why = str(row.get("why", ""))
+    if why.startswith(CONFIG["not_a_rule"]):
+        return True
+    match = REPEATS.match(why)
+    return bool(match) and by_id.get(match[1], {}).get("goes_to") in {"teach", "check"}
+
+
 def sorted_rows(sources: Path, report: Report) -> list[dict[str, Any]]:
     """Check the rulings: S1 to S6.
 
@@ -58,27 +74,29 @@ def sorted_rows(sources: Path, report: Report) -> list[dict[str, Any]]:
     """
     path = sources / CONFIG["rulings_file"]
     try:
-        rows = json.loads(path.read_text(encoding="utf-8"))["rows"]
+        data = json.loads(path.read_text(encoding="utf-8"))
+        rows, old = data["rows"], data.get("old", [])
     except (OSError, ValueError, KeyError, TypeError) as error:
         report.fail("S1", f"{path} can't be read as rows: {error}")
         return []
-    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in [*rows, *old]):
         report.fail("S1", f"{path}: rows isn't a list of rows")
         return []
     have = {(list_rules.file_of(str(row.get("source", ""))), row.get("text")) for row in rows}
-    for row in list_rules.source_rows(sources):
-        if (list_rules.file_of(row["source"]), row["text"]) not in have:
-            report.fail("S2", f"no row for {row['source']}: {row['text'][:60]!r}")
-    listed, old = CONFIG["listed_prefix"], CONFIG["old_prefix"]
+    for row in [*list_rules.source_rows(sources), *old]:
+        if (list_rules.file_of(str(row.get("source"))), row.get("text")) not in have:
+            report.fail("S2", f"no row for {row.get('source')}: {str(row.get('text'))[:60]!r}")
+    listed, old_prefix = CONFIG["listed_prefix"], CONFIG["old_prefix"]
+    by_id = {str(row.get("id")): row for row in rows}
     for row in rows:
         rid = str(row.get("id", "?"))
         if row.get("goes_to") not in CONFIG["goes_to"]:
             report.fail("S3", f"{rid} goes to {row.get('goes_to')!r}")
         if not str(row.get("why", "")).strip():
             report.fail("S4", f"{rid} has no why")
-        owners = rid.startswith(listed) and not str(row.get("source", "")).startswith(old)
-        excused = str(row.get("why", "")).startswith(tuple(CONFIG["drop_without_question"]))
-        if row.get("goes_to") == "drop" and owners and not excused and " Pick: " not in str(row.get("question", "")):
+        owners = rid.startswith(listed) and not str(row.get("source", "")).startswith(old_prefix)
+        asked = " Pick: " in str(row.get("question", ""))
+        if row.get("goes_to") == "drop" and owners and not asked and not excused(row, by_id):
             report.fail("S5", f"{rid} drops the owner's words with no question")
         if not rid.startswith(listed) and not (
             re.fullmatch(rf"{CONFIG['added_prefix']}\d+", rid) and row.get("source") and row.get("text")
@@ -108,7 +126,8 @@ def check_skill_md(skill: Path, report: Report) -> None:
     text = path.read_text(encoding="utf-8") if path.is_file() else ""
     meta = frontmatter(text)
     if meta.get("name") != skill.name or not NAME.match(skill.name):
-        report.fail("W1", f"SKILL.md's name is {meta.get('name')!r}, the folder is {skill.name!r}")
+        name = meta.get("name")
+        report.fail("W1", f"SKILL.md's name is {name!r}, the folder is {skill.name!r}: both one action-object name")
     if not meta.get("description"):
         report.fail("W1", "SKILL.md has no description")
     if "call_skill.py" not in text:
@@ -116,10 +135,10 @@ def check_skill_md(skill: Path, report: Report) -> None:
 
 
 def named_files(workflow: dict[str, Any]) -> list[tuple[str, str]]:
-    """List every file skill.json names: each work file, and each script under the skill's folder.
+    """List what skill.json names: each work file, each script in the skill's folder, each cmd that won't split.
 
     Returns:
-        Each file's kind and its path in the skill's folder.
+        Each file's kind and its path in the skill's folder, once each, in order.
 
     """
     found = []
@@ -129,16 +148,20 @@ def named_files(workflow: dict[str, Any]) -> list[tuple[str, str]]:
             if kind == "claude":
                 found.append(("work file", cmd))
                 continue
-            words = shlex.split(cmd)
+            try:
+                words = shlex.split(cmd)
+            except ValueError:
+                found.append(("cmd that won't split into words", cmd))
+                continue
             found += [("script", word.removeprefix("{skill}/")) for word in words[:1] if word.startswith("{skill}/")]
-    return found
+    return list(dict.fromkeys(found))
 
 
-def check_skill_json(skill: Path, report: Report) -> str:
+def check_skill_json(skill: Path, report: Report) -> set[str]:
     """Check skill.json: W3.
 
     Returns:
-        Its text, for W6 to find the check scripts it runs.
+        The scripts it runs, by path in the skill's folder.
 
     """
     path = skill / "skill.json"
@@ -148,14 +171,30 @@ def check_skill_json(skill: Path, report: Report) -> str:
         jsonschema.validate(workflow, SCHEMA)
     except (OSError, ValueError) as error:
         report.fail("W3", f"{path}: {error}")
-        return ""
+        return set()
     except jsonschema.ValidationError as error:
         report.fail("W3", f"{path}: {'/'.join(map(str, error.absolute_path)) or 'top level'}: {error.message}")
-        return ""
-    for kind, name in named_files(workflow):
-        if not (skill / name).is_file():
+        return set()
+    files = named_files(workflow)
+    for kind, name in files:
+        if kind.startswith("cmd"):
+            report.fail("W3", f"skill.json has a {kind}: {name}")
+        elif not (skill / name).is_file():
             report.fail("W3", f"skill.json names {kind} {name}, not in {skill}")
-    return text
+    for written in [path, *(skill / name for kind, name in files if kind == "work file")]:
+        if written.is_file() and "{{" in written.read_text(encoding="utf-8"):
+            report.fail("W3", f"{written.name} holds a placeholder in double braces")
+    return {name for kind, name in files if kind == "script"}
+
+
+def plain(line: str) -> str:
+    """Give a line without its list marker and with its spaces collapsed, to compare lines as written.
+
+    Returns:
+        The plain line.
+
+    """
+    return " ".join(list_rules.LIST_MARKER.sub("", line).split())
 
 
 def check_rows(skill: Path, rows: list[dict[str, Any]], report: Report) -> list[str]:
@@ -166,11 +205,11 @@ def check_rows(skill: Path, rows: list[dict[str, Any]], report: Report) -> list[
 
     """
     for row in (r for r in rows if r.get("goes_to") == "teach"):
-        path = skill / str(row.get("file", ""))
-        line = " ".join(str(row.get("line", "")).split())
-        held = path.is_file() and row.get("file") and line and line in " ".join(path.read_text("utf-8").split())
-        if not held:
-            report.fail("W4", f"{row.get('id')}: {row.get('file')!r} doesn't hold {line[:60]!r}")
+        name, line = str(row.get("file", "")), plain(str(row.get("line", "")))
+        path = skill / name
+        lines = {plain(each) for each in path.read_text("utf-8").splitlines()} if path.is_file() else set()
+        if not (TEACH_FILE.match(name) and line and line in lines):
+            report.fail("W4", f"{row.get('id')}: {name!r} has no line {line[:60]!r}")
     path = skill / "rules.json"
     try:
         rules = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []
@@ -188,19 +227,34 @@ def check_rows(skill: Path, rows: list[dict[str, Any]], report: Report) -> list[
     return ids
 
 
-def check_scripts(skill: Path, ids: list[str], workflow_text: str, report: Report) -> None:
-    """Check the check scripts: W6 and W7."""
+def names(rule_id: str, text: str) -> bool:
+    """Tell whether a text names a rule id: C1 in `"C1"` or `test_broken_C1_`, never in C10 or XC1.
+
+    Returns:
+        Whether it does.
+
+    """
+    return re.search(rf"(?<![A-Za-z0-9]){re.escape(rule_id)}(?![0-9])", text) is not None
+
+
+def check_scripts(skill: Path, ids: list[str], run: set[str], report: Report) -> None:
+    """Check the check scripts and their tests: W6, W7 and W8."""
     scripts = sorted((skill / "scripts").glob("check_*.py"))
     texts = {path: path.read_text(encoding="utf-8") for path in scripts}
+    tests = {path: path.read_text(encoding="utf-8") for path in sorted((skill / "tests").glob("test_check_*.py"))}
     for rule_id in ids:
-        holders = [path for path, text in texts.items() if re.search(rf"\b{re.escape(rule_id)}\b", text)]
+        holders = [path for path, text in texts.items() if names(rule_id, text)]
         if not holders:
             report.fail("W6", f"no check script names {rule_id}")
-        elif not any(path.name in workflow_text for path in holders):
+        elif not any(path.relative_to(skill).as_posix() in run for path in holders):
             report.fail("W6", f"skill.json runs no script that names {rule_id}")
+        if not any(names(rule_id, text) for text in tests.values()):
+            report.fail("W8", f"no test names {rule_id}")
     for path, text in texts.items():
         if not text.startswith("#!") or not os.access(path, os.X_OK):
             report.fail("W7", f"{path.relative_to(skill)} has no #! line or isn't executable")
+        if skill / "tests" / f"test_{path.name}" not in tests:
+            report.fail("W8", f"{path.relative_to(skill)} has no tests/test_{path.name}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -219,12 +273,12 @@ def main(argv: list[str] | None = None) -> int:
     rows = sorted_rows(sources, report)
     if stage == "written":
         check_skill_md(skill, report)
-        workflow_text = check_skill_json(skill, report)
+        run = check_skill_json(skill, report)
         ids = check_rows(skill, rows, report)
-        check_scripts(skill, ids, workflow_text, report)
+        check_scripts(skill, ids, run, report)
     sys.stdout.write("".join(f"{line}\n" for line in report.lines))
     sys.stdout.write(f"FAILS: {len(report.lines)}\n")
-    if stage == "written" and not report.lines:
+    if not report.lines:
         asked = [row for row in rows if " Pick: " in str(row.get("question", ""))]
         sys.stdout.write("".join(f"Q{n}: {row['id']}: {row['question']}\n" for n, row in enumerate(asked, 1)))
     return 1 if report.lines else 0

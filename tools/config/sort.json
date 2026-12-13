@@ -3,8 +3,10 @@
   "job_file": "job.md",
   "goes_to": ["teach", "check", "drop"],
   "old_prefix": "old:",
+  "old_skipped_folders": ["tests"],
   "added_prefix": "A",
   "listed_prefix": "R",
-  "drop_without_question": ["not a rule:", "repeats "],
+  "not_a_rule": "not a rule:",
+  "repeats_pattern": "^repeats ([RA]\\d+):",
   "row_fields": ["id", "source", "text", "goes_to", "why", "file", "line", "question"]
 }

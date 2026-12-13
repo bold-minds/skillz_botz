@@ -45,7 +45,7 @@ README.md, CHANGELOG.md, LICENSE, .gitignore
 
 `task e2e SKILL=write-skill` runs every case side by side, each in a fresh `.e2e/<skill>/<case>/` holding a copy of its inputs, and writes `call.log` and `eval.txt` there. It costs a real Claude run per case, so it runs when the skill changes, not in `task validate`.
 
-Every skill write-skill writes has the same shape: `SKILL.md`, `skill.json`, a `work-<what>.md` per Claude step, and, when it has checks, `rules.json` and `scripts/check_<output>.py`.
+Every skill write-skill writes has the same shape: `SKILL.md`, `skill.json`, a `work-<what>.md` per Claude step, and, when it has checks, `rules.json`, `scripts/check_<output>.py` and `tests/test_check_<output>.py`. A revision keeps the skill's `tests/e2e/`.
 
 ## How write-skill runs
 
@@ -55,7 +55,7 @@ Every skill write-skill writes has the same shape: `SKILL.md`, `skill.json`, a `
 2. **Claude, work-sort.md** rules each row: teach, check or drop, with why. Dropping the owner's words takes a question with a pick.
 3. **check_sort sort** confirms every sentence has its row and every row its ruling. On a fail, Claude fixes what it names, up to twice.
 4. **Claude, work-write.md** writes the skill in `out`, and names, on each row, the file and line that carry it.
-5. **check_sort written** confirms each teach rule is in the file it names, each check rule is in `rules.json` and a check script that `skill.json` runs. On a fail, Claude fixes, up to twice.
+5. **check_sort written** confirms each teach rule is a whole line of `SKILL.md` or a work file, each check rule is in `rules.json` and a check script that `skill.json` runs, and each check script has unit tests naming every rule. On a fail, Claude fixes, up to twice.
 
 It prints a line per step, then the questions, then `call-skill: success` or the step it stopped at. Run again with more words in `sources`: rulings already made stay, new sentences get rows.
 

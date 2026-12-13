@@ -159,6 +159,25 @@ class TestRun(E2eTest):
         lines, code, calls = self.run_main(str(skill), "new", printed="call-skill: fail at step 2\n")
         self.assertEqual((lines, code, len(calls)), (["FAIL it ran: not printed", "e2e: new: 0 of 1 passed"], 1, 1))
 
+    def test_a_case_that_expects_nothing_fails(self) -> None:
+        """An empty expect list fails rather than pass as 0 of 0; an expectation with no why is named by its kind."""
+        skill = self.work / "skills" / "do-thing"
+        self.make_case(skill, "empty", [])
+        self.make_case(skill, "terse", [{"kind": "printed", "text": "nope"}])
+        lines, code, _ = self.run_main(str(skill))
+        self.assertEqual(
+            (lines, code),
+            (
+                [
+                    "FAIL the case expects something: case.json's expect is empty",
+                    "e2e: empty: 0 of 1 passed",
+                    "FAIL printed: not printed",
+                    "e2e: terse: 0 of 1 passed",
+                ],
+                1,
+            ),
+        )
+
     def test_no_cases(self) -> None:
         """A skill with no cases says so."""
         skill = self.work / "skills" / "do-thing"

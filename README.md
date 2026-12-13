@@ -1,24 +1,40 @@
 # skillz
 
-Skills for writing skills.
+Skills for making skills: write, lint, run.
 
-skillz is being rebuilt from scratch on the `rebuild` branch. The skills on `main` stay installable until the rebuild merges. After that they live only at the `pre-rebuild` tag. Each skill comes back in its own pull request into `rebuild`.
+| Skill | Like | What it does |
+|---|---|---|
+| `write-skill` | writing the code | Claude writes a skill: `SKILL.md` for what takes judgment, a check script for every rule a script can decide |
+| `lint-skill` | a linter | reads a skill folder and fails what breaks the shape every skill shares; runs nothing |
+| `run-skill` | a test runner | runs a skill's unit tests, then the skill on its sample case, graded by its own check script |
 
-## How a skill is built here
+skillz is being rebuilt from scratch on the `rebuild` branch, one skill per pull request. The rebuilt repo starts with fresh history.
 
-- A skill's `SKILL.md` teaches how to do the work: the method, the judgment calls, which tool to use, and examples.
-- A rule that a script or linter can decide from the output is a check, never a sentence in `SKILL.md`. Each check has a unit test, with a broken output for every rule that it must fail.
-- Nothing grades how the agent worked: no transcript readers, no graders of model trials.
+## A skill
+
+```
+skills/<name>/
+  SKILL.md                          the steps Claude follows
+  references/                       only what SKILL.md names
+  scripts/check_<output>.py         its validator: --inputs before the work, the output after it
+  tests/test_check_<output>.py      good and broken outputs, built in code
+  tests/cases/<case>/               a sample case: prompt.md and the input files it names
+```
+
+Claude's work is the one part that varies from run to run. Every pass or fail is decided by a script.
 
 ## Checks
 
 `task validate` runs the same checks as CI. You need [Task](https://taskfile.dev) and [uv](https://docs.astral.sh/uv/); uv fetches the pinned Python, ruff and coverage. Each step also runs alone:
 
 - `task lint`: ruff with every rule on, preview rules included (`ruff.toml`). The only rules off clash with another rule or with unittest, each with its reason beside it.
-- `task unit`: each skill's unit tests, `skills/<name>/tests/test_*.py`. A skill with a check script and no tests fails.
-- `task coverage`: the skills' scripts covered by their unit tests, lines and branches, at least 80%.
+- `task skills`: `lint-skill` on each skill.
+- `task unit`: each skill's unit tests.
+- `task coverage`: each skill's scripts covered by its unit tests, lines and branches, at least 80%.
 
-CI also runs `claude plugin validate --strict .`.
+`SKILLS` picks the skills: every skill by default, or `task validate SKILLS="lint-skill"`. A pull request checks only the skills it changes; a change outside `skills/` checks them all. CI also runs `claude plugin validate --strict .`.
+
+Scripts run on the pinned Python through uv: each starts with `#!/usr/bin/env -S uv run --no-project --python 3.14 python` and runs as `<path>/script.py`.
 
 ## Install
 

@@ -1,4 +1,4 @@
-# The checks on every pull request, and on every push to main and rebuild: the same `task check` a laptop runs, beside
+# The checks on every pull request, and on every push to main and rebuild: the same `task validate` a laptop runs, beside
 # the plugin's own validation. Every action is pinned to a commit.
 name: checks
 
@@ -26,7 +26,7 @@ jobs:
           version: 3.49.1
           repo-token: ${{ secrets.GITHUB_TOKEN }}
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - run: task check
+      - run: task validate
 
   plugin:
     runs-on: ubuntu-latest

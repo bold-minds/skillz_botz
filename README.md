@@ -12,10 +12,11 @@ skillz is being rebuilt from scratch on the `rebuild` branch. The skills on `mai
 
 ## Checks
 
-`task check` runs the same checks as CI. You need [Task](https://taskfile.dev) and [uv](https://docs.astral.sh/uv/); uv fetches the pinned Python and ruff.
+`task validate` runs the same checks as CI. You need [Task](https://taskfile.dev) and [uv](https://docs.astral.sh/uv/); uv fetches the pinned Python, ruff and coverage. Each step also runs alone:
 
-- `task lint`: ruff with every rule on, preview rules included (`ruff.toml`). A rule is off only with its reason beside it. `task fmt` fixes what it can.
+- `task lint`: ruff with every rule on, preview rules included (`ruff.toml`). The only rules off clash with another rule or with unittest, each with its reason beside it.
 - `task unit`: each skill's unit tests, `skills/<name>/tests/test_*.py`. A skill with a check script and no tests fails.
+- `task coverage`: the skills' scripts covered by their unit tests, lines and branches, at least 80%.
 
 CI also runs `claude plugin validate --strict .`.
 

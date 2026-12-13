@@ -29,7 +29,7 @@ tasks:
         if [ ! -d skills ]; then echo "unit: no skills/ folder yet"; exit 0; fi
         missing=0
         for d in skills/*/; do
-          ls "${d}"scripts/check-*.py >/dev/null 2>&1 || continue
+          ls "${d}"scripts/check_*.py >/dev/null 2>&1 || continue
           ls "${d}"tests/test_*.py >/dev/null 2>&1 || { echo "FAIL unit: ${d%/} has a check script and no tests/test_*.py"; missing=1; }
         done
         [ "$missing" -eq 0 ] || exit 1

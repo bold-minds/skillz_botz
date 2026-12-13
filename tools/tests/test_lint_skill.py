@@ -43,9 +43,10 @@ Done: <this SKILL.md's folder>/scripts/check_result.py <output folder>
 """
 
 CHECK = """#!/usr/bin/env python3
-RULES = {"C1": "result.md exists"}
 print("FAILS: 0")
 """
+
+RULES_JSON = '{"C1": {"rule": "result.md exists", "fix": "write the total"}}\n'
 
 TEST = """import unittest
 
@@ -67,6 +68,8 @@ ACT = f"## Act\n{STEP_1}\n2. Write the total.\n"
 MD = "SKILL.md"
 SCRIPT = "scripts/check_result.py"
 TESTS = "tests/test_check_result.py"
+RULES = "rules.json"
+BOM = "\N{ZERO WIDTH NO-BREAK SPACE}"
 DONE = "Done: <this SKILL.md's folder>/scripts/check_result.py <output folder>"
 
 
@@ -109,6 +112,7 @@ def build(root: Path) -> Path:
     write(skill / MD, SKILL_MD)
     write(skill / SCRIPT, CHECK)
     (skill / SCRIPT).chmod(0o755)
+    write(skill / RULES, RULES_JSON)
     write(skill / TESTS, TEST)
     write(skill / "tests" / "cases" / "basic" / "prompt.md", "Sum the notes in notes.md.\n")
     write(skill / "tests" / "cases" / "basic" / "notes.md", "1\n2\n")
@@ -179,13 +183,15 @@ BROKEN: list[tuple[str, str, Callable[[Path], Path | None]]] = [
     ("a shouted word", "L5", change(MD, "Is every line", "IMPORTANT: is every line")),
     ("check has no shebang", "L6", change(SCRIPT, "#!/usr/bin/env python3\n", "")),
     ("check isn't executable", "L6", lambda skill: (skill / SCRIPT).chmod(0o644)),
-    ("check has no RULES", "L6", change(SCRIPT, "RULES = {", "CHECKS = {")),
-    ("check has an empty RULES", "L6", change(SCRIPT, '{"C1": "result.md exists"}', "{}")),
+    ("no rules.json", "L6", lambda skill: (skill / RULES).unlink()),
+    ("an empty rules.json", "L6", lambda skill: write(skill / RULES, "{}\n")),
+    ("rules.json that isn't JSON", "L6", lambda skill: write(skill / RULES, "C1: result.md exists\n")),
+    ("rules.json that isn't an object", "L6", lambda skill: write(skill / RULES, '["C1"]\n')),
     ("check prints no FAILS", "L6", change(SCRIPT, 'print("FAILS: 0")', 'print("done")')),
     ("FAILS only in a comment", "L6", change(SCRIPT, 'print("FAILS: 0")', 'print("done")  # FAILS: 0')),
     ("check has no tests file", "L6", lambda skill: (skill / TESTS).unlink()),
     ("tests have no good output", "L7", change(TESTS, "def test_good_output_passes", "def test_output_passes")),
-    ("a rule the tests never name", "L7", change(SCRIPT, '"result.md exists"}', '"result.md exists", "C2": "x"}')),
+    ("a rule the tests never name", "L7", change(RULES, '"write the total"}}', '"write the total"}, "C2": {}}')),
     ("SKILL.md names a missing file", "L8", change(MD, "2. Write the total.", "2. Read `references/style.md`.")),
     (
         "a missing file under this skill's folder",
@@ -216,7 +222,7 @@ STILL_GOOD: list[tuple[str, Callable[[Path], Path | None]]] = [
         change(MD, f"description: {DESCRIPTION}", "description: >\n  Sum the numbers.\n  Use it."),
     ),
     ("a description of 1,024 characters", change(MD, DESCRIPTION, "x" * 1_024)),
-    ("an annotated RULES", change(SCRIPT, "RULES = {", "RULES: dict[str, str] = {")),
+    ("rules.json with a byte-order mark", lambda skill: write(skill / RULES, BOM + RULES_JSON)),
     ("FAILS in an f-string", change(SCRIPT, 'print("FAILS: 0")', 'n = 0\nprint(f"FAILS: {n}")')),
     ("a Done line in a backticked bullet", change(MD, DONE, f"- `{DONE}`")),
     ("a hidden case folder", lambda skill: write(skill / "tests" / "cases" / ".hidden" / "notes.md", "")),
@@ -246,7 +252,7 @@ STILL_GOOD: list[tuple[str, Callable[[Path], Path | None]]] = [
         "a ~~~ sample with a heading",
         change(MD, "- `result.md`: the total.\n", "- `result.md`:\n\n~~~\n## Total\n~~~\n"),
     ),
-    ("a byte-order mark", lambda skill: write(skill / MD, "﻿" + SKILL_MD)),
+    ("a byte-order mark", lambda skill: write(skill / MD, BOM + SKILL_MD)),
 ]
 
 

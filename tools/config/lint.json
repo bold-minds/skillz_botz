@@ -1,0 +1,19 @@
+{
+  "rules": {
+    "L1": "the folder has a SKILL.md",
+    "L2": "frontmatter name is the folder's name, action-object; a description within the limit; a model",
+    "L3": "the sections, each once, in order",
+    "L4": "Act's first step checks the inputs (## In or --inputs); Out ends Done: <command> or Done: none: <why>",
+    "L5": "no shouted word outside backticks, quotes or code samples",
+    "L6": "each scripts/check_*.py has a shebang, is executable and prints FAILS:; the skill has a rules.json with rules; the check has its tests file",
+    "L7": "each check's tests file has a test_good_ test and names every rules.json id",
+    "L8": "every path SKILL.md names under its folder exists; SKILL.md names every file in its folder outside tests/",
+    "L9": "a tests/cases/ folder holds at least one case, and each case has a prompt.md"
+  },
+  "sections": ["In", "Out", "Think", "Act"],
+  "shouted_words": ["IMPORTANT", "CRITICAL", "NEVER", "ALWAYS", "MUST", "NOTE", "WARNING"],
+  "max_description": 1024,
+  "name_pattern": "[a-z0-9]+(?:-[a-z0-9]+)+",
+  "named_folders": ["references", "templates", "scripts", "assets"],
+  "unnamed_files": ["SKILL.md", "__init__.py", "rules.json"]
+}

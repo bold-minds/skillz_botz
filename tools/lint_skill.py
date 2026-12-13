@@ -5,38 +5,32 @@
 Usage (the first line runs it on the repo's pinned Python, through uv):
     lint_skill.py <skill folder>
 
-Prints `FAIL L<n>: <what>. Fix: <how>` for each break, then `lint-skill: FAILS: <n>`; exits 1 when n > 0.
+Its rules and settings are in config/lint.json beside it. Prints `FAIL L<n>: <what>. Fix: <how>` for each break,
+then `lint-skill: FAILS: <n>`; exits 1 when n > 0.
 """
 
 import argparse
 import ast
+import json
 import os
 import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-RULES = {
-    "L1": "the folder has a SKILL.md",
-    "L2": "frontmatter name is the folder's name, action-object; a description of at most 1,024 characters; a model",
-    "L3": "## In, ## Out, ## Think, ## Act, each once, in that order",
-    "L4": "Act's first step checks the inputs (## In or --inputs); Out ends Done: <command> or Done: none: <why>",
-    "L5": "no shouted word (IMPORTANT, CRITICAL, NEVER, ALWAYS, MUST, NOTE, WARNING) outside backticks, quotes or code",
-    "L6": "each scripts/check_*.py has a shebang, is executable, has rules in RULES, prints FAILS:, and has its tests",
-    "L7": "each check script's tests file has a test_good_ test and names every RULES id",
-    "L8": "every path SKILL.md names under its folder exists; SKILL.md names every file in its folder outside tests/",
-    "L9": "a tests/cases/ folder holds at least one case, and each case has a prompt.md",
-}
-SECTIONS = ("In", "Out", "Think", "Act")
-MAX_DESCRIPTION = 1024
-SHOUTS = re.compile(r"\b(?:IMPORTANT|CRITICAL|NEVER|ALWAYS|MUST|NOTE|WARNING)\b")
+CONFIG = json.loads((Path(__file__).resolve().parent / "config" / "lint.json").read_text(encoding="utf-8"))
+RULES: dict[str, str] = CONFIG["rules"]
+SECTIONS = tuple(CONFIG["sections"])
+MAX_DESCRIPTION: int = CONFIG["max_description"]
+NAME = re.compile(CONFIG["name_pattern"])
+SHOUTS = re.compile(r"\b(?:" + "|".join(map(re.escape, CONFIG["shouted_words"])) + r")\b")
 FENCE = re.compile(r"^\s*(```|~~~).*?^\s*\1[^\n]*$", re.MULTILINE | re.DOTALL)
 DONE = re.compile(r"Done: (none: \S.*|(?!none:)\S.*)")
 NAMED_PATH = re.compile(
     r"(?:(?<=<this SKILL\.md's folder>/)|(?<![\w/.<>-]))"
-    r"((?:references|templates|scripts|assets)/[\w.-]+(?:/[\w.-]+)*)(?![\w<*/-])"
+    r"((?:" + "|".join(map(re.escape, CONFIG["named_folders"])) + r")/[\w.-]+(?:/[\w.-]+)*)(?![\w<*/-])"
 )
-UNNAMED = frozenset({"SKILL.md", "__init__.py"})
+UNNAMED = frozenset(CONFIG["unnamed_files"])
 OPEN_1, SHUT_1 = "\N{LEFT SINGLE QUOTATION MARK}", "\N{RIGHT SINGLE QUOTATION MARK}"
 OPEN_2, SHUT_2 = "\N{LEFT DOUBLE QUOTATION MARK}", "\N{RIGHT DOUBLE QUOTATION MARK}"
 
@@ -137,7 +131,7 @@ def lint_frontmatter(skill: Path, text: str, report: Report) -> None:
     """L2: name, description and model."""
     fields = frontmatter(text)
     name = fields.get("name", "")
-    if name != skill.name or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)+", name):
+    if name != skill.name or not NAME.fullmatch(name):
         report.fail(
             "L2",
             f"name {name!r} isn't the folder's name {skill.name!r} in action-object form",
@@ -163,7 +157,7 @@ def lint_sections(text: str, report: Report) -> None:
         report.fail(
             "L3",
             f"the sections are {', '.join(heads) or 'none'}",
-            "use `## In`, `## Out`, `## Think`, `## Act`, each once, in that order",
+            f"use {', '.join(f'`## {name}`' for name in SECTIONS)}, each once, in that order",
         )
     step = first_step(section(text, "Act"))
     if "## In" not in step and "--inputs" not in step:
@@ -212,36 +206,29 @@ def prints_fails(tree: ast.Module | None) -> bool:
     )
 
 
-def rule_ids(tree: ast.Module | None) -> list[str] | None:
-    """Read the keys of a script's top-level RULES dict.
+def rule_ids(skill: Path) -> list[str]:
+    """Read the rule ids in the skill's rules.json: an object of `"<id>": {"rule": …, "fix": …}`.
 
     Returns:
-        The rule ids, or None when there is no RULES dict to read.
+        The ids, or none when the file is missing, isn't JSON, or isn't an object.
 
     """
-    if tree is None:
-        return None
-    for node in tree.body:
-        target = node.targets[0] if isinstance(node, ast.Assign) and len(node.targets) == 1 else None
-        target = node.target if isinstance(node, ast.AnnAssign) else target
-        value = node.value if isinstance(node, ast.Assign | ast.AnnAssign) else None
-        if isinstance(target, ast.Name) and target.id == "RULES" and isinstance(value, ast.Dict):
-            return [k.value for k in value.keys if isinstance(k, ast.Constant) and isinstance(k.value, str)]
-    return None
+    path = skill / "rules.json"
+    try:
+        rules = json.loads(path.read_text(encoding="utf-8-sig"))
+    except OSError, json.JSONDecodeError:
+        return []
+    return [str(rule) for rule in rules] if isinstance(rules, dict) else []
 
 
-def lint_check(skill: Path, script: Path, report: Report) -> None:
+def lint_check(skill: Path, script: Path, ids: list[str], report: Report) -> None:
     """L6 and L7 for one check script and its tests file."""
     text = script.read_text(encoding="utf-8-sig")
     rel = script.relative_to(skill).as_posix()
-    tree = parse(text)
     if not text.startswith("#!") or not os.access(script, os.X_OK):
         report.fail("L6", f"{rel} has no shebang or isn't executable", "start it with the repo's uv shebang; chmod +x")
-    if not prints_fails(tree):
+    if not prints_fails(parse(text)):
         report.fail("L6", f"{rel} doesn't print `FAILS:`", "print `FAILS: <n>` last and exit 1 when n > 0")
-    ids = rule_ids(tree)
-    if not ids:
-        report.fail("L6", f"{rel} has no rules in RULES", 'put `RULES = {"C1": "<rule, one line>"}` at the top')
     test = skill / "tests" / f"test_{script.stem}.py"
     if not test.is_file():
         report.fail("L6", f"{rel} has no tests/{test.name}", "add a good output that passes, and a broken one per rule")
@@ -249,11 +236,11 @@ def lint_check(skill: Path, script: Path, report: Report) -> None:
     tests = test.read_text(encoding="utf-8-sig")
     if not re.search(r"def test_good_\w+", tests):
         report.fail("L7", f"tests/{test.name} has no `test_good_<what>`", "add one good output that passes")
-    for rule in ids or []:
+    for rule in ids:
         if not re.search(rf"[\"']{re.escape(rule)}[\"']", tests):
             report.fail(
                 "L7",
-                f"{rel}'s {rule} isn't named in tests/{test.name}",
+                f"rules.json's {rule} isn't named in tests/{test.name}",
                 f'add a broken output for it, a table row run in `self.subTest(rule="{rule}")`',
             )
 
@@ -305,8 +292,16 @@ def lint(skill: Path) -> list[str]:
         lint_frontmatter(skill, text, report)
         lint_sections(text, report)
         lint_shouts(text, report)
-        for script in sorted((skill / "scripts").glob("check_*.py")):
-            lint_check(skill, script, report)
+        checks = sorted((skill / "scripts").glob("check_*.py"))
+        ids = rule_ids(skill)
+        if checks and not ids:
+            report.fail(
+                "L6",
+                "the skill has check scripts and no rules in rules.json",
+                'write rules.json: {"C1": {"rule": "<rule, one line>", "fix": "<how>"}}',
+            )
+        for script in checks:
+            lint_check(skill, script, ids, report)
         lint_paths(skill, text, report)
         lint_cases(skill, report)
     return [*report.fails, f"lint-skill: FAILS: {len(report.fails)}"]

@@ -1,0 +1,53 @@
+# `task validate` before a pull request; CI runs the same. Needs Task and uv: uv fetches the pinned Python, ruff and
+# coverage. Each step runs alone too: task lint, unit, coverage.
+version: "3"
+
+vars:
+  PYTHON: "3.14"            # ruff.toml's target-version
+  RUFF_VERSION: 0.17.7      # ruff.toml's required-version
+  COVERAGE_VERSION: 7.16.2
+  COVERAGE_MIN: 80          # override on the command line: task validate COVERAGE_MIN=90
+
+tasks:
+  validate:
+    desc: "Every check in order: lint, unit, coverage"
+    cmds:
+      - task: lint
+      - task: unit
+      - task: coverage
+
+  lint:
+    desc: "Lint and format check: ruff with every rule on"
+    cmds:
+      - uvx ruff@{{.RUFF_VERSION}} check .
+      - uvx ruff@{{.RUFF_VERSION}} format --check .
+
+  unit:
+    desc: "Each skill's unit tests, skills/<name>/tests/test_*.py; a skill with a check script and no tests fails"
+    cmds:
+      - |
+        if [ ! -d skills ]; then echo "unit: no skills/ folder yet"; exit 0; fi
+        missing=0
+        for d in skills/*/; do
+          ls "${d}"scripts/check_*.py >/dev/null 2>&1 || continue
+          ls "${d}"tests/test_*.py >/dev/null 2>&1 || { echo "FAIL unit: ${d%/} has a check script and no tests/test_*.py"; missing=1; }
+        done
+        [ "$missing" -eq 0 ] || exit 1
+        for d in skills/*/; do
+          [ -d "${d}tests" ] || { echo "unit: ${d%/} has no checks, so no tests"; continue; }
+          uv run --no-project --python {{.PYTHON}} python -m unittest discover -s "${d}tests" || exit 1
+        done
+
+  coverage:
+    desc: "Line and branch coverage of the skills' scripts by their unit tests, at least COVERAGE_MIN percent"
+    cmds:
+      - |
+        if ! ls skills/*/scripts/*.py >/dev/null 2>&1; then echo "coverage: no scripts yet"; exit 0; fi
+        rm -f .coverage
+        for d in skills/*/; do
+          [ -d "${d}tests" ] || continue
+          uv run --no-project --python {{.PYTHON}} --with coverage=={{.COVERAGE_VERSION}} \
+            python -m coverage run --append --branch --source "${d}scripts" -m unittest discover -s "${d}tests" -q || exit 1
+        done
+        uv run --no-project --python {{.PYTHON}} --with coverage=={{.COVERAGE_VERSION}} \
+          python -m coverage report --show-missing --fail-under {{.COVERAGE_MIN}}

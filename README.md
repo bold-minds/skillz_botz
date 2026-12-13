@@ -17,6 +17,7 @@ tools/                          scripts, no Claude judgment
   call_skill.py                 the runner: runs a skill's steps in order, from its skill.json
   list_rules.py                 lists every sentence of a skill's sources as a row to rule
   run_e2e.py                    runs a skill on its made-up cases and judges each output against its case.json
+  tests/                        the tools' unit tests, with a fake claude
   config/
     skill.schema.json           the shape every skill.json must have
     run.json                    the runner's defaults: model, budget, permissions, the fix prompt
@@ -29,11 +30,17 @@ skills/
     work-write.md               Claude: write the skill from the rulings
     rules.json                  check_sort's rules: id, rule, fix
     scripts/check_sort.py       the check: every row ruled, every ruling carried into the skill
+    tests/test_check_sort.py    a good sort and skill pass; each rule fails a broken one with its id
     tests/e2e/
       new/                      from scratch: a made-up job and owner's words, no skill yet
       existing/                 revising: a made-up skill in the old shape, and the owner's changes to it
         inputs/                 what the skill is given
         case.json               the inputs to pass, and what the output must meet
+Taskfile.yml                    task validate (lint, unit, coverage); task e2e SKILL=<name>
+.github/workflows/checks.yml    task validate and the plugin's validation on every pull request
+ruff.toml                       the Python lint: every rule on
+.claude-plugin/                 the plugin and marketplace manifests
+README.md, CHANGELOG.md, LICENSE, .gitignore
 ```
 
 `task e2e SKILL=write-skill` runs every case side by side, each in a fresh `.e2e/<skill>/<case>/` holding a copy of its inputs, and writes `call.log` and `eval.txt` there. It costs a real Claude run per case, so it runs when the skill changes, not in `task validate`.
@@ -57,8 +64,8 @@ It prints a line per step, then the questions, then `call-skill: success` or the
 `task validate` runs the same checks as CI. You need [Task](https://taskfile.dev) and [uv](https://docs.astral.sh/uv/); uv fetches the pinned Python, ruff and coverage. Each step also runs alone:
 
 - `task lint`: ruff with every rule on, preview rules included (`ruff.toml`). The only rules off clash with another rule or with unittest, each with its reason beside it.
-- `task unit`: each skill's unit tests, `skills/<name>/tests/test_*.py`. A skill with a check script and no tests fails.
-- `task coverage`: the skills' scripts covered by their unit tests, lines and branches, at least 80%.
+- `task unit`: the tools' unit tests, `tools/tests/test_*.py`, then each skill's, `skills/<name>/tests/test_*.py`. A skill with a check script and no tests fails. They run with no Claude: a check script gets a good output and a broken one per rule, the runner a fake `claude`.
+- `task coverage`: the tools and the skills' scripts covered by their unit tests, lines and branches, at least 80%.
 
 CI also runs `claude plugin validate --strict .`.
 

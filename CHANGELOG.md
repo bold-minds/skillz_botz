@@ -5,7 +5,7 @@
 - Rebuilt from scratch on the `rebuild` branch; each skill comes back in its own pull request. The old skills, and the changes listed below, are on `main`, tagged `pre-rebuild`.
 - Foundation: `task validate` runs ruff with every rule on (preview included, off only where two rules clash or unittest is the framework), each skill's unit tests (a skill with a check script and no tests fails), then coverage of the scripts at 80% or more. Python and ruff are pinned and fetched by uv. CI runs it on every pull request and every push to `main` and `rebuild`, beside `claude plugin validate --strict .`. The model-trial suites and their CI matrix are gone.
 
-- `write-skill`: writes or revises a skill from its job and the owner's words. Every sentence becomes a row ruled teach, check or drop; the teach rows become the skill's work files, the check rows its check script; scripts confirm no row is missed. Runs through `tools/call_skill.py`, with `tools/list_rules.py` listing the rows.
+- `write-skill`: writes or revises a skill from its job and the owner's words. Every sentence becomes a row ruled teach, check or drop; the teach rows become the skill's work files, the check rows its check script; scripts confirm no row is missed. Runs through `tools/call_skill.py`, with `tools/list_rules.py` listing the rows. Proven by two made-up e2e cases, one from scratch and one revising an old-shape skill (`task e2e SKILL=write-skill`, `tools/run_e2e.py`), and by unit tests of every script with no Claude.
 
 ## Before the rebuild (tagged `pre-rebuild`)
 

@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## Unreleased: the rebuild
+
+- Rebuilt from scratch on the `rebuild` branch; each skill comes back in its own pull request. The skills below are on `main`, tagged `pre-rebuild`.
+- Foundation: `task check` runs ruff with every rule on, then each skill's unit tests. CI runs it on every pull request, beside `claude plugin validate --strict .`. The model-trial suites and their CI matrix are gone.
+
+## Before the rebuild (tagged `pre-rebuild`)
 
 - `capture-intent` and `check-evidence` retired: no skill in skillz or appz calls either.
 - Tests: the baseline arm is gone (`tests/baseline/` in `settle-question` and `write-skill`, and `run.sh`'s `arm` argument). The frozen old skill failed trivially, so it proved nothing; a regression is caught by the graders' own unit tests on fake trials. `run.sh` now takes `<results folder> [trials] [case ...]`.

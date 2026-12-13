@@ -1,58 +1,23 @@
 # skillz
 
-How to write skills and run them well.
+Skills for writing skills.
 
-## Skills
+skillz is being rebuilt from scratch on the `rebuild` branch. The skills on `main`, tagged `pre-rebuild`, stay installable until the rebuild merges. Each skill comes back in its own pull request into `rebuild`.
 
-- `write-skill` - write, revise, split or review a skill as a function, inputs in and output back to its caller, using `skill-creator` plus its own rules for skills.
-- `write-reference` - write or revise one reference file for a skill: rules taken only from the sources the caller names, each with a good and a bad example and its source, loaded by a step of the skill that runs its `scripts/guides.sh` for the area (a script runs every time, a "read" line gets skipped), plus tiny tasks that prove each rule is worth keeping (a rule is cut only after 3 tries).
-- `settle-question` - decide whether to settle a question yourself or return it to the caller with a pick.
-`write-skill` also needs Anthropic's `skill-creator` skill, installed separately.
+## How a skill is built here
 
-## Tested like code
+- A skill's `SKILL.md` teaches how to do the work: the method, the judgment calls, which tool to use, and examples.
+- A rule that a script or linter can decide from the output is a check, never a sentence in `SKILL.md`. Each check has a unit test, with a broken output for every rule that it must fail.
+- Nothing grades how the agent worked: no transcript readers, no graders of model trials.
 
-A skill's rules are checked by Python, never by a model grading a model.
+## Checks
 
-- `scripts/check-*.py` checks the shape of what a skill writes and prints each FAIL, then `FAILS: <n>`. `write-skill` has `check-skill.py`; `settle-question` has `check-result.py`.
-- `tests/grade.py` grades saved model trials: one check per requirement of the skill's Out and Act, each failing only when that requirement breaks.
-- Unit tests prove the checkers and the grader on fake trials. No model, no cost:
+`task setup` once, then `task check`, which CI also runs on every pull request:
 
-  ```
-  python3 -m unittest discover -s skills/write-skill/tests
-  python3 -m unittest discover -s skills/settle-question/tests
-  python3 -m unittest discover -s skills/write-reference/tests
-  ```
+- `task lint`: ruff with every rule on (`ruff.toml`). A rule is off only with its reason beside it.
+- `task unit`: each skill's unit tests, `skills/<name>/tests/test_*.py`.
 
-- Model trials run through `tests/run.sh`, pinned models, every session jailed to its trial folder. They cost money, so they run on a change, not in CI. Each run's results and cost are in `tests/RESULTS.md`.
-
-| Skill | Unit tests | Model trials |
-|---|---|---|
-| `write-skill` | yes | yes, graded by `grade.py` |
-| `settle-question` | yes | yes, graded by `grade.py` |
-| `write-reference` | yes | writing runs graded by `grade.py`; use runs (`scripts/use.sh`) prove each rule of a reference it writes |
-CI runs `claude plugin validate --strict .` and every skill's unit suite, each in its own job side by side, on every push to `main` and every pull request; a newer run cancels an older one on the same branch.
-
-## Example
-
-Ask for a skill and give it a real case:
-
-```
-Use write-skill. The skill: total a CSV of expenses by category, one line per
-category with its total, largest first. Real case: expenses.csv. Output to out/.
-```
-
-What comes back, illustrative:
-
-```
-Skill: skills/total-expenses/SKILL.md
-Check: skills/total-expenses/scripts/check-totals.py
-Output: out/totals.md
-check-skill.py: FAILS: 0
-check-totals.py on out/: FAILS: 0
-Question: row 14 has no category. Pick: "uncategorised".
-```
-
-The skill has `## In`, `## Out`, `## Think` and `## Act`; it was run on the real case before it came back, and both checks ran on the final files.
+CI also runs `claude plugin validate --strict .`.
 
 ## Install
 

@@ -1,0 +1,11 @@
+# The Python lint and format, run by `task lint`. Every rule is on; a rule is off only with its reason beside it.
+target-version = "py310"
+line-length = 120 # the same width as the Go standard's lll
+
+[lint]
+select = ["ALL"]
+ignore = [
+  "COM812", # ruff format decides trailing commas, and this rule fights it
+  "D203",   # clashes with D211 (no blank line before a class docstring), which stays on
+  "D213",   # clashes with D212 (a docstring's summary on its first line), which stays on
+]

@@ -1,4 +1,0 @@
-{"kind": "chaos", "timeout_s": 300, "skill": "case/skills/write-go", "area": "go", "folder": "case/work",
- "copy": [["cases/write-go/case/skills", "case/skills"]],
- "skill_md": "7f1c4dd21767113be58cebb105a4c116904393437146ba9e1fa254367570203f",
- "missing": ["case/sources/style.md", "early"]}

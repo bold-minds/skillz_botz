@@ -1,1 +1,0 @@
-- R1's good example should show both errors in the function wrapped.

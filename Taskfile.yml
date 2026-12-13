@@ -1,0 +1,31 @@
+# `task setup` once, `task check` before a pull request (CI runs it too).
+version: "3"
+
+vars:
+  RUFF_VERSION: 0.17.7
+
+tasks:
+  setup:
+    desc: "Install what the checks need: ruff"
+    cmds:
+      - pipx install --force ruff=={{.RUFF_VERSION}}
+
+  check:
+    desc: "Every check in order: lint, then unit"
+    cmds:
+      - task: lint
+      - task: unit
+
+  lint:
+    desc: "Lint and format: ruff with every rule on"
+    cmds:
+      - ruff check .
+      - ruff format --check .
+
+  unit:
+    desc: "Each skill's unit tests, skills/<name>/tests/test_*.py"
+    cmds:
+      - |
+        suites=$(find skills -path '*/tests/test_*.py' -exec dirname {} \; 2>/dev/null | sort -u)
+        if [ -z "$suites" ]; then echo "unit: no skills yet, so no tests to run"; exit 0; fi
+        for s in $suites; do python3 -m unittest discover -s "$s" || exit 1; done

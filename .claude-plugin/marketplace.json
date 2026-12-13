@@ -1,13 +1,13 @@
 {
   "name": "skillz",
-  "description": "Skills for writing skills and running them well.",
+  "description": "Skills for writing skills.",
   "owner": {
     "name": "Bold Minds"
   },
   "plugins": [
     {
       "name": "skillz",
-      "description": "Write a skill and test it like code, write its reference files, and settle a question or hand it back.",
+      "description": "Skills for writing skills.",
       "source": "./",
       "category": "productivity"
     }

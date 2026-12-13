@@ -1,11 +1,28 @@
-# The Python lint and format, run by `task lint`. Every rule is on; a rule is off only with its reason beside it.
-target-version = "py310"
-line-length = 120 # the same width as the Go standard's lll
+# The Python lint and format, run by `task lint`. Every rule is on, preview rules included; a rule is off only with its
+# reason beside it. The version is pinned because it decides which rules exist; the Taskfile's RUFF_VERSION matches.
+required-version = "==0.17.7"
+target-version = "py314" # the Taskfile's PYTHON
+line-length = 120        # the same width as the Go standard's lll
+preview = true
 
 [lint]
 select = ["ALL"]
 ignore = [
-  "COM812", # ruff format decides trailing commas, and this rule fights it
-  "D203",   # clashes with D211 (no blank line before a class docstring), which stays on
-  "D213",   # clashes with D212 (a docstring's summary on its first line), which stays on
+  # ruff format decides trailing commas, and this rule fights it
+  "missing-trailing-comma",
+  # the repo's LICENSE covers every file; no header in each one
+  "missing-copyright-notice",
+  # clashes with blank-line-before-class-docstring, which stays on
+  "incorrect-blank-line-before-class-docstring",
+  # clashes with multiline-docstring-summary-on-separate-line (summary on the first line), which stays on
+  "multiline-docstring-summary-on-first-line",
+  # tests use the standard library's unittest, whose assert methods give the failure messages
+  "pytest-unittest-assertion",
+  "pytest-unittest-raises-assertion",
 ]
+
+[lint.per-file-ignores]
+# a skill's scripts/ and tests/ are run as files, never imported as packages
+"skills/**" = ["implicit-namespace-package"]
+# a check script's output is its printed FAIL lines
+"skills/*/scripts/*.py" = ["print"]

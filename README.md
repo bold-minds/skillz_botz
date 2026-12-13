@@ -2,7 +2,7 @@
 
 Skills for writing skills.
 
-skillz is being rebuilt from scratch on the `rebuild` branch. The skills on `main`, tagged `pre-rebuild`, stay installable until the rebuild merges. Each skill comes back in its own pull request into `rebuild`.
+skillz is being rebuilt from scratch on the `rebuild` branch. The skills on `main` stay installable until the rebuild merges. After that they live only at the `pre-rebuild` tag. Each skill comes back in its own pull request into `rebuild`.
 
 ## How a skill is built here
 
@@ -12,10 +12,10 @@ skillz is being rebuilt from scratch on the `rebuild` branch. The skills on `mai
 
 ## Checks
 
-`task setup` once, then `task check`, which CI also runs on every pull request:
+`task check` runs the same checks as CI. You need [Task](https://taskfile.dev) and [uv](https://docs.astral.sh/uv/); uv fetches the pinned Python and ruff.
 
-- `task lint`: ruff with every rule on (`ruff.toml`). A rule is off only with its reason beside it.
-- `task unit`: each skill's unit tests, `skills/<name>/tests/test_*.py`.
+- `task lint`: ruff with every rule on, preview rules included (`ruff.toml`). A rule is off only with its reason beside it. `task fmt` fixes what it can.
+- `task unit`: each skill's unit tests, `skills/<name>/tests/test_*.py`. A skill with no tests fails.
 
 CI also runs `claude plugin validate --strict .`.
 

@@ -1,5 +1,5 @@
-# The checks on every pull request, and on every push to main and rebuild: `task setup`, then the same `task check`
-# a laptop runs, beside the plugin's own validation. Every action is pinned to a commit.
+# The checks on every pull request, and on every push to main and rebuild: the same `task check` a laptop runs, beside
+# the plugin's own validation. Every action is pinned to a commit.
 name: checks
 
 "on":
@@ -10,10 +10,10 @@ name: checks
 permissions:
   contents: read
 
-# A newer run on the same branch or pull request cancels the older one.
+# A newer run on the same pull request cancels the older one; every push to main or rebuild runs to its verdict.
 concurrency:
   group: checks-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -25,7 +25,7 @@ jobs:
         with:
           version: 3.49.1
           repo-token: ${{ secrets.GITHUB_TOKEN }}
-      - run: task setup
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: task check
 
   plugin:

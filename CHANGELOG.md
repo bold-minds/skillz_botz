@@ -2,8 +2,8 @@
 
 ## Unreleased: the rebuild
 
-- Rebuilt from scratch on the `rebuild` branch; each skill comes back in its own pull request. The skills below are on `main`, tagged `pre-rebuild`.
-- Foundation: `task check` runs ruff with every rule on, then each skill's unit tests. CI runs it on every pull request, beside `claude plugin validate --strict .`. The model-trial suites and their CI matrix are gone.
+- Rebuilt from scratch on the `rebuild` branch; each skill comes back in its own pull request. The old skills, and the changes listed below, are on `main`, tagged `pre-rebuild`.
+- Foundation: `task check` runs ruff with every rule on (preview included), then each skill's unit tests; a skill with no tests fails. Python and ruff are pinned and fetched by uv. CI runs it on every pull request and every push to `main` and `rebuild`, beside `claude plugin validate --strict .`. The model-trial suites and their CI matrix are gone.
 
 ## Before the rebuild (tagged `pre-rebuild`)
 

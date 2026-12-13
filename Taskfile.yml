@@ -11,6 +11,7 @@ vars:
   RUFF_VERSION: 0.17.7      # ruff.toml's required-version
   COVERAGE_VERSION: 7.16.2
   COVERAGE_MIN: 80          # override on the command line: task validate COVERAGE_MIN=90
+  JSONSCHEMA_VERSION: 4.26.0  # tools/call_skill.py's pinned dependency, for the tools' tests
   SKILLS: ""
   PICK: |
     list="{{.SKILLS}}"
@@ -51,7 +52,7 @@ tasks:
   unit:
     desc: "The tools' unit tests, then each skill's, skills/<name>/tests/test_*.py"
     cmds:
-      - uv run --no-project --python {{.PYTHON}} python -m unittest discover -s tools/tests
+      - uv run --no-project --python {{.PYTHON}} --with jsonschema=={{.JSONSCHEMA_VERSION}} python -m unittest discover -s tools/tests
       - |
         {{.PICK}}
         for s in $list; do
@@ -66,6 +67,7 @@ tasks:
         {{.PICK}}
         rm -f .coverage
         uv run --no-project --python {{.PYTHON}} --with coverage=={{.COVERAGE_VERSION}} \
+          --with jsonschema=={{.JSONSCHEMA_VERSION}} \
           python -m coverage run --append --branch --source tools --omit "tools/tests/*" \
           -m unittest discover -s tools/tests -q || exit 1
         for s in $list; do

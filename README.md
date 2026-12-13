@@ -6,7 +6,7 @@ One skill for writing skills, and the tools that check and run them.
 - **What a script can decide is a tool.** The tools lint a skill, test it, and run its steps in order.
 - **Settings live in JSON; logic lives in Python.** What changes per skill, or per the owner's taste, is a JSON file. How it is applied is a script.
 
-skillz is being rebuilt from scratch on the `rebuild` branch, one pull request at a time: the linter, the test runner, the workflow runner and generators, then `write-skill`. The rebuilt repo starts with fresh history. Parts not built yet are marked *(coming)*.
+skillz is being rebuilt from scratch on the `rebuild` branch, one pull request at a time, each part before what depends on it: the workflow runner (it defines what a skill is), the linter, the test runner, the generators, then `write-skill`. The rebuilt repo starts with fresh history. Parts not built yet are marked *(coming)*.
 
 ## Every file and what it is for
 
@@ -29,14 +29,14 @@ skillz_botz/
 ├── tools/
 │   ├── lint_skill.py                    the linter: reads one skill folder, runs nothing, prints FAIL lines
 │   ├── run_skill.py                     (coming) the test runner: a skill's unit tests, then its sample case
-│   ├── call_skill.py                    (coming) the workflow runner: runs any skill's steps in order, from its skill.json
+│   ├── call_skill.py                    the workflow runner: runs any skill's steps in order, from its skill.json
 │   ├── list_rules.py                    (coming) splits the sources into sentences, one sort row each
 │   ├── new_skill.py                     (coming) writes a skill's skeleton from the sort
 │   ├── config/
 │   │   ├── lint.json                    the linter's rules and settings: sections, shouted words, limits, folder names
-│   │   ├── run.json                     (coming) the runners' defaults: budget, fix rounds, blocked commands, dropped tokens
+│   │   ├── run.json                     the runner's defaults: model, budget, permissions, allowed tools, the fix prompt
 │   │   ├── sort.json                    (coming) the sort's columns, its six destinations, the source id prefixes
-│   │   └── skill.schema.json            (coming) the shape every skill.json must have; the linter checks it
+│   │   └── skill.schema.json            the shape every skill.json must have; call_skill.py checks it before running
 │   └── tests/
 │       └── test_lint_skill.py           the linter's tests: a good skill, and one broken copy per rule
 ├── Taskfile.yml                         task validate (everything CI runs); task check-skill SKILL=<name> (coming)
@@ -50,11 +50,11 @@ skillz_botz/
 
 ## Every skill has the same shape
 
-In skillz or in any repo that uses it, such as appz. Until `call_skill.py` lands, `lint_skill.py` still checks the older shape, where SKILL.md holds `## In`, `## Out`, `## Think` and `## Act` and ends `## Out` with a `Done:` line (rules L3 and L4). Those two rules move to `skill.json` and `work*.md` in the same pull request as the runner.
+In skillz or in any repo that uses it, such as appz. `lint_skill.py` still checks the older shape, where SKILL.md holds `## In`, `## Out`, `## Think` and `## Act` and ends `## Out` with a `Done:` line (rules L3 and L4). Those two rules move to this shape before the linter merges.
 
 | File | What it is |
 |---|---|
-| `SKILL.md` | The entry point Claude Code loads: one step that runs `tools/call_skill.py <skill>` and replies with what it prints. |
+| `SKILL.md` | The entry point Claude Code loads: one step that runs `tools/call_skill.py <skill folder> <input>=<path> …` and replies with what it prints. |
 | `skill.json` | The workflow: the inputs it needs, and its steps in order. |
 | `work*.md` | The judgment for each Claude step. Only the Claude that the runner starts reads it. |
 | `rules.json` | The check's rules: `{"C1": {"rule": "…", "fix": "…"}}`. |
@@ -69,14 +69,15 @@ For example, appz's `write-requirements`:
 ```json
 {
   "inputs": [
-    {"name": "design", "must": "said.md, round-<N>/board.md, and decisions.md with nothing open"}
+    {"name": "design", "must": "said.md, round-<N>/board.md, and decisions.md with nothing open"},
+    {"name": "output", "must": "a folder to write the requirements in"}
   ],
   "steps": [
-    {"type": "script", "cmd": "scripts/check_requirements.py --inputs {design}"},
+    {"type": "script", "cmd": "{skill}/scripts/check_requirements.py --inputs {design}"},
     {"type": "claude", "cmd": "work.md", "model": "sonnet", "effort": "medium", "budget_usd": 5},
     {
       "type": "script",
-      "cmd": "scripts/check_requirements.py {output} {design}",
+      "cmd": "{skill}/scripts/check_requirements.py {output} {design}",
       "status": [
         {"type": "fail", "action": "claude", "cmd": "work.md", "retry": 3}
       ]
@@ -92,8 +93,13 @@ There are two kinds of step:
 A script step can have `status` entries saying what to do on `success` or `fail`: run a `script` or a `claude` step (`action`, `cmd`).
 - **With `retry`:** the script runs again after the action, up to that many times. A `claude` action on `fail` gets the script's FAIL lines.
 - **With no `status` entry:** `success` goes on to the next step, and `fail` stops the run and prints the script's lines.
+- **A fail action without `retry`** runs once, then the run stops.
 
-Questions for the owner end the run, each with a pick.
+A `claude` action on a work file a step already ran continues that same session, so Claude fixes its own work with what it already knows.
+
+A `cmd` can name `{skill}`, the skill's folder, and `{<input>}` for each input. Steps run in the folder the runner is started from.
+
+Any `Q<n>: <question> Pick: <pick>` line in Claude's replies is printed at the end of the run, for the owner.
 
 ## How the files flow
 
@@ -101,12 +107,13 @@ Questions for the owner end the run, each with a pick.
 
 ```
 owner:  /write-requirements <design folder>
-  SKILL.md          → tools/call_skill.py write-requirements <design folder>
-  call_skill.py     → reads skill.json and tools/config/run.json
+  SKILL.md          → tools/call_skill.py <its folder> design=<design folder> output=<folder>
+  call_skill.py     → reads skill.json, checks it against config/skill.schema.json, reads config/run.json
     script          → check_requirements.py --inputs     fail: prints the Missing lines and stops
     claude          → claude -p with work.md             writes requirements.md and decisions.md
-    script          → check_requirements.py              fail: claude gets the FAIL lines, then the check again, up to 3 times
-  call_skill.py     → prints the files written, FAILS: 0, and any questions with picks
+    script          → check_requirements.py              fail: the same Claude session gets the FAIL lines,
+                                                         then the check again, up to 3 times
+  call_skill.py     → prints a line per step, any questions with picks, then call-skill: success or fail
 ```
 
 The steps are run by a script, so Claude can't skip the checks or report done before they pass.
@@ -148,7 +155,8 @@ task validate                 what CI runs
 | A skill's inputs, steps, model, effort, budget and fix rounds (`skill.json`) | Running the steps in order (`call_skill.py`) |
 | A check's rule ids, wording and fixes (`rules.json`) | Deciding whether each rule holds (`check_*.py`) |
 | The linter's rules, sections, shouted words, limits and folder names (`config/lint.json`) | Reading a skill folder and applying them (`lint_skill.py`) |
-| The runners' blocked commands, dropped tokens and defaults (`config/run.json`) | Starting Claude and blocking commands (`call_skill.py`, `run_skill.py`) |
+| The runner's model, budget, permissions, allowed tools and fix prompt (`config/run.json`) | Starting and resuming Claude (`call_skill.py`) |
+| The shape of every skill.json (`config/skill.schema.json`) | Checking a skill.json against it (`call_skill.py`, with jsonschema) |
 | The sort's columns and destinations (`config/sort.json`) | Splitting sentences and matching rows (`list_rules.py`, `check_sort.py`) |
 
 ## Checks
@@ -161,7 +169,7 @@ task validate                 what CI runs
 - A change to only `README.md` or `CHANGELOG.md` checks none.
 - CI also runs `claude plugin validate --strict .`.
 
-Scripts run on the pinned Python through uv: each starts with `#!/usr/bin/env -S uv run --no-project --python 3.14 python` and runs as `<path>/script.py`.
+Scripts run on the pinned Python through uv and run as `<path>/script.py`. One with no dependencies starts with `#!/usr/bin/env -S uv run --no-project --python 3.14 python`. One with dependencies, such as `call_skill.py` with jsonschema, starts with `#!/usr/bin/env -S uv run --script` and pins them in its `# /// script` block; the Taskfile's `JSONSCHEMA_VERSION` matches, for the tools' tests.
 
 ## Install
 

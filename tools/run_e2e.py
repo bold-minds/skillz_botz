@@ -49,12 +49,12 @@ def met(work: Path, printed: str, expect: dict[str, Any]) -> tuple[bool, str]:
     """Judge one expectation against the run's output.
 
     Returns:
-        Whether it holds, and what was found when it doesn't.
+        Whether it holds, and what was found.
 
     """
     kind = expect["kind"]
     if kind == "printed":
-        return expect["text"] in printed, "not printed"
+        return expect["text"] in printed, "printed" if expect["text"] in printed else "not printed"
     if kind == "file":
         found = matches(work, expect["glob"])
         return bool(found) == expect.get("exists", True), f"found {[str(p.relative_to(work)) for p in found]}"
@@ -69,12 +69,8 @@ def met(work: Path, printed: str, expect: dict[str, Any]) -> tuple[bool, str]:
         rows = json.loads(files[0].read_text(encoding="utf-8")).get("rows", []) if files else []
         field = expect.get("field", "text")
         hits = [row for row in rows if expect["has"] in str(row.get(field, ""))]
-        wrong = [
-            f"{row.get('id')} goes to {row.get('goes_to')!r}"
-            for row in hits
-            if row.get("goes_to") not in expect["goes_to"]
-        ]
-        return bool(hits) and not wrong, "; ".join(wrong) or "no such row"
+        held = bool(hits) and all(row.get("goes_to") in expect["goes_to"] for row in hits)
+        return held, "; ".join(f"{row.get('id')} goes to {row.get('goes_to')!r}" for row in hits) or "no such row"
     return False, f"unknown kind {kind!r}"
 
 

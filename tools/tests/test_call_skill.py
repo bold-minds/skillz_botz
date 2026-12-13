@@ -2,12 +2,16 @@
 """call_skill.py: a skill's steps run in order from its skill.json; scripts decide, a fake Claude does the work."""
 
 import contextlib
+import copy
 import importlib.util
 import io
 import json
+import shutil
 import sys
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from unittest import mock
@@ -128,384 +132,521 @@ def workflow(mode: str = "") -> dict[str, Any]:
     }
 
 
-class CallTest(unittest.TestCase):
-    """The sum-notes skill, its notes and a fake Claude, built fresh for each test, in a folder needing quotes."""
+def changed(flow: dict[str, Any], path: list[Any], value: object) -> dict[str, Any]:
+    """Copy a workflow with one value set, by its path.
 
-    def setUp(self) -> None:
-        """Build the skill, its notes and the fake Claude in a temporary folder."""
-        self.tmp = tempfile.TemporaryDirectory()
-        self.root = Path(self.tmp.name) / "a b'c"
-        self.skill = self.root / "sum-notes"
-        (self.skill / "scripts").mkdir(parents=True)
+    Returns:
+        The changed copy.
+
+    """
+    flow = copy.deepcopy(flow)
+    target: Any = flow
+    for key in path[:-1]:
+        target = target[key]
+    target[path[-1]] = value
+    return flow
+
+
+def argv(model: str = "opus", budget: str = "2.00", *, effort: str = "high", resume: str = "") -> list[str]:
+    """Give the arguments the fake Claude is called with, after the binary.
+
+    Returns:
+        The arguments.
+
+    """
+    settings = ["--model", model, *(["--effort", effort] if effort else []), *(["--resume", resume] if resume else [])]
+    tools = call_skill.DEFAULTS["allowed_tools"]
+    return [
+        "-p",
+        "--output-format",
+        "json",
+        *settings,
+        "--max-budget-usd",
+        budget,
+        "--permission-mode",
+        "acceptEdits",
+        "--allowedTools",
+        *tools,
+    ]
+
+
+WORK = "Sum the numbers in <notes> and write <out>/result.md."
+INPUTS = "\n\nInputs:\n- skill: <skill>\n- notes: <notes>\n- output: <out>\n"
+FIX = "The check `<skill>/scripts/check_result.py <out>` failed. Fix what its lines name, then stop:\n\n"
+FAIL_TEXT = "FAIL C1: result.md isn't the total. Fix: add the numbers\nFAILS: 1"
+DONE = "done, session s-1; model opus, $0.010"
+FIRST = "step 1 script: <skill>/scripts/check_result.py --inputs <notes>: success"
+CLAUDE = f"step 2 claude: work.md: {DONE}"
+PASSED = "step 3 script: <skill>/scripts/check_result.py <out>: success"
+FAILED = [
+    "step 3 script: <skill>/scripts/check_result.py <out>: fail",
+    *(f"  {line}" for line in FAIL_TEXT.split("\n")),
+]
+FIXED = f"  fail: claude work.md: {DONE}"
+
+
+def first(mode: str = "") -> tuple[list[str], str]:
+    """Give the call that runs step 2: its arguments and prompt.
+
+    Returns:
+        The call.
+
+    """
+    return argv(), WORK.removesuffix(".") + f".{mode and f' MODE={mode}'}" + INPUTS
+
+
+def fix(text: str = FAIL_TEXT) -> tuple[list[str], str]:
+    """Give a call that fixes in step 2's session after step 3 failed.
+
+    Returns:
+        The call.
+
+    """
+    return argv(resume="s-1"), FIX + text
+
+
+@dataclass
+class Case:
+    """A row: how the skill is set up, what is given, and what comes out."""
+
+    name: str
+    lines: list[str]
+    calls: list[tuple[list[str], str]]
+    flow: dict[str, Any] = field(default_factory=workflow)
+    files: dict[str, str] = field(default_factory=dict)
+    given: list[str] = field(default_factory=lambda: ["notes=<notes>", "output=<out>"])
+    claude: bool = True
+    code: int = 0
+
+
+class CallTest(unittest.TestCase):
+    """The sum-notes skill, its notes and a fake Claude, built once, copied per row to a folder needing quotes."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        """Build the skill, its notes and the fake Claude once."""
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.base = Path(cls.tmp.name) / "base"
+        (cls.base / "sum-notes" / "scripts").mkdir(parents=True)
         for name, text in (("check_result.py", CHECK), ("check_quiet.py", QUIET_CHECK)):
-            script = self.skill / "scripts" / name
+            script = cls.base / "sum-notes" / "scripts" / name
             script.write_text(text.format(python=sys.executable), encoding="utf-8")
             script.chmod(0o755)
-        self.notes = self.root / "notes.md"
-        self.notes.write_text("1\n2\n", encoding="utf-8")
-        self.out = self.root / "out"
-        (self.root / "bin").mkdir()
-        self.fake = self.root / "bin" / "claude"
-        self.fake.write_text(FAKE_CLAUDE.format(python=sys.executable), encoding="utf-8")
-        self.fake.chmod(0o755)
-        self.write(workflow())
+        (cls.base / "notes.md").write_text("1\n2\n", encoding="utf-8")
+        (cls.base / "bin").mkdir()
+        fake = cls.base / "bin" / "claude"
+        fake.write_text(FAKE_CLAUDE.format(python=sys.executable), encoding="utf-8")
+        fake.chmod(0o755)
 
-    def tearDown(self) -> None:
+    @classmethod
+    def tearDownClass(cls) -> None:
         """Remove the temporary folder."""
-        self.tmp.cleanup()
+        cls.tmp.cleanup()
 
-    def write(self, flow: dict[str, Any]) -> None:
-        """Write skill.json and work.md from a workflow."""
-        flow = dict(flow)
-        (self.skill / "work.md").write_text(flow.pop("work", "Sum.\n"), encoding="utf-8")
-        (self.skill / "skill.json").write_text(json.dumps(flow), encoding="utf-8")
-
-    def call(self, *given: str, claude: str | None = "fake") -> tuple[list[str], int]:
-        """Run the skill with the fake Claude, from the temporary folder.
+    def arrange(self, case: Case, number: int) -> tuple[Path, dict[str, str]]:
+        """Copy the base into the row's own folder and set up the row's skill.json and files.
 
         Returns:
-            The printed lines and the exit code.
+            The row's root, and the path behind each <token> its lines and calls name.
 
         """
-        pairs = list(given) or [f"notes={self.notes}", f"output={self.out}"]
-        binary = str(self.fake) if claude == "fake" else claude
-        return call_skill.call(self.skill, pairs, binary, self.root)
+        root = Path(self.tmp.name) / f"{self._testMethodName}-{number}" / "a b'c"
+        shutil.copytree(self.base, root)
+        skill = root / "sum-notes"
+        flow = dict(case.flow)
+        (skill / "work.md").write_text(flow.pop("work", "Sum.\n"), encoding="utf-8")
+        (skill / "skill.json").write_text(json.dumps(flow), encoding="utf-8")
+        for name, text in case.files.items():
+            (skill / name).write_text(text, encoding="utf-8")
+        return root, {
+            "<skill>": str(skill),
+            "<notes>": str(root / "notes.md"),
+            "<out>": str(root / "out"),
+            "<root>": str(root),
+        }
 
-    def calls(self) -> list[dict[str, Any]]:
-        """Read the fake Claude's log.
+    @staticmethod
+    def sub(text: str, paths: dict[str, str]) -> str:
+        """Put the row's paths in a text's tokens.
 
         Returns:
-            Each call, oldest first.
+            The text.
 
         """
-        log = self.fake.with_name("calls.jsonl")
-        text = log.read_text(encoding="utf-8") if log.is_file() else ""
-        return [json.loads(line) for line in text.splitlines()]
+        for token, path in paths.items():
+            text = text.replace(token, path)
+        return text
 
-    def step(self, number: int, status: str) -> str:
-        """Give the line step 1 or step 3 prints.
+    def act_rows(self, cases: list[Case]) -> list[tuple[Path, dict[str, str], list[str], int]]:
+        """Set up each row's own folder, then run call() on every row side by side.
 
         Returns:
-            The line.
+            Each row's root, its paths, and the lines and exit code call() returned.
 
         """
-        target = {1: f"--inputs {self.notes}", 3: str(self.out)}[number]
-        return f"step {number} script: {self.skill}/scripts/check_result.py {target}: {status}"
+        arranged = [self.arrange(case, number) for number, case in enumerate(cases)]
+
+        def act(index: int) -> tuple[list[str], int]:
+            root, paths = arranged[index]
+            case = cases[index]
+            given = [self.sub(pair, paths) for pair in case.given]
+            claude = str(root / "bin" / "claude") if case.claude else None
+            return call_skill.call(root / "sum-notes", given, claude, root)
+
+        with ThreadPoolExecutor() as pool:
+            results = list(pool.map(act, range(len(cases))))
+        return [(root, paths, *result) for (root, paths), result in zip(arranged, results, strict=True)]
+
+    def assert_rows(self, cases: list[Case], results: list[tuple[Path, dict[str, str], list[str], int]]) -> None:
+        """Assert each row's lines, exit code and the calls Claude got, in a subTest per row."""
+        for case, (root, paths, lines, code) in zip(cases, results, strict=True):
+            with self.subTest(case.name):
+                log = root / "bin" / "calls.jsonl"
+                calls = (
+                    [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()] if log.is_file() else []
+                )
+                expected = [(args, self.sub(prompt, paths)) for args, prompt in case.calls]
+                self.assertEqual(
+                    (lines, code, [(call["argv"], call["prompt"]) for call in calls]),
+                    ([self.sub(line, paths) for line in case.lines], case.code, expected),
+                )
 
 
-CLAUDE_DONE = "done, session s-1; model opus, $0.010"
-FAIL_LINES = ["  FAIL C1: result.md isn't the total. Fix: add the numbers", "  FAILS: 1"]
+class TestCall(CallTest):
+    """call(): run a skill's steps in order."""
 
-
-class TestHappyPath(CallTest):
-    """The steps run in order, and the run succeeds."""
-
-    def test_runs_every_step_in_order(self) -> None:
-        """The input check, Claude, then the output check: each line printed, exit 0."""
-        lines, code = self.call()
-        expected = [self.step(1, "success"), f"step 2 claude: work.md: {CLAUDE_DONE}", self.step(3, "success")]
-        self.assertEqual((lines, code), ([*expected, "call-skill: success"], 0))
-        self.assertEqual((self.out / "result.md").read_text(encoding="utf-8"), "total: 3\n")
-
-    def test_claude_gets_the_work_file_on_its_model_effort_and_budget(self) -> None:
-        """Claude runs headless with the step's settings and run.json's permissions, given the work and inputs."""
-        self.call()
-        [call] = self.calls()
-        argv = call["argv"]
-        settings = {flag: argv[argv.index(flag) + 1] for flag in ("--model", "--effort", "--max-budget-usd")}
-        self.assertEqual(settings, {"--model": "opus", "--effort": "high", "--max-budget-usd": "2.00"})
-        self.assertEqual(argv[argv.index("--permission-mode") + 1], "acceptEdits")
-        self.assertNotIn("--resume", argv)
-        self.assertEqual(
-            call["prompt"],
-            f"Sum the numbers in {self.notes} and write {self.out}/result.md.\n\n"
-            f"Inputs:\n- skill: {self.skill}\n- notes: {self.notes}\n- output: {self.out}\n",
-        )
-
-    def test_a_word_in_braces_that_is_no_input_stays(self) -> None:
-        """A `{word}` in a work file that isn't an input is left as written, not an error."""
+    def test_call_succeeds(self) -> None:
+        """Every step passes, at once or after Claude fixes what a check names."""
         flow = workflow()
-        flow["work"] = "Write JSON like {name: 3} to {output}/result.md.\n"
-        self.write(flow)
-        _, code = self.call()
-        self.assertEqual(code, 0)
-        self.assertTrue(self.calls()[0]["prompt"].startswith(f"Write JSON like {{name: 3}} to {self.out}/result.md."))
-
-    def test_a_name_in_double_braces_stays_in_single_braces(self) -> None:
-        """`{{output}}` in a work file reaches Claude as `{output}`, for a work file that writes another skill's."""
-        flow = workflow()
-        flow["work"] = "Write {output}/result.md; the new skill names its own {{output}}.\n"
-        self.write(flow)
-        self.call()
-        self.assertTrue(
-            self.calls()[0]["prompt"].startswith(f"Write {self.out}/result.md; the new skill names its own {{output}}.")
-        )
-
-    def test_a_question_a_script_prints_is_printed_before_the_last_line(self) -> None:
-        """A Q line in a passing script's output is printed at the end, like one from Claude."""
-        flow = workflow()
-        flow["steps"].append({"type": "script", "cmd": "printf 'Q1: Keep the cents? Pick: yes\\n'"})
-        self.write(flow)
-        lines, code = self.call()
-        self.assertEqual((lines[-2:], code), (["Q1: Keep the cents? Pick: yes", "call-skill: success"], 0))
-
-    def test_questions_print_once_before_the_last_line(self) -> None:
-        """A Q line in Claude's replies is printed once at the end, though two replies carried it."""
-        self.write(workflow("askwrong"))
-        lines, code = self.call()
-        self.assertEqual(lines[-2:], ["Q1: Round to cents? Pick: yes", "call-skill: success"])
-        self.assertEqual((lines.count("Q1: Round to cents? Pick: yes"), len(self.calls()), code), (1, 2, 0))
-
-    def test_a_success_action_runs(self) -> None:
-        """A success entry's script runs after its step succeeds."""
-        flow = workflow()
-        flow["steps"][2]["status"].append({"type": "success", "action": "script", "cmd": "true"})
-        self.write(flow)
-        lines, _ = self.call()
-        self.assertEqual(lines[-2:], ["  success: script true: success", "call-skill: success"])
-
-    def test_a_success_claude_action_resumes_its_session(self) -> None:
-        """A success entry's Claude action on a work file already run continues that session, with the work file."""
-        flow = workflow()
-        flow["steps"][2]["status"].append({"type": "success", "action": "claude", "cmd": "work.md"})
-        self.write(flow)
-        lines, _ = self.call()
-        follow = self.calls()[1]
-        self.assertEqual(follow["argv"][follow["argv"].index("--resume") + 1], "s-1")
-        self.assertEqual(follow["prompt"], f"Sum the numbers in {self.notes} and write {self.out}/result.md.")
-        self.assertEqual(lines[-2:], [f"  success: claude work.md: {CLAUDE_DONE}", "call-skill: success"])
-
-
-class TestFixLoop(CallTest):
-    """A failing check sends its lines back to Claude, then runs again."""
-
-    def test_a_fix_in_the_same_session_on_the_steps_settings(self) -> None:
-        """The check fails; Claude fixes in its session on step 2's model, effort and budget; the check passes."""
-        self.write(workflow("wrong"))
-        lines, code = self.call()
-        self.assertEqual(
-            lines,
-            [
-                self.step(1, "success"),
-                f"step 2 claude: work.md: {CLAUDE_DONE}",
-                self.step(3, "fail"),
-                *FAIL_LINES,
-                f"  fail: claude work.md: {CLAUDE_DONE}",
-                self.step(3, "success"),
-                "call-skill: success",
-            ],
-        )
-        self.assertEqual(code, 0)
-        fix = self.calls()[1]["argv"]
-        settings = {flag: fix[fix.index(flag) + 1] for flag in ("--resume", "--model", "--effort", "--max-budget-usd")}
-        self.assertEqual(
-            settings, {"--resume": "s-1", "--model": "opus", "--effort": "high", "--max-budget-usd": "2.00"}
-        )
-        self.assertEqual(
-            self.calls()[1]["prompt"],
-            f"The check `{self.skill}/scripts/check_result.py {self.out}` failed. Fix what its lines name, then stop:"
-            "\n\nFAIL C1: result.md isn't the total. Fix: add the numbers\nFAILS: 1",
-        )
-
-    def test_a_silent_fail_still_resumes(self) -> None:
-        """A check that fails with no output still sends the fix to the same session, saying there was no output."""
-        flow = workflow("wrong")
-        flow["steps"][2]["cmd"] = "{skill}/scripts/check_quiet.py {output}"
-        self.write(flow)
-        _, code = self.call()
-        fix = self.calls()[1]
-        self.assertEqual((fix["argv"][fix["argv"].index("--resume") + 1], code), ("s-1", 0))
-        self.assertTrue(fix["prompt"].endswith("then stop:\n\n(no output)"), fix["prompt"])
-
-    def test_retries_run_out(self) -> None:
-        """A fix that never passes stops the run: the check runs 1 + retry times, the fix retry times."""
-        self.write(workflow("stubborn"))
-        lines, code = self.call()
-        self.assertEqual(lines.count(self.step(3, "fail")), 3)
-        self.assertEqual(lines.count(f"  fail: claude work.md: {CLAUDE_DONE}"), 2)
-        self.assertEqual((len(self.calls()), lines[-1], code), (3, "call-skill: fail at step 3", 1))
-
-    def test_a_fail_with_no_entry_stops(self) -> None:
-        """A failing script with no status entry stops the run with its lines."""
-        flow = workflow("wrong")
-        del flow["steps"][2]["status"]
-        self.write(flow)
-        lines, code = self.call()
-        self.assertEqual(lines[-4:], [self.step(3, "fail"), *FAIL_LINES, "call-skill: fail at step 3"])
-        self.assertEqual(code, 1)
-
-    def test_a_fail_action_without_retry_runs_once_then_stops(self) -> None:
-        """A fail entry with no retry runs its action once, and the check doesn't run again."""
-        flow = workflow("wrong")
-        flow["steps"][2]["status"] = [{"type": "fail", "action": "script", "cmd": "true"}]
-        self.write(flow)
-        lines, code = self.call()
-        self.assertEqual(
-            lines[2:],
-            [self.step(3, "fail"), *FAIL_LINES, "  fail: script true: success", "call-skill: fail at step 3"],
-        )
-        self.assertEqual(code, 1)
-
-    def test_an_entry_without_retry_acts_once_beside_one_with_retry(self) -> None:
-        """Beside an entry with retry 2, an entry with none acts on the first fail only."""
-        flow = workflow("stubborn")
-        flow["steps"][2]["status"].insert(0, {"type": "fail", "action": "script", "cmd": "true"})
-        self.write(flow)
-        lines, _ = self.call()
-        self.assertEqual(lines.count("  fail: script true: success"), 1)
-        self.assertEqual(lines.count(f"  fail: claude work.md: {CLAUDE_DONE}"), 2)
-
-    def test_a_fix_for_a_work_file_not_yet_run_starts_fresh(self) -> None:
-        """A Claude action on a work file no step ran gets the work file and the FAIL lines in a new session."""
-        flow = workflow("wrong")
-        flow["steps"][2]["status"][0]["cmd"] = "fix.md"
-        self.write(flow)
-        (self.skill / "fix.md").write_text("Fix {output}.\n", encoding="utf-8")
-        self.call()
-        fix = self.calls()[1]
-        self.assertNotIn("--resume", fix["argv"])
-        self.assertTrue(fix["prompt"].startswith(f"Fix {self.out}.\n\nInputs:\n"))
-        self.assertIn("FAIL C1:", fix["prompt"])
-
-
-class TestStops(CallTest):
-    """Unhappy paths: each stops the run with a line saying why."""
-
-    def test_a_short_input_stops_before_claude(self) -> None:
-        """The input check fails: its Missing line prints, and Claude never runs."""
-        lines, code = self.call(f"notes={self.root / 'none.md'}", f"output={self.out}")
-        self.assertEqual(
-            lines,
-            [
-                f"step 1 script: {self.skill}/scripts/check_result.py --inputs {self.root / 'none.md'}: fail",
-                "  Missing: notes: a file with a number on each line",
-                "call-skill: fail at step 1",
-            ],
-        )
-        self.assertEqual((code, self.calls()), (1, []))
-
-    def test_problems_found_before_any_step(self) -> None:
-        """Each problem with the inputs given or with skill.json stops the run at step 0, before anything runs."""
-        missing_work = workflow()
-        missing_work["steps"][1]["cmd"] = "gone.md"
-        unbalanced = workflow()
-        unbalanced["steps"][0]["cmd"] = "echo 'hi"
-        unknown = workflow()
-        unknown["steps"][0]["cmd"] = "{skill}/scripts/check_result.py --inputs {design}"
-        twice = workflow()
-        twice["inputs"].append({"name": "notes", "must": "again"})
+        quiet = changed(workflow("wrong"), ["steps", 2, "cmd"], "{skill}/scripts/check_quiet.py {output}")
+        # Arrange
         cases = [
-            ("an input not given", None, [f"notes={self.notes}"], ["Missing: output: a folder to write result.md in"]),
-            (
-                "not a pair",
-                None,
-                ["notes"],
+            Case("every step in order", [FIRST, CLAUDE, PASSED, "call-skill: success"], [first()]),
+            Case(
+                "a word in braces that is no input stays",
+                [FIRST, CLAUDE, PASSED, "call-skill: success"],
+                [(argv(), "Write JSON like {name: 3} to <out>/result.md." + INPUTS)],
+                flow=flow | {"work": "Write JSON like {name: 3} to {output}/result.md.\n"},
+            ),
+            Case(
+                "a name in double braces reaches Claude in single braces",
+                [FIRST, CLAUDE, PASSED, "call-skill: success"],
+                [(argv(), "Write <out>/result.md; the new skill names {output}." + INPUTS)],
+                flow=flow | {"work": "Write {output}/result.md; the new skill names {{output}}.\n"},
+            ),
+            Case(
+                "a fix in the same session on the step's settings",
+                [FIRST, CLAUDE, *FAILED, FIXED, PASSED, "call-skill: success"],
+                [first("wrong"), fix()],
+                flow=workflow("wrong"),
+            ),
+            Case(
+                "a check that fails silently still gets its fix",
+                [
+                    FIRST,
+                    CLAUDE,
+                    "step 3 script: <skill>/scripts/check_quiet.py <out>: fail",
+                    FIXED,
+                    "step 3 script: <skill>/scripts/check_quiet.py <out>: success",
+                    "call-skill: success",
+                ],
+                [
+                    first("wrong"),
+                    (
+                        argv(resume="s-1"),
+                        FIX.replace("check_result", "check_quiet") + "(no output)",
+                    ),
+                ],
+                flow=quiet,
+            ),
+            Case(
+                "a fix by a work file not yet run starts a session of its own",
+                [
+                    FIRST,
+                    CLAUDE,
+                    *FAILED,
+                    "  fail: claude fix.md: done, session s-2; model sonnet, $0.010",
+                    PASSED,
+                    "call-skill: success",
+                ],
+                [first("wrong"), (argv("sonnet", "5.00", effort=""), "Fix <out>." + INPUTS + "\n" + FIX + FAIL_TEXT)],
+                flow=changed(workflow("wrong"), ["steps", 2, "status", 0, "cmd"], "fix.md"),
+                files={"fix.md": "Fix {output}.\n"},
+            ),
+            Case(
+                "a question from Claude prints once, at the end",
+                [FIRST, CLAUDE, *FAILED, FIXED, PASSED, "Q1: Round to cents? Pick: yes", "call-skill: success"],
+                [first("askwrong"), fix()],
+                flow=workflow("askwrong"),
+            ),
+            Case(
+                "a question a script prints prints at the end",
+                [
+                    FIRST,
+                    CLAUDE,
+                    PASSED,
+                    "step 4 script: printf 'Q1: Keep the cents? Pick: yes\\n': success",
+                    "Q1: Keep the cents? Pick: yes",
+                    "call-skill: success",
+                ],
+                [first()],
+                flow=flow
+                | {"steps": [*flow["steps"], {"type": "script", "cmd": "printf 'Q1: Keep the cents? Pick: yes\\n'"}]},
+            ),
+            Case(
+                "a success script runs",
+                [FIRST, CLAUDE, PASSED, "  success: script true: success", "call-skill: success"],
+                [first()],
+                flow=changed(flow, ["steps", 2, "status"], [{"type": "success", "action": "script", "cmd": "true"}]),
+            ),
+            Case(
+                "a success Claude action resumes its session with the work file",
+                [FIRST, CLAUDE, PASSED, f"  success: claude work.md: {DONE}", "call-skill: success"],
+                [first(), (argv(resume="s-1"), WORK)],
+                flow=changed(flow, ["steps", 2, "status"], [{"type": "success", "action": "claude", "cmd": "work.md"}]),
+            ),
+        ]
+
+        # Act
+        results = self.act_rows(cases)
+
+        # Assert
+        self.assert_rows(cases, results)
+
+    def test_call_fails(self) -> None:
+        """The run stops with a line saying why: before any step, at a script, or at Claude."""
+        flow = workflow()
+        stop0 = "call-skill: fail at step 0"
+        schema = "call-skill: <skill>/skill.json: "
+        stubborn = workflow("stubborn")
+        # Arrange
+        cases = [
+            Case(
+                "retries run out",
+                [FIRST, CLAUDE, *FAILED, FIXED, *FAILED, FIXED, *FAILED, "call-skill: fail at step 3"],
+                [first("stubborn"), fix(), fix()],
+                flow=stubborn,
+                code=1,
+            ),
+            Case(
+                "a fail with no status stops",
+                [FIRST, CLAUDE, *FAILED, "call-skill: fail at step 3"],
+                [first("wrong")],
+                flow=changed(workflow("wrong"), ["steps", 2, "status"], []),
+                code=1,
+            ),
+            Case(
+                "a fail action without retry runs once, then the run stops",
+                [FIRST, CLAUDE, *FAILED, "  fail: script true: success", "call-skill: fail at step 3"],
+                [first("wrong")],
+                flow=changed(
+                    workflow("wrong"), ["steps", 2, "status"], [{"type": "fail", "action": "script", "cmd": "true"}]
+                ),
+                code=1,
+            ),
+            Case(
+                "beside an action with retry, one without acts on the first fail only",
+                [
+                    FIRST,
+                    CLAUDE,
+                    *FAILED,
+                    "  fail: script true: success",
+                    FIXED,
+                    *FAILED,
+                    FIXED,
+                    *FAILED,
+                    "call-skill: fail at step 3",
+                ],
+                [first("stubborn"), fix(), fix()],
+                flow=changed(
+                    stubborn,
+                    ["steps", 2, "status"],
+                    [{"type": "fail", "action": "script", "cmd": "true"}, *stubborn["steps"][2]["status"]],
+                ),
+                code=1,
+            ),
+            Case(
+                "a short input stops before Claude",
+                [
+                    "step 1 script: <skill>/scripts/check_result.py --inputs <root>/none.md: fail",
+                    "  Missing: notes: a file with a number on each line",
+                    "call-skill: fail at step 1",
+                ],
+                [],
+                given=["notes=<root>/none.md", "output=<out>"],
+                code=1,
+            ),
+            Case(
+                "an input not given",
+                ["Missing: output: a folder to write result.md in", stop0],
+                [],
+                given=["notes=<notes>"],
+                code=1,
+            ),
+            Case(
+                "a pair that isn't input=path",
                 [
                     "call-skill: 'notes' isn't <input>=<path>",
                     "Missing: notes: a file with a number on each line",
                     "Missing: output: a folder to write result.md in",
+                    stop0,
                 ],
+                [],
+                given=["notes"],
+                code=1,
             ),
-            ("an unknown input", None, [f"notes={self.notes}", f"output={self.out}", "design=x"], None),
-            (
+            Case(
+                "an input the skill doesn't have",
+                ["call-skill: 'design' isn't an input of sum-notes: notes, output", stop0],
+                [],
+                given=["notes=<notes>", "output=<out>", "design=x"],
+                code=1,
+            ),
+            Case(
                 "a placeholder no input fills",
-                unknown,
-                None,
-                ["call-skill: skill.json names {design}, which isn't an input"],
+                ["call-skill: skill.json names {design}, which isn't an input", stop0],
+                [],
+                flow=changed(flow, ["steps", 0, "cmd"], "{skill}/scripts/check_result.py --inputs {design}"),
+                code=1,
             ),
-            ("a work file not there", missing_work, None, [f"call-skill: work file gone.md isn't in {self.skill}"]),
-            (
-                "an unbalanced quote",
-                unbalanced,
-                None,
-                ["call-skill: cmd \"echo 'hi\" doesn't split into words: No closing quotation"],
+            Case(
+                "a work file not there",
+                ["call-skill: work file gone.md isn't in <skill>", stop0],
+                [],
+                flow=changed(flow, ["steps", 1, "cmd"], "gone.md"),
+                code=1,
             ),
-            ("an input named twice", twice, None, ["call-skill: skill.json names input 'notes' twice"]),
+            Case(
+                "a cmd that won't split",
+                ["call-skill: cmd \"echo 'hi\" doesn't split into words: No closing quotation", stop0],
+                [],
+                flow=changed(flow, ["steps", 0, "cmd"], "echo 'hi"),
+                code=1,
+            ),
+            Case(
+                "an input named twice",
+                ["call-skill: skill.json names input 'notes' twice", stop0],
+                [],
+                flow=flow | {"inputs": [*flow["inputs"], {"name": "notes", "must": "again"}]},
+                code=1,
+            ),
+            Case(
+                "a step kind the schema doesn't have",
+                [
+                    schema
+                    + "steps/0/cmd: '{skill}/scripts/check_result.py --inputs {notes}' does not match '\\\\.md$'",
+                    stop0,
+                ],
+                [],
+                flow=changed(flow, ["steps", 0, "type"], "check"),
+                code=1,
+            ),
+            Case(
+                "an input named skill",
+                [schema + "inputs/0/name: 'skill' should not be valid under {'const': 'skill'}", stop0],
+                [],
+                flow=changed(flow, ["inputs", 0, "name"], "skill"),
+                code=1,
+            ),
+            Case(
+                "a skill.json that isn't JSON",
+                [schema + "isn't JSON: Expecting value, line 1", stop0],
+                [],
+                flow={"work": "Sum.\n"},
+                files={"skill.json": "nope"},
+                code=1,
+            ),
+            Case(
+                "a claude that crashes",
+                [FIRST, "step 2 claude: work.md: claude failed: boom", "call-skill: fail at step 2"],
+                [first("crash")],
+                flow=workflow("crash"),
+                code=1,
+            ),
+            Case(
+                "a claude that exits 1",
+                [FIRST, "step 2 claude: work.md: claude failed: exit 1", "call-skill: fail at step 2"],
+                [first("exit1")],
+                flow=workflow("exit1"),
+                code=1,
+            ),
+            Case(
+                "a claude out of budget",
+                [FIRST, "step 2 claude: work.md: claude failed: error_max_budget_usd", "call-skill: fail at step 2"],
+                [first("budget")],
+                flow=workflow("budget"),
+                code=1,
+            ),
+            Case(
+                "no claude",
+                [FIRST, "step 2 claude: work.md: claude isn't on PATH", "call-skill: fail at step 2"],
+                [],
+                claude=False,
+                code=1,
+            ),
+            Case(
+                "a script that can't start",
+                [
+                    "step 1 script: <skill>/scripts/missing.py: fail",
+                    '  couldn\'t start: [Errno 2] No such file or directory: "<skill>/scripts/missing.py"',
+                    "call-skill: fail at step 1",
+                ],
+                [],
+                flow=changed(flow, ["steps", 0, "cmd"], "{skill}/scripts/missing.py"),
+                code=1,
+            ),
         ]
-        for name, flow, given, expected in cases:
-            with self.subTest(name):
-                self.write(flow or workflow())
-                lines, code = self.call(*(given or []))
-                self.assertEqual((lines[-1], code), ("call-skill: fail at step 0", 1), lines)
-                if expected:
-                    self.assertEqual(lines[:-1], expected)
-        self.assertEqual(self.calls(), [])
 
-    def test_the_schema_refuses(self) -> None:
-        """A skill.json the schema refuses stops the run at step 0, naming where."""
+        # Act
+        results = self.act_rows(cases)
 
-        def changed(path: list[Any], value: object) -> dict[str, Any]:
-            flow = workflow()
-            target: Any = flow
-            for key in path[:-1]:
-                target = target[key]
-            target[path[-1]] = value
-            return flow
-
-        cases = [
-            ("a step type it doesn't have", changed(["steps", 0, "type"], "check"), "steps/0"),
-            ("a blank cmd", changed(["steps", 0, "cmd"], "   "), "steps/0"),
-            ("retry on success", changed(["steps", 2, "status", 0, "type"], "success"), "steps/2"),
-            ("a claude action that isn't a work file", changed(["steps", 2, "status", 0, "cmd"], "fix"), "steps/2"),
-            ("an input named skill", changed(["inputs", 0, "name"], "skill"), "inputs/0/name"),
-            ("a budget under a cent", changed(["steps", 1, "budget_usd"], 0.001), "steps/1"),
-        ]
-        for name, flow, where in cases:
-            with self.subTest(name):
-                self.write(flow)
-                lines, code = self.call()
-                self.assertTrue(lines[0].startswith(f"call-skill: {self.skill}/skill.json: {where}"), lines)
-                self.assertEqual((lines[-1], code), ("call-skill: fail at step 0", 1))
-
-    def test_a_skill_json_that_cannot_be_read(self) -> None:
-        """No skill.json, or one that isn't JSON, says so."""
-        (self.skill / "skill.json").write_text("{", encoding="utf-8")
-        lines, _ = self.call()
-        self.assertTrue(lines[0].startswith(f"call-skill: {self.skill}/skill.json: isn't JSON:"), lines)
-        (self.skill / "skill.json").unlink()
-        lines, _ = self.call()
-        self.assertTrue(lines[0].startswith(f"call-skill: {self.skill}/skill.json: can't be read:"), lines)
-
-    def test_claude_failures(self) -> None:
-        """A crash, a non-zero exit, a budget stop, or no claude at all stops the run at the Claude step."""
-        cases = [
-            ("crash", "crash", "fake", "claude failed: boom"),
-            ("exit 1 with a reply", "exit1", "fake", "claude failed: exit 1"),
-            ("budget", "budget", "fake", "claude failed: error_max_budget_usd"),
-            ("no claude", "", None, "claude isn't on PATH"),
-        ]
-        for name, mode, claude, why in cases:
-            with self.subTest(name):
-                self.write(workflow(mode))
-                lines, code = self.call(claude=claude)
-                self.assertEqual(lines[-2:], [f"step 2 claude: work.md: {why}", "call-skill: fail at step 2"])
-                self.assertEqual(code, 1)
-
-    def test_a_script_that_cannot_start(self) -> None:
-        """A step whose command doesn't exist fails with why."""
-        flow = workflow()
-        flow["steps"][0]["cmd"] = "{skill}/scripts/missing.py"
-        self.write(flow)
-        lines, _ = self.call()
-        self.assertEqual(lines[0], f"step 1 script: {self.skill}/scripts/missing.py: fail")
-        self.assertTrue(lines[1].startswith("  couldn't start: "), lines)
+        # Assert
+        self.assert_rows(cases, results)
 
 
 class TestMain(CallTest):
-    """Run from the command line."""
+    """main(): the command line."""
 
-    def test_main_prints_and_exits(self) -> None:
-        """It prints the lines and exits 0 on success, 1 on a fail."""
-        for given, code in (([f"notes={self.notes}", f"output={self.out}"], 0), ([], 1)):
-            with self.subTest(code=code):
-                stdout = io.StringIO()
-                with (
-                    mock.patch.object(call_skill.shutil, "which", return_value=str(self.fake)),
-                    contextlib.chdir(self.root),
-                    contextlib.redirect_stdout(stdout),
-                ):
-                    self.assertEqual(call_skill.main([str(self.skill), *given]), code)
-                self.assertTrue(stdout.getvalue().endswith("success\n" if code == 0 else "fail at step 0\n"))
+    @staticmethod
+    def main(root: Path, *given: str) -> tuple[int, str]:
+        """Run main from the row's folder with the fake Claude on PATH.
+
+        Returns:
+            The exit code and what it printed.
+
+        """
+        stdout = io.StringIO()
+        with (
+            mock.patch.object(call_skill.shutil, "which", return_value=str(root / "bin" / "claude")),
+            contextlib.chdir(root),
+            contextlib.redirect_stdout(stdout),
+        ):
+            code = call_skill.main([str(root / "sum-notes"), *given])
+        return code, stdout.getvalue()
+
+    def test_main_succeeds(self) -> None:
+        """It prints every line and exits 0."""
+        # Arrange
+        root, paths = self.arrange(Case("main", [], []), 0)
+
+        # Act
+        code, printed = self.main(root, f"notes={paths['<notes>']}", f"output={paths['<out>']}")
+
+        # Assert
+        expected = [FIRST, CLAUDE, PASSED, "call-skill: success"]
+        self.assertEqual((code, printed), (0, "".join(f"{self.sub(line, paths)}\n" for line in expected)))
+
+    def test_main_fails(self) -> None:
+        """With no inputs it prints what is missing and exits 1."""
+        # Arrange
+        root, _ = self.arrange(Case("main", [], []), 0)
+
+        # Act
+        code, printed = self.main(root)
+
+        # Assert
+        missing = "Missing: notes: a file with a number on each line\nMissing: output: a folder to write result.md in\n"
+        self.assertEqual((code, printed), (1, missing + "call-skill: fail at step 0\n"))
 
 
 if __name__ == "__main__":

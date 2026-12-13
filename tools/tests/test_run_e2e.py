@@ -9,6 +9,7 @@ import subprocess  # ruff: ignore[suspicious-subprocess-import]: only its Comple
 import sys
 import tempfile
 import unittest
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from unittest import mock
@@ -40,153 +41,263 @@ def load() -> ModuleType:
 
 run_e2e = load()
 
-ROWS = {"rows": [{"id": "R1", "source": "words.md:1", "text": "Keep it short.", "goes_to": "check"}]}
-
-# each expectation, a work folder that meets it, and what is printed when it isn't met in an empty folder
-KINDS: list[tuple[str, dict[str, Any], str]] = [
-    ("printed", {"kind": "printed", "text": "call-skill: success"}, "not printed"),
-    ("file exists", {"kind": "file", "glob": "out/SKILL.md"}, "found []"),
-    ("text found", {"kind": "text", "glob": "out/*.md", "regex": "(?i)short"}, "in []"),
-    ("row goes to", {"kind": "row", "has": "Keep it", "goes_to": ["check"]}, "no such row"),
-    ("row by source", {"kind": "row", "has": "words.md", "field": "source", "goes_to": ["check"]}, "no such row"),
-    ("unknown kind", {"kind": "mood"}, "unknown kind 'mood'"),
-]
+ROWS = json.dumps({"rows": [{"id": "R1", "source": "words.md:1", "text": "Keep it short.", "goes_to": "check"}]})
+OUTPUT = {"out/SKILL.md": "Keep it Short.\n", "sources/rulings.json": ROWS}
+SUCCESS = "call-skill: success\n"
 
 
-class E2eTest(unittest.TestCase):
-    """A run's folder, built fresh for each test."""
+@dataclass
+class MetCase:
+    """A row for met(): the run's files and printed text, an expectation, and the verdict."""
 
-    def setUp(self) -> None:
-        """Make the folder."""
-        self.tmp = tempfile.TemporaryDirectory()
-        self.work = Path(self.tmp.name)
-
-    def tearDown(self) -> None:
-        """Remove the folder."""
-        self.tmp.cleanup()
-
-    def fill(self) -> None:
-        """Write an output every expectation in KINDS but the unknown kind meets."""
-        (self.work / "out").mkdir()
-        (self.work / "out" / "SKILL.md").write_text("Keep it Short.\n", encoding="utf-8")
-        (self.work / "sources").mkdir()
-        (self.work / "sources" / "rulings.json").write_text(json.dumps(ROWS), encoding="utf-8")
+    name: str
+    expect: dict[str, Any]
+    verdict: tuple[bool, str]
+    files: dict[str, str] = field(default_factory=lambda: dict(OUTPUT))
+    printed: str = SUCCESS
 
 
-class TestMet(E2eTest):
-    """Each kind of expectation passes on an output that meets it and fails on one that doesn't."""
+class TestMet(unittest.TestCase):
+    """met(): judge one expectation against a run's output."""
 
-    def test_met(self) -> None:
-        """Every kind holds on a filled folder."""
-        self.fill()
-        for name, expect, _ in KINDS[:-1]:
-            with self.subTest(name):
-                self.assertTrue(run_e2e.met(self.work, "call-skill: success\n", expect)[0])
-
-    def test_not_met(self) -> None:
-        """Every kind fails on an empty folder, saying what it found."""
-        for name, expect, found in KINDS:
-            with self.subTest(name):
-                self.assertEqual(run_e2e.met(self.work, "", expect), (False, found))
-
-    def test_absence_expected(self) -> None:
-        """`exists` false and `found` false pass when nothing matches, and fail naming what does."""
-        no_file = {"kind": "file", "glob": "out/*.py", "exists": False}
-        no_text = {"kind": "text", "glob": "out/*", "regex": "Tuesday", "found": False}
-        self.assertEqual((run_e2e.met(self.work, "", no_file)[0], run_e2e.met(self.work, "", no_text)[0]), (True, True))
-        self.fill()
-        (self.work / "out" / "a.py").write_text("Tuesday\n", encoding="utf-8")
-        self.assertEqual(run_e2e.met(self.work, "", no_file), (False, "found ['out/a.py']"))
-        self.assertEqual(run_e2e.met(self.work, "", no_text), (False, "in ['out/a.py']"))
-
-    def test_row_in_the_wrong_place(self) -> None:
-        """A row that goes elsewhere names where it went."""
-        self.fill()
-        expect = {"kind": "row", "has": "Keep it", "goes_to": ["teach", "drop"]}
-        self.assertEqual(run_e2e.met(self.work, "", expect), (False, "R1 goes to 'check'"))
-
-
-class TestRun(E2eTest):
-    """A case runs on a copy of its inputs, and its verdicts are printed and kept."""
-
-    @staticmethod
-    def make_case(skill: Path, name: str, expect: list[dict[str, Any]]) -> None:
-        """Write a case: its inputs and its case.json."""
-        case = skill / "tests" / "e2e" / name
-        (case / "inputs" / "sources").mkdir(parents=True)
-        (case / "inputs" / "sources" / "job.md").write_text("A job.\n", encoding="utf-8")
-        spec = {"inputs": {"sources": "sources", "out": "out"}, "expect": expect}
-        (case / "case.json").write_text(json.dumps(spec), encoding="utf-8")
-
-    def run_main(self, *args: str, printed: str = "call-skill: success\n") -> tuple[list[str], int, list[list[str]]]:
-        """Run main with call_skill.py faked, the repo's root in the temporary folder.
+    def act_rows(self, cases: list[MetCase]) -> list[tuple[bool, str]]:
+        """Write each row's output in its own folder and judge its expectation.
 
         Returns:
-            The printed lines, the exit code, and each faked call's arguments.
+            Each verdict.
 
         """
-        done = subprocess.CompletedProcess([], 0, stdout=printed, stderr="")
-        out = io.StringIO()
-        with (
-            mock.patch.object(run_e2e, "ROOT", self.work),
-            mock.patch.object(run_e2e.subprocess, "run", return_value=done) as fake,
-            contextlib.redirect_stdout(out),
-        ):
-            code = run_e2e.main(list(args))
-        return out.getvalue().splitlines(), code, [call.args[0] for call in fake.call_args_list]
+        results = []
+        for case in cases:
+            work = Path(self.enterContext(tempfile.TemporaryDirectory()))
+            for name, text in case.files.items():
+                (work / name).parent.mkdir(parents=True, exist_ok=True)
+                (work / name).write_text(text, encoding="utf-8")
+            results.append(run_e2e.met(work, case.printed, case.expect))
+        return results
 
-    def test_every_case_runs_and_passes(self) -> None:
-        """Each case runs in its own .e2e folder with its inputs; call.log and eval.txt stay there."""
-        skill = self.work / "skills" / "do-thing"
-        self.make_case(skill, "new", [{"kind": "printed", "text": "success", "why": "it ran"}])
-        self.make_case(skill, "old", [{"kind": "file", "glob": "sources/job.md", "why": "inputs copied"}])
-        lines, code, calls = self.run_main(str(skill))
-        self.assertEqual(
-            (lines, code),
-            (["PASS it ran", "e2e: new: 1 of 1 passed", "PASS inputs copied", "e2e: old: 1 of 1 passed"], 0),
-        )
-        tool = str(self.work / "tools" / "call_skill.py")
-        self.assertEqual(calls, [[tool, str(skill.resolve()), "sources=sources", "out=out"]] * 2)
-        run = self.work / ".e2e" / "do-thing" / "new"
-        self.assertEqual((run / "call.log").read_text(encoding="utf-8"), "call-skill: success\n")
-        self.assertEqual((run / "eval.txt").read_text(encoding="utf-8"), "PASS it ran\ne2e: new: 1 of 1 passed\n")
+    def assert_rows(self, cases: list[MetCase], results: list[tuple[bool, str]]) -> None:
+        """Assert each row's verdict."""
+        for case, verdict in zip(cases, results, strict=True):
+            with self.subTest(case.name):
+                self.assertEqual(verdict, case.verdict)
 
-    def test_a_named_case_runs_alone_and_fails(self) -> None:
-        """Only the named case runs; an unmet expectation fails it and the run exits 1."""
-        skill = self.work / "skills" / "do-thing"
-        self.make_case(skill, "new", [{"kind": "printed", "text": "call-skill: success", "why": "it ran"}])
-        self.make_case(skill, "old", [])
-        lines, code, calls = self.run_main(str(skill), "new", printed="call-skill: fail at step 2\n")
-        self.assertEqual((lines, code, len(calls)), (["FAIL it ran: not printed", "e2e: new: 0 of 1 passed"], 1, 1))
-
-    def test_a_case_that_expects_nothing_fails(self) -> None:
-        """An empty expect list fails rather than pass as 0 of 0; an expectation with no why is named by its kind."""
-        skill = self.work / "skills" / "do-thing"
-        self.make_case(skill, "empty", [])
-        self.make_case(skill, "terse", [{"kind": "printed", "text": "nope"}])
-        lines, code, _ = self.run_main(str(skill))
-        self.assertEqual(
-            (lines, code),
-            (
-                [
-                    "FAIL the case expects something: case.json's expect is empty",
-                    "e2e: empty: 0 of 1 passed",
-                    "FAIL printed: not printed",
-                    "e2e: terse: 0 of 1 passed",
-                ],
-                1,
+    def test_met_succeeds(self) -> None:
+        """Every kind holds on an output that meets it."""
+        # Arrange
+        cases = [
+            MetCase("printed", {"kind": "printed", "text": "call-skill: success"}, (True, "printed")),
+            MetCase("a file there", {"kind": "file", "glob": "out/SKILL.md"}, (True, "found ['out/SKILL.md']")),
+            MetCase("a file not there", {"kind": "file", "glob": "out/*.py", "exists": False}, (True, "found []")),
+            MetCase(
+                "a text found", {"kind": "text", "glob": "out/*", "regex": "(?i)short"}, (True, "in ['out/SKILL.md']")
             ),
-        )
+            MetCase(
+                "a text not found",
+                {"kind": "text", "glob": "out/*", "regex": "Tuesday", "found": False},
+                (True, "in []"),
+            ),
+            MetCase(
+                "a row by its text",
+                {"kind": "row", "has": "Keep it", "goes_to": ["check"]},
+                (True, "R1 goes to 'check'"),
+            ),
+            MetCase(
+                "a row by its source",
+                {"kind": "row", "has": "words.md", "field": "source", "goes_to": ["teach", "check"]},
+                (True, "R1 goes to 'check'"),
+            ),
+        ]
 
-    def test_no_cases(self) -> None:
-        """A skill with no cases says so."""
-        skill = self.work / "skills" / "do-thing"
-        lines, code, _ = self.run_main(str(skill))
-        self.assertEqual((lines, code), ([f"e2e: {skill} has no cases in {skill / 'tests' / 'e2e'}"], 1))
+        # Act
+        results = self.act_rows(cases)
 
-    def test_no_arguments(self) -> None:
-        """No skill folder prints the usage."""
-        self.assertEqual(self.run_main()[:2], (["usage: run_e2e.py <skill folder> [<case> ...]"], 1))
+        # Assert
+        self.assert_rows(cases, results)
+
+    def test_met_fails(self) -> None:
+        """Every kind fails on an output that doesn't meet it, saying what it found."""
+        # Arrange
+        cases = [
+            MetCase(
+                "not printed", {"kind": "printed", "text": "call-skill: success"}, (False, "not printed"), printed=""
+            ),
+            MetCase("a file not there", {"kind": "file", "glob": "out/x.md"}, (False, "found []")),
+            MetCase(
+                "a file there", {"kind": "file", "glob": "out/*.md", "exists": False}, (False, "found ['out/SKILL.md']")
+            ),
+            MetCase("a text not found", {"kind": "text", "glob": "out/*", "regex": "Tuesday"}, (False, "in []")),
+            MetCase(
+                "a text found",
+                {"kind": "text", "glob": "out/*", "regex": "Short", "found": False},
+                (False, "in ['out/SKILL.md']"),
+            ),
+            MetCase("no such row", {"kind": "row", "has": "Nope", "goes_to": ["check"]}, (False, "no such row")),
+            MetCase(
+                "no rulings", {"kind": "row", "has": "Keep", "goes_to": ["check"]}, (False, "no such row"), files={}
+            ),
+            MetCase(
+                "a row elsewhere", {"kind": "row", "has": "Keep", "goes_to": ["drop"]}, (False, "R1 goes to 'check'")
+            ),
+            MetCase("a kind it doesn't have", {"kind": "mood"}, (False, "unknown kind 'mood'")),
+        ]
+
+        # Act
+        results = self.act_rows(cases)
+
+        # Assert
+        self.assert_rows(cases, results)
+
+
+@dataclass
+class MainCase:
+    """A row for main(): the cases on disk, the arguments, and what comes out."""
+
+    name: str
+    lines: list[str]
+    code: int
+    cases: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    named: list[str] = field(default_factory=list)
+    printed: str = SUCCESS
+    calls: int = 0
+    files: dict[str, str] = field(default_factory=dict)
+    args: list[str] | None = None
+
+
+class TestMain(unittest.TestCase):
+    """main(): run a skill's cases and judge each."""
+
+    def act_rows(self, cases: list[MainCase]) -> list[tuple[list[str], int, list[list[str]], dict[str, str], Path]]:
+        """Write each row's cases, then run main with call_skill.py faked and the repo's root in the row's folder.
+
+        Returns:
+            Each row's printed lines, exit code, the faked calls' arguments, the files left in .e2e, and its root.
+
+        """
+        results = []
+        for case in cases:
+            root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+            skill = root / "skills" / "do-thing"
+            for name, expect in case.cases.items():
+                folder = skill / "tests" / "e2e" / name
+                (folder / "inputs" / "sources").mkdir(parents=True)
+                (folder / "inputs" / "sources" / "job.md").write_text("A job.\n", encoding="utf-8")
+                spec = {"inputs": {"sources": "sources", "out": "out"}, "expect": expect}
+                (folder / "case.json").write_text(json.dumps(spec), encoding="utf-8")
+            done = subprocess.CompletedProcess([], 0, stdout=case.printed, stderr="")
+            out = io.StringIO()
+            with (
+                mock.patch.object(run_e2e, "ROOT", root),
+                mock.patch.object(run_e2e.subprocess, "run", return_value=done) as fake,
+                contextlib.redirect_stdout(out),
+            ):
+                code = run_e2e.main(case.args if case.args is not None else [str(skill), *case.named])
+            left = {
+                str(path.relative_to(root / ".e2e")): path.read_text(encoding="utf-8")
+                for path in sorted((root / ".e2e").rglob("*.*"))
+                if path.suffix in {".log", ".txt"}
+            }
+            calls = [call.args[0] for call in fake.call_args_list]
+            results.append((out.getvalue().splitlines(), code, calls, left, root))
+        return results
+
+    def assert_rows(
+        self, cases: list[MainCase], results: list[tuple[list[str], int, list[list[str]], dict[str, str], Path]]
+    ) -> None:
+        """Assert each row's lines, exit code, calls to call_skill.py and the files it left."""
+        for case, (lines, code, calls, left, root) in zip(cases, results, strict=True):
+            with self.subTest(case.name):
+                tool = str(root / "tools" / "call_skill.py")
+                skill = str((root / "skills" / "do-thing").resolve())
+                expected_calls = [[tool, skill, "sources=sources", "out=out"]] * case.calls
+                expected_lines = [line.replace("<skill>", str(root / "skills" / "do-thing")) for line in case.lines]
+                self.assertEqual((lines, code, calls, left), (expected_lines, case.code, expected_calls, case.files))
+
+    def test_main_succeeds(self) -> None:
+        """Every case runs on its own copy of its inputs, side by side, and passes."""
+        # Arrange
+        ran = {"kind": "printed", "text": "success", "why": "it ran"}
+        copied = {"kind": "file", "glob": "sources/job.md", "why": "inputs copied"}
+        cases = [
+            MainCase(
+                "every case",
+                ["PASS it ran", "e2e: new: 1 of 1 passed", "PASS inputs copied", "e2e: old: 1 of 1 passed"],
+                0,
+                cases={"new": [ran], "old": [copied]},
+                calls=2,
+                files={
+                    "do-thing/new/call.log": SUCCESS,
+                    "do-thing/new/eval.txt": "PASS it ran\ne2e: new: 1 of 1 passed\n",
+                    "do-thing/old/call.log": SUCCESS,
+                    "do-thing/old/eval.txt": "PASS inputs copied\ne2e: old: 1 of 1 passed\n",
+                },
+            ),
+            MainCase(
+                "a named case alone",
+                ["PASS it ran", "e2e: new: 1 of 1 passed"],
+                0,
+                cases={"new": [ran], "old": [copied]},
+                named=["new"],
+                calls=1,
+                files={
+                    "do-thing/new/call.log": SUCCESS,
+                    "do-thing/new/eval.txt": "PASS it ran\ne2e: new: 1 of 1 passed\n",
+                },
+            ),
+        ]
+
+        # Act
+        results = self.act_rows(cases)
+
+        # Assert
+        self.assert_rows(cases, results)
+
+    def test_main_fails(self) -> None:
+        """A case that misses an expectation, expects nothing, or isn't there fails the run."""
+        # Arrange
+        stopped = "call-skill: fail at step 2\n"
+        empty = "FAIL the case expects something: case.json's expect is empty"
+        cases = [
+            MainCase(
+                "an expectation missed, and one with no why",
+                ["FAIL it ran: not printed", "FAIL printed: not printed", "e2e: new: 0 of 2 passed"],
+                1,
+                cases={
+                    "new": [
+                        {"kind": "printed", "text": "call-skill: success", "why": "it ran"},
+                        {"kind": "printed", "text": "x"},
+                    ]
+                },
+                printed=stopped,
+                calls=1,
+                files={
+                    "do-thing/new/call.log": stopped,
+                    "do-thing/new/eval.txt": "".join(
+                        f"{line}\n"
+                        for line in ["FAIL it ran: not printed", "FAIL printed: not printed", "e2e: new: 0 of 2 passed"]
+                    ),
+                },
+            ),
+            MainCase(
+                "a case that expects nothing",
+                [empty, "e2e: new: 0 of 1 passed"],
+                1,
+                cases={"new": []},
+                calls=1,
+                files={
+                    "do-thing/new/call.log": SUCCESS,
+                    "do-thing/new/eval.txt": f"{empty}\ne2e: new: 0 of 1 passed\n",
+                },
+            ),
+            MainCase("no cases", ["e2e: <skill> has no cases in <skill>/tests/e2e"], 1),
+            MainCase("no skill folder", ["usage: run_e2e.py <skill folder> [<case> ...]"], 1, args=[]),
+        ]
+
+        # Act
+        results = self.act_rows(cases)
+
+        # Assert
+        self.assert_rows(cases, results)
 
 
 if __name__ == "__main__":

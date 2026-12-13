@@ -15,12 +15,12 @@ skillz_botz/
 ├── skills/
 │   └── write-skill/                     (coming) the one skill: Claude writes or revises a skill
 │       ├── SKILL.md                     one step: run tools/call_skill.py write-skill and reply with what it prints
-│       ├── skill.json                   its inputs, and its steps in order: scripts, Claude steps, checks
+│       ├── skill.json                   its inputs, and its steps in order: scripts and Claude steps, and what follows each script's success or fail
 │       ├── work-sort.md                 judgment for one Claude step: decide where each rule goes
 │       ├── work-write.md                judgment for one Claude step: write the teaching text and each check's logic
 │       ├── work-review.md               judgment for one Claude step: a fresh reviewer's questions
 │       ├── rules.json                   its check's rules: id, rule, fix
-│       ├── scripts/check_sort.py        its check: every source sentence placed, SKILL.md matches the skill rows,
+│       ├── scripts/check_sort.py        its check: every source sentence placed, the work files match the skill rows,
 │       │                                the sort and the review well formed
 │       ├── references/                  the forms Claude follows: the sort, checks, reference files
 │       └── tests/
@@ -72,17 +72,26 @@ For example, appz's `write-requirements`:
     {"name": "design", "must": "said.md, round-<N>/board.md, and decisions.md with nothing open"}
   ],
   "steps": [
-    {"run": "scripts/check_requirements.py --inputs {design}"},
-    {"claude": "work.md", "model": "sonnet", "effort": "medium", "budget_usd": 5},
-    {"check": "scripts/check_requirements.py {output} {design}", "fix_rounds": 3}
+    {"type": "script", "cmd": "scripts/check_requirements.py --inputs {design}"},
+    {"type": "claude", "cmd": "work.md", "model": "sonnet", "effort": "medium", "budget_usd": 5},
+    {
+      "type": "script",
+      "cmd": "scripts/check_requirements.py {output} {design}",
+      "status": [
+        {"type": "fail", "action": "claude", "cmd": "work.md", "retry": 3}
+      ]
+    }
   ]
 }
 ```
 
-There are three kinds of step:
-- **`run`:** a script.
+There are two kinds of step:
+- **`script`:** runs a command. Exit 0 is `success`; anything else is `fail`.
 - **`claude`:** a fresh Claude session, headless, given one `work*.md`.
-- **`check`:** a script. If it fails, its FAIL lines go back to the last Claude step, and the check runs again, up to `fix_rounds` times.
+
+A script step can have `status` entries saying what to do on `success` or `fail`: run a `script` or a `claude` step (`action`, `cmd`).
+- **With `retry`:** the script runs again after the action, up to that many times. A `claude` action on `fail` gets the script's FAIL lines.
+- **With no `status` entry:** `success` goes on to the next step, and `fail` stops the run and prints the script's lines.
 
 Questions for the owner end the run, each with a pick.
 
@@ -94,9 +103,9 @@ Questions for the owner end the run, each with a pick.
 owner:  /write-requirements <design folder>
   SKILL.md          → tools/call_skill.py write-requirements <design folder>
   call_skill.py     → reads skill.json and tools/config/run.json
-    run             → check_requirements.py --inputs     short input: prints Missing lines and stops
+    script          → check_requirements.py --inputs     fail: prints the Missing lines and stops
     claude          → claude -p with work.md             writes requirements.md and decisions.md
-    check           → check_requirements.py              FAIL lines: back to claude, up to 3 times
+    script          → check_requirements.py              fail: claude gets the FAIL lines, then the check again, up to 3 times
   call_skill.py     → prints the files written, FAILS: 0, and any questions with picks
 ```
 
@@ -107,15 +116,16 @@ The steps are run by a script, so Claude can't skip the checks or report done be
 ```
 owner:  /write-skill <job> <said.md> [the old skill's folder]
   call_skill.py reads write-skill/skill.json:
-    run     check_sort.py --inputs        the sources exist
-    run     tools/list_rules.py           sources.md, and one sort.md row per sentence of the sources
+    script  check_sort.py --inputs        the sources exist; fail stops the run
+    script  tools/list_rules.py           sources.md, and one sort.md row per sentence of the sources
     claude  work-sort.md                  fills the sort: where each rule goes
-    run     tools/new_skill.py            the skill's skeleton from the sort
+    script  tools/new_skill.py            the skill's skeleton from the sort
     claude  work-write.md                 the teaching text and each check's logic
-    check   check_sort.py                 every source sentence placed; SKILL.md holds exactly the skill rows
-    check   task check-skill              tools/lint_skill.py, then tools/run_skill.py
+    script  check_sort.py                 every source sentence placed; the work files hold exactly the skill rows
+                                          fail: claude work-write.md with the FAIL lines, then again, up to 3 times
+    script  task check-skill              tools/lint_skill.py, then tools/run_skill.py; fail: same as above
     claude  work-review.md                a fresh, read-only reviewer writes review.md
-    check   check_sort.py, check-skill    again, after the fixes
+    script  check_sort.py, check-skill    again, after the fixes
   prints    the lines for the pull request's "How to check", and at most three questions with picks
 ```
 

@@ -5,6 +5,8 @@ required-version = "==0.17.7"
 target-version = "py314" # the Taskfile's PYTHON
 line-length = 120        # the same width as the Go standard's lll
 preview = true
+# an e2e case's inputs are made-up skills as a caller would bring them, old shape and all: data, not this repo's code
+extend-exclude = ["skills/*/tests/e2e/*/inputs"]
 
 [lint]
 select = ["ALL"]

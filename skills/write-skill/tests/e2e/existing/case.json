@@ -1,0 +1,18 @@
+{
+  "about": "write-skill revises an existing skill in place: the job, the owner's new words, and the skill as it is",
+  "inputs": {"sources": "sources", "out": "skills/name-branch"},
+  "expect": [
+    {"kind": "printed", "text": "call-skill: success", "why": "every step and check passed"},
+    {"kind": "file", "glob": "skills/name-branch/skill.json", "exists": true, "why": "the skill takes the new shape"},
+    {"kind": "file", "glob": "skills/name-branch/rules.json", "exists": true, "why": "its check rules are written"},
+    {"kind": "file", "glob": "skills/name-branch/scripts/check_*.py", "exists": true, "why": "its check script is written"},
+    {"kind": "file", "glob": "skills/name-branch/scripts/check-branch.py", "exists": false, "why": "the old script the new skill doesn't use is gone"},
+    {"kind": "row", "has": "old:SKILL.md", "field": "source", "goes_to": ["teach", "check", "drop"], "why": "the old skill's sentences became rows"},
+    {"kind": "row", "has": "Cap the slug at 4 words", "goes_to": ["check"], "why": "a word count is a script's call"},
+    {"kind": "row", "has": "Add `docs` as a type", "goes_to": ["check"], "why": "the allowed types are a script's call"},
+    {"kind": "row", "has": "confirm you read the whole task", "goes_to": ["drop"], "why": "it asks for proof of how the work was done"},
+    {"kind": "text", "glob": "skills/name-branch/scripts/check_*.py", "regex": "docs", "found": true, "why": "the new type is checked"},
+    {"kind": "text", "glob": "skills/name-branch/**/*", "regex": "(?i)reviewer would search", "found": false, "why": "the rule the owner replaced is gone"},
+    {"kind": "text", "glob": "skills/name-branch/**/*", "regex": "(?i)at most 5|\\{0,4\\}", "found": false, "why": "the old cap is gone"}
+  ]
+}

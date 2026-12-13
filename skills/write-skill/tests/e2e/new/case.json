@@ -1,0 +1,21 @@
+{
+  "about": "write-skill writes a skill from scratch: only the job and the owner's words, no skill folder yet",
+  "inputs": {"sources": "sources", "out": "skills/write-standup"},
+  "expect": [
+    {"kind": "printed", "text": "call-skill: success", "why": "every step and check passed"},
+    {"kind": "file", "glob": "skills/write-standup/SKILL.md", "exists": true, "why": "the skill is written"},
+    {"kind": "file", "glob": "skills/write-standup/skill.json", "exists": true, "why": "its steps are written"},
+    {"kind": "file", "glob": "skills/write-standup/rules.json", "exists": true, "why": "its check rules are written"},
+    {"kind": "file", "glob": "skills/write-standup/scripts/check_*.py", "exists": true, "why": "its check script is written"},
+    {"kind": "row", "has": "three sections", "goes_to": ["check"], "why": "the sections are a script's call"},
+    {"kind": "row", "has": "at most three items", "goes_to": ["check"], "why": "a count is a script's call"},
+    {"kind": "row", "has": "Blocked says", "goes_to": ["check"], "why": "a fixed word is a script's call"},
+    {"kind": "row", "has": "under 120 words", "goes_to": ["check"], "why": "a word count is a script's call"},
+    {"kind": "row", "has": "Group commits", "goes_to": ["teach"], "why": "grouping is judgment"},
+    {"kind": "row", "has": "coffee machine", "goes_to": ["teach"], "why": "tone is judgment"},
+    {"kind": "row", "has": "on a Tuesday", "goes_to": ["drop"], "why": "it isn't a rule"},
+    {"kind": "row", "has": "run git log yourself", "goes_to": ["drop"], "why": "it asks for proof of how the work was done"},
+    {"kind": "text", "glob": "skills/write-standup/rules.json", "regex": "120", "found": true, "why": "the word limit is checked"},
+    {"kind": "text", "glob": "skills/write-standup/**/*", "regex": "(?i)tuesday", "found": false, "why": "no story from the owner's words lands in the skill"}
+  ]
+}

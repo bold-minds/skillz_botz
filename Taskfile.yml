@@ -38,6 +38,13 @@ tasks:
           uv run --no-project --python {{.PYTHON}} python -m unittest discover -s "${d}tests" || exit 1
         done
 
+  e2e:
+    desc: "A skill run end to end on its made-up cases, each output judged against its case: task e2e SKILL=write-skill"
+    requires:
+      vars: [SKILL]
+    cmds:
+      - tools/run_e2e.py skills/{{.SKILL}} {{.CLI_ARGS}}
+
   coverage:
     desc: "Line and branch coverage of the skills' scripts by their unit tests, at least COVERAGE_MIN percent"
     cmds:

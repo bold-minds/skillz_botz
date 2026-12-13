@@ -16,6 +16,7 @@ skillz is being rebuilt from scratch on the `rebuild` branch. The skills on `mai
 tools/                          scripts, no Claude judgment
   call_skill.py                 the runner: runs a skill's steps in order, from its skill.json
   list_rules.py                 lists every sentence of a skill's sources as a row to rule
+  run_e2e.py                    runs a skill on its made-up cases and judges each output against its case.json
   config/
     skill.schema.json           the shape every skill.json must have
     run.json                    the runner's defaults: model, budget, permissions, the fix prompt
@@ -28,7 +29,14 @@ skills/
     work-write.md               Claude: write the skill from the rulings
     rules.json                  check_sort's rules: id, rule, fix
     scripts/check_sort.py       the check: every row ruled, every ruling carried into the skill
+    tests/e2e/
+      new/                      from scratch: a made-up job and owner's words, no skill yet
+      existing/                 revising: a made-up skill in the old shape, and the owner's changes to it
+        inputs/                 what the skill is given
+        case.json               the inputs to pass, and what the output must meet
 ```
+
+`task e2e SKILL=write-skill` runs every case side by side, each in a fresh `.e2e/<skill>/<case>/` holding a copy of its inputs, and writes `call.log` and `eval.txt` there. It costs a real Claude run per case, so it runs when the skill changes, not in `task validate`.
 
 Every skill write-skill writes has the same shape: `SKILL.md`, `skill.json`, a `work-<what>.md` per Claude step, and, when it has checks, `rules.json` and `scripts/check_<output>.py`.
 

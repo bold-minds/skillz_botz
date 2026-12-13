@@ -1,0 +1,15 @@
+[
+  {"id": "S1", "rule": "rulings.json is in the sources folder, as JSON with a list of rows", "fix": "run list_rules.py again, then rule its rows"},
+  {"id": "S2", "rule": "every sentence of the sources has its row, its text unchanged", "fix": "put the row back as list_rules.py wrote it, then rule it"},
+  {"id": "S3", "rule": "every row goes to one of config/sort.json's goes_to values", "fix": "set goes_to to teach, check or drop"},
+  {"id": "S4", "rule": "every row says why it goes where it goes", "fix": "write why in a few words"},
+  {"id": "S5", "rule": "a dropped rule from the owner's words carries a question with a pick", "fix": "start why with `not a rule:` or `repeats R<n>:`, or write question as `<question> Pick: <pick>`"},
+  {"id": "S6", "rule": "every added row has an id, a source and a text", "fix": "give the row id A<n>, its source and the rule in one line"},
+  {"id": "W1", "rule": "SKILL.md's frontmatter names the skill as its folder, action-object, and describes it", "fix": "set name to the folder's name and write description: what it does, then when to use it"},
+  {"id": "W2", "rule": "SKILL.md runs call_skill.py", "fix": "make SKILL.md's step run <this skill's folder>/../../tools/call_skill.py with the skill's inputs"},
+  {"id": "W3", "rule": "skill.json matches tools/config/skill.schema.json and every file it names is in the skill's folder", "fix": "fix skill.json as the line says, or write the file it names"},
+  {"id": "W4", "rule": "every teach row names a file of the skill and a line that file holds as written", "fix": "set file to the path in the skill's folder and line to the line exactly as the file has it"},
+  {"id": "W5", "rule": "every check row names a rule id in the skill's rules.json, and every rule there comes from a check row", "fix": "set line to the rule's id, or take out the rule no check row names"},
+  {"id": "W6", "rule": "every rule in rules.json has a check script that names its id, run by skill.json", "fix": "add the rule to scripts/check_<output>.py and run that script from a script step"},
+  {"id": "W7", "rule": "every check script starts with a #! line and is executable", "fix": "start it with the repo's uv shebang and chmod +x it"}
+]

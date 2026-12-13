@@ -5,6 +5,8 @@
 - Rebuilt from scratch on the `rebuild` branch; each skill comes back in its own pull request. The old skills, and the changes listed below, are on `main`, tagged `pre-rebuild`.
 - Foundation: `task validate` runs ruff with every rule on (preview included, off only where two rules clash or unittest is the framework), each skill's unit tests (a skill with a check script and no tests fails), then coverage of the scripts at 80% or more. Python and ruff are pinned and fetched by uv. CI runs it on every pull request and every push to `main` and `rebuild`, beside `claude plugin validate --strict .`. The model-trial suites and their CI matrix are gone.
 
+- `write-skill`: writes or revises a skill from its job and the owner's words. Every sentence becomes a row ruled teach, check or drop; the teach rows become the skill's work files, the check rows its check script; scripts confirm no row is missed. Runs through `tools/call_skill.py`, with `tools/list_rules.py` listing the rows.
+
 ## Before the rebuild (tagged `pre-rebuild`)
 
 - `capture-intent` and `check-evidence` retired: no skill in skillz or appz calls either.

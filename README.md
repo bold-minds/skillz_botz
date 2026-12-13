@@ -10,6 +10,40 @@ skillz is being rebuilt from scratch on the `rebuild` branch. The skills on `mai
 - A rule that a script or linter can decide from the output is a check, never a sentence in `SKILL.md`. Each check has a unit test, with a broken output for every rule that it must fail.
 - Nothing grades how the agent worked: no transcript readers, no graders of model trials.
 
+## Files
+
+```
+tools/                          scripts, no Claude judgment
+  call_skill.py                 the runner: runs a skill's steps in order, from its skill.json
+  list_rules.py                 lists every sentence of a skill's sources as a row to rule
+  config/
+    skill.schema.json           the shape every skill.json must have
+    run.json                    the runner's defaults: model, budget, permissions, the fix prompt
+    sort.json                   the rulings file's name and fields, and the three places a rule goes
+skills/
+  write-skill/                  the skill that writes skills
+    SKILL.md                    one step: run call_skill.py on write-skill, reply with what it prints
+    skill.json                  its inputs (sources, out) and its five steps
+    work-sort.md                Claude: rule each row teach, check or drop
+    work-write.md               Claude: write the skill from the rulings
+    rules.json                  check_sort's rules: id, rule, fix
+    scripts/check_sort.py       the check: every row ruled, every ruling carried into the skill
+```
+
+Every skill write-skill writes has the same shape: `SKILL.md`, `skill.json`, a `work-<what>.md` per Claude step, and, when it has checks, `rules.json` and `scripts/check_<output>.py`.
+
+## How write-skill runs
+
+`/write-skill` with `sources`, a folder holding `job.md` and the owner's words in any other `.md` file, and `out`, the skill's folder:
+
+1. **list_rules** writes `sources/rulings.json`: a row per sentence of the job and the owner's words, and, the first time, of the skill as it is in `out`.
+2. **Claude, work-sort.md** rules each row: teach, check or drop, with why. Dropping the owner's words takes a question with a pick.
+3. **check_sort sort** confirms every sentence has its row and every row its ruling. On a fail, Claude fixes what it names, up to twice.
+4. **Claude, work-write.md** writes the skill in `out`, and names, on each row, the file and line that carry it.
+5. **check_sort written** confirms each teach rule is in the file it names, each check rule is in `rules.json` and a check script that `skill.json` runs. On a fail, Claude fixes, up to twice.
+
+It prints a line per step, then the questions, then `call-skill: success` or the step it stopped at. Run again with more words in `sources`: rulings already made stay, new sentences get rows.
+
 ## Checks
 
 `task validate` runs the same checks as CI. You need [Task](https://taskfile.dev) and [uv](https://docs.astral.sh/uv/); uv fetches the pinned Python, ruff and coverage. Each step also runs alone:

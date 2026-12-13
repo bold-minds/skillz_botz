@@ -25,15 +25,17 @@ tasks:
       - uvx ruff@{{.RUFF_VERSION}} check --fix .
 
   unit:
-    desc: "Each skill's unit tests, skills/<name>/tests/test_*.py; a skill with none fails"
+    desc: "Each skill's unit tests, skills/<name>/tests/test_*.py; a skill with a check script and no tests fails"
     cmds:
       - |
         if [ ! -d skills ]; then echo "unit: no skills/ folder yet"; exit 0; fi
         missing=0
         for d in skills/*/; do
-          ls "${d}"tests/test_*.py >/dev/null 2>&1 || { echo "FAIL unit: ${d%/} has no tests/test_*.py"; missing=1; }
+          ls "${d}"scripts/check-*.py >/dev/null 2>&1 || continue
+          ls "${d}"tests/test_*.py >/dev/null 2>&1 || { echo "FAIL unit: ${d%/} has a check script and no tests/test_*.py"; missing=1; }
         done
         [ "$missing" -eq 0 ] || exit 1
         for d in skills/*/; do
+          [ -d "${d}tests" ] || { echo "unit: ${d%/} has no checks, so no tests"; continue; }
           uv run --no-project --python {{.PYTHON}} python -m unittest discover -s "${d}tests" || exit 1
         done

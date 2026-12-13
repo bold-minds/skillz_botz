@@ -28,9 +28,8 @@ jobs:
           version: 3.49.1
           repo-token: ${{ secrets.GITHUB_TOKEN }}
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      # A pull request checks only the skills it changes. A change outside skills/ (the Taskfile, ruff.toml, this
-      # file), or to lint-skill itself, checks them all; a change to only README.md or CHANGELOG.md checks none.
-      # Every push checks them all.
+      # A pull request checks only the skills it changes. A change outside skills/ (tools/, the Taskfile, ruff.toml,
+      # this file) checks them all; a change to only README.md or CHANGELOG.md checks none. Every push checks them all.
       - name: Pick the skills to check
         id: pick
         env:
@@ -39,8 +38,7 @@ jobs:
           skills=""
           if [ -n "$BASE" ]; then
             changed=$(git diff --name-only "origin/$BASE...HEAD")
-            if echo "$changed" | grep -vqE '^(skills/|README\.md$|CHANGELOG\.md$)' \
-              || echo "$changed" | grep -q '^skills/lint-skill/'; then
+            if echo "$changed" | grep -vqE '^(skills/|README\.md$|CHANGELOG\.md$)'; then
               skills=""
             else
               skills=$(echo "$changed" | { grep '^skills/' || true; } | cut -d/ -f2 | sort -u | tr '\n' ' ')

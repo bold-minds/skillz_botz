@@ -80,7 +80,7 @@ def load() -> ModuleType:
         ImportError: when the script can't be found.
 
     """
-    spec = importlib.util.spec_from_file_location("lint_skill", HERE / "scripts" / "lint_skill.py")
+    spec = importlib.util.spec_from_file_location("lint_skill", HERE / "lint_skill.py")
     if spec is None or spec.loader is None:
         raise ImportError(HERE)
     module = importlib.util.module_from_spec(spec)
@@ -275,10 +275,6 @@ class TestGoodSkill(unittest.TestCase):
         for name, changes in STILL_GOOD:
             with self.subTest(name):
                 self.assertEqual(lint_variant(changes), ["lint-skill: FAILS: 0"])
-
-    def test_lint_skill_lints_clean(self) -> None:
-        """The lint-skill folder passes its own lint."""
-        self.assertEqual(lint_skill.lint(HERE), ["lint-skill: FAILS: 0"])
 
     def test_main_exits_0_when_clean(self) -> None:
         """Run from the command line on a good skill, it prints the FAILS line and exits 0."""

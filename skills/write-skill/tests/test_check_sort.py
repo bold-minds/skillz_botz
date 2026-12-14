@@ -33,19 +33,32 @@ def rows(*texts: str) -> dict[str, str]:
 
 ROWS = rows(*TEXTS)
 R1, R2 = (f"R{n} {json.dumps(text)}" for n, text in enumerate(TEXTS, 1))  # a row's name in a line
-OUT = ["--written", "{root}/out"]  # the command line's flags that check the written skill too
+OUT = ["--written", "{root}/name-branch"]  # the command line's flags that check the written skill too
+SKILL_MD = "{root}/name-branch/SKILL.md"
+SECTIONS = ("## In", "## Out", "## Think", "## Act")
+
+
+def skill_md(step: str, name: str = "name-branch", sections: tuple[str, ...] = SECTIONS) -> dict[str, str]:
+    """Build a written SKILL.md from its name, its sections and one step.
+
+    Returns:
+        The file, by its path in a case's folder.
+
+    """
+    return {"name-branch/SKILL.md": f"---\nname: {name}\n---\n\n" + "\n".join([*sections, step]) + "\n"}
+
 
 STEP = "1. Name a git branch for the task."  # the line of the new SKILL.md that says R1
-WRITTEN = {"out/SKILL.md": f"---\nname: name-branch\n---\n\n{STEP}\n", "out/rules.json": '[{"id": "B1"}]'}
+WRITTEN = skill_md(STEP) | {"name-branch/rules.json": '[{"id": "B1"}]'}
 TEACH = {"goes_to": "teach", "line": STEP}
 ASKED = "Dropped the Tuesday sentence: it isn't about the work. Pick: leave it out"
 DROP = {"goes_to": "drop", "question": ASKED}
 QUESTION = f"Q1: {ASKED}\n"  # what a passing check prints for the dropped row
-# A reference that says R1, the ruling that names it, and the step of SKILL.md that loads it.
+# A reference that says R1, the ruling that names it, and the SKILL.md whose step loads it.
 RULE = "Name the branch `<type>/<slug>`."
-REFERENCE = {"out/references/git.md": f"# Git\n\n{RULE}\n"}
+REFERENCE = {"name-branch/references/git.md": f"# Git\n\n{RULE}\n"}
 REFERRED = {"goes_to": "teach", "file": "references/git.md", "line": RULE}
-LOADED = {"out/SKILL.md": "1. Run `cat ${CLAUDE_SKILL_DIR}/references/git.md` and follow every rule it prints.\n"}
+LOADED = skill_md("1. Run `cat ${CLAUDE_SKILL_DIR}/references/git.md` and follow every rule it prints.")
 
 
 def rulings(*by_row: object) -> dict[str, str]:
@@ -87,7 +100,7 @@ BREAKS = {
     "S1: rulings.json isn't there": ([], {}, "S1", "{root}/sources/rulings.json"),
     "S2: a row has no ruling": ([], rulings(TEACH, None), "S2", R2),
     "S3: a dropped row has no question": ([], rulings(TEACH, {"goes_to": "drop"}), "S3", R2),
-    "W1: SKILL.md isn't there": (OUT, rulings(TEACH, DROP), "W1", "{root}/out/SKILL.md"),
+    "W1: SKILL.md isn't there": (OUT, rulings(TEACH, DROP), "W1", SKILL_MD),
     "W2: SKILL.md doesn't hold the teach row's line": (
         OUT,
         rulings(TEACH | {"line": "1. Name the branch."}, DROP) | WRITTEN,
@@ -106,17 +119,30 @@ BREAKS = {
         "W4",
         "references/git.md",
     ),
-    "W4: an empty SKILL.md names no reference": (
-        OUT,
-        rulings(REFERRED, DROP) | REFERENCE | {"out/SKILL.md": ""},
-        "W4",
-        "references/git.md",
-    ),
     "W3: rules.json doesn't hold the check row's rule": (
         OUT,
         rulings({"goes_to": "check", "rule": "B2"}, DROP) | WRITTEN,
         "W3",
         R1,
+    ),
+    "W5: SKILL.md's name isn't its folder's name": (
+        OUT,
+        rulings(TEACH, DROP) | skill_md(STEP, name="branch-name"),
+        "W5",
+        SKILL_MD,
+    ),
+    "W5: the name isn't two words": (OUT, rulings(TEACH, DROP) | skill_md(STEP, name="branch"), "W5", SKILL_MD),
+    "W6: a section is missing": (
+        OUT,
+        rulings(TEACH, DROP) | skill_md(STEP, sections=("## In", "## Out", "## Act")),
+        "W6",
+        SKILL_MD,
+    ),
+    "W6: the sections are out of order": (
+        OUT,
+        rulings(TEACH, DROP) | skill_md(STEP, sections=("## In", "## Think", "## Out", "## Act")),
+        "W6",
+        SKILL_MD,
     ),
 }
 

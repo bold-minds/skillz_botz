@@ -1,0 +1,13 @@
+# Write the skill
+
+Write the skill in `{out}` from the rulings in `{sources}/rulings.json`; `{sources}/sentences.json` holds each row's text. Where a row of the old skill and the owner's words disagree, write what the owner's words say.
+
+1. When a script has anything to decide, write `{out}/rules.json` and `{out}/scripts/check_<output>.py`, named for what the skill makes. They pair up as `{skill}/rules.json` and `{skill}/scripts/check_sort.py` do:
+   - `rules.json` gives each rule an id, its wording and its fix: a rule for each `check` row, for each check of an old script whose row is `check`, and for the part of a `teach` row that a script can decide.
+   - The script takes the path of a file holding the output, prints a line for each rule the output breaks, then `FAILS: <n>`, and exits 0 only at `FAILS: 0`. Make it executable.
+2. Write `{out}/SKILL.md`. It says every `teach` row, and only what those rows say:
+   - Frontmatter: `name`, the folder's name, and `description`, what the skill does, then when to use it.
+   - Numbered steps in the order the work is done, each a short "do this".
+   - When there is a check script, a last step: run `${CLAUDE_SKILL_DIR}/scripts/check_<output>.py` on the output and fix what it prints, until it prints `FAILS: 0`.
+3. Delete the old skill's files that the new skill doesn't use. Leave its `tests` folder.
+4. In `{sources}/rulings.json`, give each `teach` ruling its `line`: the line of SKILL.md that says the row, exactly as written, or the first such line when the row takes several. Change nothing else there.

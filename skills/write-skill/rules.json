@@ -1,0 +1,7 @@
+[
+  {"id": "S1", "rule": "rulings.json is a JSON object holding a ruling for each row's id", "fix": "write it as `{\"R1\": {\"goes_to\": \"teach\"}}`, with every id in sentences.json"},
+  {"id": "S2", "rule": "every row has a ruling that goes to teach, check or drop", "fix": "give the row's id a ruling whose goes_to is teach, check or drop"},
+  {"id": "S3", "rule": "every dropped row's ruling has a one-line question that ends in a pick", "fix": "set the ruling's question to what was dropped and why, then ` Pick: <pick>`, and end your reply with it as `Q<n>: <question>`"},
+  {"id": "W1", "rule": "the skill's folder holds SKILL.md", "fix": "write SKILL.md there"},
+  {"id": "W2", "rule": "every teach row's ruling has a line, and SKILL.md holds that line", "fix": "set the ruling's line to the line of SKILL.md that says the row, exactly as written; write that line first when SKILL.md doesn't say it"}
+]

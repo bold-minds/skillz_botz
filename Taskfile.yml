@@ -1,5 +1,6 @@
 # `task validate` before a pull request; CI runs the same. Needs Task and uv: uv fetches the pinned Python, ruff and
-# coverage. Each step runs alone too: task lint, unit, coverage.
+# coverage. Each step runs alone too: task lint, unit, coverage. `task e2e` is apart: it runs the real claude and costs
+# money, so neither validate nor CI runs it.
 version: "3"
 
 vars:
@@ -7,6 +8,7 @@ vars:
   RUFF_VERSION: 0.17.7      # ruff.toml's required-version
   COVERAGE_VERSION: 7.16.2
   COVERAGE_MIN: 80          # override on the command line: task validate COVERAGE_MIN=90
+  MARKDOWN_IT_VERSION: 4.3.0  # tools/list_rules.py's pinned dependency, for its tests
 
 tasks:
   validate:
@@ -23,8 +25,9 @@ tasks:
       - uvx ruff@{{.RUFF_VERSION}} format --check .
 
   unit:
-    desc: "Each skill's unit tests, skills/<name>/tests/test_*.py; a skill with a check script and no tests fails"
+    desc: "The tools' unit tests, then each skill's, skills/<name>/tests/test_*.py; a check script with no tests fails"
     cmds:
+      - uv run --no-project --python {{.PYTHON}} --with markdown-it-py=={{.MARKDOWN_IT_VERSION}} python -m unittest discover -s tools/tests -t .
       - |
         if [ ! -d skills ]; then echo "unit: no skills/ folder yet"; exit 0; fi
         missing=0
@@ -39,11 +42,16 @@ tasks:
         done
 
   coverage:
-    desc: "Line and branch coverage of the skills' scripts by their unit tests, at least COVERAGE_MIN percent"
+    desc: "Line and branch coverage of the tools and the skills' scripts by their unit tests, at least COVERAGE_MIN percent"
     cmds:
       - |
         if ! ls skills/*/scripts/*.py >/dev/null 2>&1; then echo "coverage: no scripts yet"; exit 0; fi
         rm -f .coverage
+        # tools/call_skill.py is left out: it has no unit tests in this repo yet
+        uv run --no-project --python {{.PYTHON}} --with coverage=={{.COVERAGE_VERSION}} \
+          --with markdown-it-py=={{.MARKDOWN_IT_VERSION}} \
+          python -m coverage run --append --branch --source tools --omit "tools/tests/*,tools/call_skill.py" \
+          -m unittest discover -s tools/tests -t . -q || exit 1
         for d in skills/*/; do
           [ -d "${d}tests" ] || continue
           uv run --no-project --python {{.PYTHON}} --with coverage=={{.COVERAGE_VERSION}} \
@@ -51,3 +59,18 @@ tasks:
         done
         uv run --no-project --python {{.PYTHON}} --with coverage=={{.COVERAGE_VERSION}} \
           python -m coverage report --show-missing --fail-under {{.COVERAGE_MIN}}
+
+  e2e:
+    desc: "write-skill on each made-up case in its tests/e2e, with the real claude; the skills it writes land in .e2e/"
+    cmds:
+      - |
+        rm -rf .e2e
+        failed=0
+        for c in skills/write-skill/tests/e2e/*/; do
+          name=$(basename "$c")
+          mkdir -p ".e2e/$name"
+          cp -r "$c". ".e2e/$name"
+          echo "e2e: $name"
+          tools/call_skill.py skills/write-skill "sources=.e2e/$name/sources" "out=.e2e/$name/$name" || failed=1
+        done
+        exit $failed

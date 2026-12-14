@@ -1,0 +1,21 @@
+{
+  "inputs": [
+    {"name": "sources", "must": "a folder holding job.md, what the skill does and when it is used, and the owner's words about it in any other .md file"},
+    {"name": "out", "must": "the skill's folder; to revise a skill, the folder that holds it"}
+  ],
+  "steps": [
+    {"type": "script", "cmd": "{skill}/../../tools/list_rules.py {sources} {out}"},
+    {"type": "claude", "cmd": "work-sort.md"},
+    {
+      "type": "script",
+      "cmd": "{skill}/scripts/check_sort.py {sources}",
+      "status": [{"type": "fail", "action": "claude", "cmd": "work-sort.md", "retry": 2}]
+    },
+    {"type": "claude", "cmd": "work-write.md"},
+    {
+      "type": "script",
+      "cmd": "{skill}/scripts/check_sort.py {sources} --written {out}",
+      "status": [{"type": "fail", "action": "claude", "cmd": "work-write.md", "retry": 2}]
+    }
+  ]
+}

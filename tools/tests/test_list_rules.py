@@ -46,7 +46,6 @@ LISTED = {
         {JOB: "<summary>\nNever add a greeting. Always sign off.\n"},
         [("R1", "job.md", "<summary> Never add a greeting."), ("R2", "job.md", "Always sign off.")],
     ),
-    "a numbered item with nothing in it gets no row": ({JOB: "1.\n2. Name it.\n"}, [("R1", "job.md", "Name it.")]),
     "the sources' files come in name order": (
         {"sources/words.md": "Second.\n", JOB: "First.\n"},
         [("R1", "job.md", "First."), ("R2", "words.md", "Second.")],

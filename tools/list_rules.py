@@ -42,7 +42,6 @@ CONFIG: dict[str, Any] = json.loads(
 JOB, SENTENCES, RULINGS, OLD = "job.md", "sentences.json", "rulings.json", "old:"
 MARKDOWN = MarkdownIt("commonmark").enable("table").disable("html_block")
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---(?:\n|\Z)", re.DOTALL)
-EMPTY_ITEM = re.compile(r"\d+[.)]")  # a numbered item with nothing in it
 WHOLE = ("fence", "code_block")  # the blocks that are one row, as written
 CELL = ("th_open", "td_open")
 
@@ -89,7 +88,7 @@ def texts(markdown: str) -> list[str]:
             found |= {number: claimed if number == start else [] for number in range(start, end)}
         opener, marks = token.type, token.markup
     rows = [text for claimed in found.values() for text in claimed]
-    return [text for text in rows if any(map(str.isalnum, text)) and not EMPTY_ITEM.fullmatch(text)]
+    return [text for text in rows if any(map(str.isalnum, text))]
 
 
 def listing(sources: Path, out: Path, before: list[dict[str, str]]) -> list[dict[str, str]]:

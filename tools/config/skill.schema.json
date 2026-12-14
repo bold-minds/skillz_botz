@@ -51,9 +51,7 @@
       "additionalProperties": false,
       "properties": {
         "type": {"const": "claude"},
-        "cmd": {"description": "the work file, relative to the skill's folder", "type": "string", "pattern": "\\.md$"},
-        "model": {"type": "string", "minLength": 1},
-        "effort": {"enum": ["low", "medium", "high", "xhigh", "max"]}
+        "cmd": {"description": "the work file, relative to the skill's folder", "type": "string", "pattern": "\\.md$"}
       }
     }
   }

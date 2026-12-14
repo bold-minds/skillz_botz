@@ -16,7 +16,7 @@ this is run from.
 - A script step runs its command: exit 0 is success; anything else is fail, and so is running past run.json's time
   limit. With `fix`, a fail hands the script's lines to Claude with that work file, in the session the work file
   already ran in when there is one, and the script runs again, up to `retry` times.
-- A Claude step runs `claude -p` with the work file, on the step's model and effort.
+- A Claude step runs `claude -p` with the work file, on run.json's model.
 
 Prints each line as it happens: a line per step and per fix, with each script's lines under it; then every
 `Q<n>: <question> Pick: <pick>` line a script printed, each once; then `call-skill: success` or
@@ -56,7 +56,6 @@ class Run:
     cwd: Path
     say: Callable[[str], None]
     sessions: dict[str, str] = field(default_factory=dict)
-    settings: dict[str, dict[str, Any]] = field(default_factory=dict)
     questions: list[str] = field(default_factory=list)
 
     def fill(self, text: str, *, quote: bool = True) -> str:
@@ -169,7 +168,6 @@ def run_claude(run: Run, work: str, fix: str = "") -> tuple[bool, str]:
         Whether it finished, and the line saying how.
 
     """
-    step = run.settings.get(work, {})
     session = run.sessions.get(work) if fix else None
     try:
         work_text = run.fill((run.skill / work).read_text(encoding="utf-8"), quote=False).rstrip()
@@ -179,8 +177,7 @@ def run_claude(run: Run, work: str, fix: str = "") -> tuple[bool, str]:
         return False, "claude isn't on PATH"
     given = "".join(f"- {name}: {value}\n" for name, value in run.values.items())
     prompt = fix if session else f"{work_text}\n\nInputs:\n{given}" + (f"\n{fix}" if fix else "")
-    args = [run.claude, "-p", "--output-format", "json", "--model", step.get("model", DEFAULTS["model"])]
-    args += ["--effort", step["effort"]] if "effort" in step else []
+    args = [run.claude, "-p", "--output-format", "json", "--model", DEFAULTS["model"]]
     args += ["--resume", session] if session else []
     args += ["--permission-mode", DEFAULTS["permission_mode"], "--allowedTools", *DEFAULTS["allowed_tools"]]
     # claude is the resolved binary; the arguments are built here from skill.json and run.json
@@ -195,7 +192,7 @@ def run_claude(run: Run, work: str, fix: str = "") -> tuple[bool, str]:
         reason = [*proc.stderr.strip().splitlines(), str(reply.get("subtype", "")) if isinstance(reply, dict) else ""]
         return False, f"claude failed: {next((r for r in reason if r), f'exit {proc.returncode}')}"
     run.sessions[work] = str(reply.get("session_id", ""))
-    model = ",".join(sorted(reply.get("modelUsage") or {})) or step.get("model", DEFAULTS["model"])
+    model = ",".join(sorted(reply.get("modelUsage") or {})) or DEFAULTS["model"]
     return True, f"done, session {run.sessions[work]}; model {model}, ${float(reply.get('total_cost_usd') or 0):.3f}"
 
 
@@ -224,7 +221,6 @@ def step_runs(run: Run, step: dict[str, Any], number: int) -> bool:
 
     """
     if step["type"] == "claude":
-        run.settings[step["cmd"]] = step
         ok, how = run_claude(run, step["cmd"])
         run.say(f"step {number} claude: {step['cmd']}: {how}")
         return ok

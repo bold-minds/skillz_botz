@@ -84,7 +84,7 @@ def check(sources: Path, out: Path | None) -> tuple[list[str], list[str]]:
     for found, kind, name in ((rows, list, "sentences.json"), (rulings, dict, "rulings.json")):
         if not isinstance(found, kind):
             return [fail("S1", sources / name)], []
-    fails = [fail("S4", row) for row in rulings if row not in {row["id"] for row in rows}]
+    fails = []
     written = None
     if out:
         try:

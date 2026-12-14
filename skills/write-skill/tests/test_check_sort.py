@@ -34,14 +34,14 @@ DROP = {"goes_to": "drop", "question": ASKED}
 QUESTION = f"Q1: {ASKED}\n"  # what a passing check prints for the dropped row
 
 
-def rulings(first: object, second: object, **more: object) -> dict[str, str]:
+def rulings(first: object, second: object) -> dict[str, str]:
     """Build the rulings file from R1's ruling and R2's; the heading, R3, is dropped.
 
     Returns:
         The file, by its path in a case's folder.
 
     """
-    return {"sources/rulings.json": json.dumps({"R1": first, "R2": second, "R3": {"goes_to": "drop"}} | more)}
+    return {"sources/rulings.json": json.dumps({"R1": first, "R2": second, "R3": {"goes_to": "drop"}})}
 
 
 # Each case: the command line's flags, then the files beside the rows.
@@ -68,7 +68,6 @@ BREAKS = {
     "S1: rulings.json isn't there": ([], {}, "S1", "{root}/sources/rulings.json"),
     "S2: a row has no ruling": ([], rulings(TEACH, None), "S2", R2),
     "S3: a dropped row has no question": ([], rulings(TEACH, {"goes_to": "drop"}), "S3", R2),
-    "S4: a ruling is for no row": ([], rulings(TEACH, DROP, R9=TEACH), "S4", "R9"),
     "W1: SKILL.md isn't there": (OUT, rulings(TEACH, DROP), "W1", "{root}/out/SKILL.md"),
     "W2: SKILL.md doesn't hold the teach row's line": (
         OUT,

@@ -26,20 +26,17 @@ print(json.dumps({{
     "session_id": value("--resume") or "s1",
     "result": "Done.",
     "total_cost_usd": 0.25,
-    "modelUsage": {{value("--model") + value("--effort"): {{}}}},
+    "modelUsage": {{value("--model"): {{}}}},
 }}))
 """
 BROKEN = f"#!{sys.executable}\nimport sys\nsys.stderr.write('boom\\n')\nsys.exit(1)\n"
 
 WORK = {"skill/work.md": "Rule the rows in {doc}.\n"}
-OURS = {"type": "claude", "cmd": "work.md", "model": "opus", "effort": "high"}
-PLAIN = {"type": "claude", "cmd": "work.md"}
-DONE = "done, session s1; model opushigh, $0.250"
-DEFAULT = f"done, session s1; model {call_skill.DEFAULTS['model']}, $0.250"
+CLAUDE_STEP = {"type": "claude", "cmd": "work.md"}
+DONE = f"done, session s1; model {call_skill.DEFAULTS['model']}, $0.250"
 QUESTION = "Q1: Keep the cap? Pick: keep"
 FIXED = {"type": "script", "cmd": "test -f bin/fixed", "fix": "work.md"}  # passes once the stand-in was resumed
 PROMPT = "Rule the rows in ROOT/doc.md.\n\nInputs:\n- skill: ROOT/skill\n- doc: ROOT/doc.md\n"
-BARE = "Rule the rows in {doc}.\n\nInputs:\n- skill: ROOT/skill\n"  # the prompt when the skill has no inputs
 TOLD = call_skill.DEFAULTS["fix_prompt"].format  # the fix Claude is told, from a failed cmd and its lines
 
 
@@ -78,20 +75,14 @@ RUNS = {
         ["step 1 script: test -f ROOT/doc.md -a -d ROOT/skill: success"],
         [],
     ),
-    "a Claude step gets its work file and the inputs, on the step's model and effort": (
-        skill(OURS, inputs=("doc",)) | WORK | {"bin/claude": CLAUDE},
+    "a Claude step gets its work file and the inputs, on run.json's model": (
+        skill(CLAUDE_STEP, inputs=("doc",)) | WORK | {"bin/claude": CLAUDE},
         ["doc=ROOT/doc.md"],
         [f"step 1 claude: work.md: {DONE}"],
         [PROMPT],
     ),
-    "a Claude step with no settings runs on the default model": (
-        skill(PLAIN) | WORK | {"bin/claude": CLAUDE},
-        [],
-        [f"step 1 claude: work.md: {DEFAULT}"],
-        [BARE],
-    ),
     "a failing script hands its lines to Claude in the work file's session, then runs again": (
-        skill(OURS, FIXED, inputs=("doc",)) | WORK | {"bin/claude": CLAUDE},
+        skill(CLAUDE_STEP, FIXED, inputs=("doc",)) | WORK | {"bin/claude": CLAUDE},
         ["doc=ROOT/doc.md"],
         [
             f"step 1 claude: work.md: {DONE}",
@@ -160,7 +151,12 @@ STOPS = {
         ["call-skill: skill.json names {doc}, which isn't an input"],
         0,
     ),
-    "a work file isn't in the skill": (skill(PLAIN), [], ["call-skill: work file work.md isn't in ROOT/skill"], 0),
+    "a work file isn't in the skill": (
+        skill(CLAUDE_STEP),
+        [],
+        ["call-skill: work file work.md isn't in ROOT/skill"],
+        0,
+    ),
     "a cmd doesn't split into words": (
         skill(script("echo 'open")),
         [],
@@ -185,7 +181,7 @@ STOPS = {
     "the fixes run out: Claude fixes once, the script fails again and the run stops": (
         skill(script("false") | {"fix": "work.md"}) | WORK | {"bin/claude": CLAUDE},
         [],
-        ["step 1 script: false: fail", f"  fix: claude work.md: {DEFAULT}", "step 1 script: false: fail"],
+        ["step 1 script: false: fail", f"  fix: claude work.md: {DONE}", "step 1 script: false: fail"],
         1,
     ),
     "a fix that fails stops the run": (
@@ -194,15 +190,15 @@ STOPS = {
         ["step 1 script: false: fail", "  fix: claude work.md: claude failed: boom"],
         1,
     ),
-    "claude isn't on PATH": (skill(PLAIN) | WORK, [], ["step 1 claude: work.md: claude isn't on PATH"], 1),
+    "claude isn't on PATH": (skill(CLAUDE_STEP) | WORK, [], ["step 1 claude: work.md: claude isn't on PATH"], 1),
     "claude fails": (
-        skill(PLAIN) | WORK | {"bin/claude": BROKEN},
+        skill(CLAUDE_STEP) | WORK | {"bin/claude": BROKEN},
         [],
         ["step 1 claude: work.md: claude failed: boom"],
         1,
     ),
     "a work file isn't text": (
-        skill(PLAIN) | {"skill/work.md": "\udcff", "bin/claude": CLAUDE},
+        skill(CLAUDE_STEP) | {"skill/work.md": "\udcff", "bin/claude": CLAUDE},
         [],
         ["step 1 claude: work.md: the work file can't be read"],
         1,

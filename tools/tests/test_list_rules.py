@@ -12,7 +12,7 @@ from tools import list_rules
 
 JOB = "sources/job.md"
 
-# Each case: the files, then the rows they list as (id, source, text). The skill's folder is `out`.
+# Each case: the files, then the rows they list as (id, source, text). The skill's folder is `name-it`.
 LISTED = {
     "prose is split into its sentences, whatever letter the next one starts with": (
         {JOB: "Name the branch. use the task's title.\n"},
@@ -59,39 +59,49 @@ LISTED = {
         [("R8", "job.md", "Name it."), ("R7", "job.md", "Keep it short.")],
     ),
     "the old skill's .md files follow the sources', each source after old:": (
-        {JOB: "New.\n", "out/SKILL.md": "Old.\n"},
+        {JOB: "New.\n", "name-it/SKILL.md": "Old.\n"},
         [("R1", "job.md", "New."), ("R2", "old:SKILL.md", "Old.")],
     ),
     "any other file of the old skill is one row, naming it": (
-        {JOB: "New.\n", "out/scripts/check_branch.py": "print('OK')\n"},
+        {JOB: "New.\n", "name-it/scripts/check_branch.py": "print('OK')\n"},
         [("R1", "job.md", "New."), ("R2", "old:scripts/check_branch.py", "The file scripts/check_branch.py")],
     ),
     "the old skill's skipped folders and hidden files are left out": (
-        {JOB: "New.\n", "out/tests/e2e/job.md": "Not listed.\n", "out/.notes.md": "Not listed.\n"},
+        {JOB: "New.\n", "name-it/tests/e2e/job.md": "Not listed.\n", "name-it/.notes.md": "Not listed.\n"},
         [("R1", "job.md", "New.")],
     ),
 }
 
-# Each case: the files, the sources folder, then the line printed. `{root}` stands for the case's folder.
+# Each case: the files, the sources folder, the skill's folder, then the line printed. `{root}` is the case's folder.
 STOPPED = {
     "the sources hold a file that isn't .md": (
         {JOB: "Name it.\n", "sources/notes.txt": "Keep it short.\n"},
         "sources",
+        "name-it",
         "{root}/sources holds notes.txt; it takes only .md files, so take them out",
     ),
     "the sources sit inside the skill's folder": (
-        {"out/sources/job.md": "Name it.\n"},
-        "out/sources",
-        "{root}/out/sources is inside {root}/out; keep the sources outside the skill's folder",
+        {"name-it/sources/job.md": "Name it.\n"},
+        "name-it/sources",
+        "name-it",
+        "{root}/name-it/sources is inside {root}/name-it; keep the sources outside the skill's folder",
+    ),
+    "the skill's folder isn't named action-object": (
+        {JOB: "Name it.\n"},
+        "sources",
+        "namer",
+        "{root}/namer isn't named action-object, two lowercase words and a hyphen; rename the skill's folder",
     ),
     "the job file gives no row": (
         {"sources/words.md": "Keep it short.\n"},
         "sources",
+        "name-it",
         "{root}/sources/job.md must say what the skill does and when it is used",
     ),
     "a .md file isn't UTF-8 text": (
         {JOB: "Name it.\n", "sources/words.md": "Caf\udce9s close at 5.\n"},
         "sources",
+        "name-it",
         "{root}/sources/words.md isn't UTF-8 text",
     ),
 }
@@ -122,7 +132,7 @@ class TestMain(unittest.TestCase):
 
                 # Act
                 with contextlib.redirect_stdout(printed):
-                    code = list_rules.main([str(root / "sources"), str(root / "out")])
+                    code = list_rules.main([str(root / "sources"), str(root / "name-it")])
 
                 # Assert
                 rulings = json.loads(path.with_name("rulings.json").read_text(encoding="utf-8"))
@@ -133,7 +143,7 @@ class TestMain(unittest.TestCase):
 
     def test_main_fails(self) -> None:
         """When the listing stops, the line says why and nothing is written."""
-        for name, (files, sources, line) in STOPPED.items():
+        for name, (files, sources, out, line) in STOPPED.items():
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 # Arrange
                 root = Path(folder)
@@ -142,7 +152,7 @@ class TestMain(unittest.TestCase):
 
                 # Act
                 with contextlib.redirect_stdout(printed):
-                    code = list_rules.main([str(root / sources), str(root / "out")])
+                    code = list_rules.main([str(root / sources), str(root / out)])
 
                 # Assert
                 written = (root / sources / "sentences.json").exists()

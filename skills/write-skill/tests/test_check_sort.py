@@ -79,6 +79,10 @@ PASSES = {
         rows(*TEXTS, "## Act") | rulings(TEACH, DROP, {"goes_to": "drop"}),
     ),
     "written: SKILL.md holds the teach row's line": (OUT, rulings(TEACH, DROP) | WRITTEN),
+    "written: a section's heading inside fenced code doesn't count": (
+        OUT,
+        rulings(TEACH, DROP) | skill_md(f"{STEP}\n```\n## In\n```"),
+    ),
     "written: the reference a ruling names holds the teach row's line, and SKILL.md names the reference": (
         OUT,
         rulings(REFERRED, DROP) | REFERENCE | LOADED,
@@ -131,7 +135,12 @@ BREAKS = {
         "W5",
         SKILL_MD,
     ),
-    "W5: the name isn't two words": (OUT, rulings(TEACH, DROP) | skill_md(STEP, name="branch"), "W5", SKILL_MD),
+    "W6: a section comes twice": (
+        OUT,
+        rulings(TEACH, DROP) | skill_md(STEP, sections=(*SECTIONS, "## Act")),
+        "W6",
+        SKILL_MD,
+    ),
     "W6: a section is missing": (
         OUT,
         rulings(TEACH, DROP) | skill_md(STEP, sections=("## In", "## Out", "## Act")),

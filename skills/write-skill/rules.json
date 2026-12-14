@@ -6,6 +6,6 @@
   {"id": "W2", "rule": "every teach row's ruling has a line, and the file it names holds that line, SKILL.md when it names none", "fix": "set the ruling's line to the line of that file that says the row, exactly as written; write that line first when the file doesn't say it"},
   {"id": "W3", "rule": "every check row's ruling names a rule, and the skill's rules.json holds it", "fix": "set the ruling's rule to the id of the rule in the skill's rules.json that enforces the row; write that rule first when it isn't there"},
   {"id": "W4", "rule": "SKILL.md names every reference file a teach row's ruling names", "fix": "add a step to SKILL.md, before the work the reference is for, that runs `cat ${CLAUDE_SKILL_DIR}/<the file>` and follows every rule it prints"},
-  {"id": "W5", "rule": "SKILL.md's name is its folder's name, two lowercase words as action-object", "fix": "set name to the folder's name; when the folder isn't named action-object, say so in your reply, for the caller to rename it"},
+  {"id": "W5", "rule": "SKILL.md's name is its folder's name", "fix": "set name in the frontmatter to the folder's name"},
   {"id": "W6", "rule": "SKILL.md has `## In`, `## Out`, `## Think` and `## Act`, each once, in that order", "fix": "write the four sections, in that order"}
 ]

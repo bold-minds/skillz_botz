@@ -22,8 +22,8 @@ old skill gives one row, naming it.
 A row listed on an earlier run keeps its id, and <sources>/rulings.json keeps its ruling; rulings for rows no longer
 listed are taken out.
 
-Stops, writing nothing, when <sources> holds anything but .md files or sits inside <out>, when job.md gives no row,
-or when a .md file isn't UTF-8 text.
+Stops, writing nothing, when <sources> holds anything but .md files or sits inside <out>, when <out> isn't named
+action-object, when job.md gives no row, or when a .md file isn't UTF-8 text.
 """
 
 import argparse
@@ -42,6 +42,7 @@ CONFIG: dict[str, Any] = json.loads(
 JOB, SENTENCES, RULINGS, OLD = "job.md", "sentences.json", "rulings.json", "old:"
 MARKDOWN = MarkdownIt("commonmark").enable("table").disable("html_block")
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---(?:\n|\Z)", re.DOTALL)
+NAME = re.compile(r"[a-z]+-[a-z]+")  # a skill's folder: two words, action-object
 WHOLE = ("fence", "code_block")  # the blocks that are one row, as written
 CELL = ("th_open", "td_open")
 
@@ -127,7 +128,7 @@ def listing(sources: Path, out: Path, before: list[dict[str, str]]) -> list[dict
 
 
 def misplaced(sources: Path, out: Path) -> str:
-    """Find what the sources folder holds, or sits in, that it must not.
+    """Find what the sources folder holds, or sits in, that it must not, or a skill's folder that isn't named right.
 
     Returns:
         The line saying so, or nothing.
@@ -139,6 +140,8 @@ def misplaced(sources: Path, out: Path) -> str:
         return f"{sources} holds {', '.join(extra)}; it takes only .md files, so take them out"
     if sources.resolve().is_relative_to(out.resolve()):
         return f"{sources} is inside {out}; keep the sources outside the skill's folder"
+    if not NAME.fullmatch(out.resolve().name):
+        return f"{out} isn't named action-object, two lowercase words and a hyphen; rename the skill's folder"
     return ""
 
 

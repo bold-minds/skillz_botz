@@ -31,7 +31,6 @@ RULES = {
 }
 GOES_TO = ("teach", "check", "drop")
 QUESTION = re.compile(r".+ Pick: \S.*")  # as tools/call_skill.py reads a question; one line, `.` stops at its end
-NAME = re.compile(r"[a-z]+-[a-z]+")  # a skill's name: two words, action-object
 SECTIONS = ["## In", "## Out", "## Think", "## Act"]
 
 
@@ -75,15 +74,17 @@ def misshapen(out: Path, skill_md: list[str]) -> list[str]:
     """Hold SKILL.md to the shape every skill has.
 
     Returns:
-        A line when its name isn't the folder's, as action-object, and a line when its four sections aren't there,
-        each once, in order.
+        A line when its name isn't the folder's, and a line when its four sections aren't there, each once, in
+        order; a section's heading inside fenced code doesn't count.
 
     """
     name = next((line.removeprefix("name:").strip() for line in skill_md if line.startswith("name:")), "")
-    fails = [] if name == out.resolve().name and NAME.fullmatch(name) else [fail("W5", out / "SKILL.md")]
-    if [line for line in skill_md if line in SECTIONS] != SECTIONS:
-        fails.append(fail("W6", out / "SKILL.md"))
-    return fails
+    fails = [] if name == out.resolve().name else [fail("W5", out / "SKILL.md")]
+    sections, fenced = [], False
+    for line in skill_md:
+        fenced ^= line.startswith(("```", "~~~"))
+        sections += [line] if line in SECTIONS and not fenced else []
+    return fails if sections == SECTIONS else [*fails, fail("W6", out / "SKILL.md")]
 
 
 def unsorted(text: str, ruling: dict[str, Any]) -> str:

@@ -1,15 +1,16 @@
 # A good skill
 
-- One job, small enough to come out right in one go.
+- One job, small enough to come out right in one go, in as few words as it needs. Keep only what the model wouldn't do unasked.
 - Split off a part that stands alone, needs another model or fresh context, can run alongside, serves another skill, or needs an approval between.
-- As few words as it needs: keep only what the model wouldn't do unasked.
-- Written for every case the skill will meet: no person, project or date, and no name, phrase or example taken from a real case or a test case.
-- `name` is the folder's name: two words, `action-object`.
-- Whoever runs the skill is "the caller". It names only skills it uses, never a caller.
-- `## In`: each input and what it must contain, not where it comes from.
-- `## Out`: what the skill returns, where, and its exact headings and line forms.
+- Write for every case the skill will meet: no person, project or date; no name, phrase or example taken from a real case or a test case; and no fixed list of things the output must always hold. What the output holds comes from the caller's inputs.
+- Frontmatter: `name` as `[action]-[object]`, the folder's name; a `description` of what it does and when to use it.
+- Write it as a function. Whoever runs it is "the caller".
+- `## In`: each input and what it must contain, not where it comes from. For another skill's output, name that skill and output. Name only skills it uses, never a caller.
+- `## Out`: what it returns, where, and its exact headings and line forms.
+- In a chain, `## In` takes the step before's `## Out` as written, and `## Out` gives what the next `## In` asks.
 - `## Think`: questions the model asks itself while working. Their answers aren't returned.
-- `## Act`: short "do this" steps in the order the work is done, with a why only where a step would be misread.
-- The first Act step checks the inputs against `## In`. A missing one is handed back, saying what it must contain.
-- Questions, and anything that needs approval, go back to the caller with a pick.
-- Each subagent gets its smallest good model, its effort and its inputs. Independent steps start together.
+- `## Act`: short imperative steps, a why only where one would be misread.
+- The first Act step checks each input against `## In`. It hands a missing one to the skill that makes it, or writes nothing and returns which is missing or short and what it must contain.
+- Questions go back to the caller with a pick, and so does anything needing approval.
+- Name each subagent's smallest good model, effort and inputs. Start independent steps together.
+- No AI judges or graded test cases.

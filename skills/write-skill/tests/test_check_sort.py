@@ -35,17 +35,21 @@ ROWS = rows(*TEXTS)
 R1, R2 = (f"R{n} {json.dumps(text)}" for n, text in enumerate(TEXTS, 1))  # a row's name in a line
 OUT = ["--written", "{root}/name-branch"]  # the command line's flags that check the written skill too
 SKILL_MD = "{root}/name-branch/SKILL.md"
-SECTIONS = ("## In", "## Out", "## Think", "## Act")
+FRONT = "name: name-branch\ndescription: Name a git branch for a task."
+HEADINGS = ("# Name branch", "## In", "## Out", "## Think", "## Act")
 
 
-def skill_md(step: str, name: str = "name-branch", sections: tuple[str, ...] = SECTIONS) -> dict[str, str]:
-    """Build a written SKILL.md from its name, its sections and one step.
+def skill_md(
+    step: str, front: str = FRONT, headings: tuple[str, ...] = HEADINGS, think: str = "- Which type fits the task?"
+) -> dict[str, str]:
+    """Build a written SKILL.md from its frontmatter, its headings, the line under Think and one last step.
 
     Returns:
         The file, by its path in a case's folder.
 
     """
-    return {"name-branch/SKILL.md": f"---\nname: {name}\n---\n\n" + "\n".join([*sections, step]) + "\n"}
+    body = "\n".join(headings).replace("## Think", f"## Think\n{think}")
+    return {"name-branch/SKILL.md": f"---\n{front}\n---\n\n{body}\n{step}\n"}
 
 
 STEP = "1. Name a git branch for the task."  # the line of the new SKILL.md that says R1
@@ -79,9 +83,13 @@ PASSES = {
         rows(*TEXTS, "## Act") | rulings(TEACH, DROP, {"goes_to": "drop"}),
     ),
     "written: SKILL.md holds the teach row's line": (OUT, rulings(TEACH, DROP) | WRITTEN),
-    "written: a section's heading inside fenced code doesn't count": (
+    "written: a heading inside code, fenced or indented, doesn't count": (
         OUT,
-        rulings(TEACH, DROP) | skill_md(f"{STEP}\n```\n## In\n```"),
+        rulings(TEACH, DROP) | skill_md(f"{STEP}\n```\n## In\n```\n\n        # a comment"),
+    ),
+    "written: a name in quotes is still the folder's name": (
+        OUT,
+        rulings(TEACH, DROP) | skill_md(STEP, front=FRONT.replace("name-branch", '"name-branch"')),
     ),
     "written: the reference a ruling names holds the teach row's line, and SKILL.md names the reference": (
         OUT,
@@ -131,26 +139,52 @@ BREAKS = {
     ),
     "W5: SKILL.md's name isn't its folder's name": (
         OUT,
-        rulings(TEACH, DROP) | skill_md(STEP, name="branch-name"),
+        rulings(TEACH, DROP) | skill_md(STEP, front=FRONT.replace("name-branch", "branch-name")),
         "W5",
+        SKILL_MD,
+    ),
+    "W6: there is no title": (OUT, rulings(TEACH, DROP) | skill_md(STEP, headings=HEADINGS[1:]), "W6", SKILL_MD),
+    "W6: a section stands where the title goes": (
+        OUT,
+        rulings(TEACH, DROP) | skill_md(STEP, headings=("## Purpose", *HEADINGS[1:])),
+        "W6",
         SKILL_MD,
     ),
     "W6: a section comes twice": (
         OUT,
-        rulings(TEACH, DROP) | skill_md(STEP, sections=(*SECTIONS, "## Act")),
+        rulings(TEACH, DROP) | skill_md(STEP, headings=(*HEADINGS, "## Act")),
         "W6",
         SKILL_MD,
     ),
     "W6: a section is missing": (
         OUT,
-        rulings(TEACH, DROP) | skill_md(STEP, sections=("## In", "## Out", "## Act")),
+        rulings(TEACH, DROP) | skill_md(STEP, headings=("# Name branch", "## In", "## Think", "## Act")),
         "W6",
         SKILL_MD,
     ),
     "W6: the sections are out of order": (
         OUT,
-        rulings(TEACH, DROP) | skill_md(STEP, sections=("## In", "## Think", "## Out", "## Act")),
+        rulings(TEACH, DROP) | skill_md(STEP, headings=("# Name branch", "## In", "## Think", "## Out", "## Act")),
         "W6",
+        SKILL_MD,
+    ),
+    "W6: there is a fifth section": (
+        OUT,
+        rulings(TEACH, DROP) | skill_md(STEP, headings=(*HEADINGS, "## Notes")),
+        "W6",
+        SKILL_MD,
+    ),
+    "W7: the description is in the body, not the frontmatter": (
+        OUT,
+        rulings(TEACH, DROP) | skill_md(f"{STEP}\ndescription: Name a git branch.", front="name: name-branch"),
+        "W7",
+        SKILL_MD,
+    ),
+    "W8: Think holds no question": (OUT, rulings(TEACH, DROP) | skill_md(STEP, think=""), "W8", SKILL_MD),
+    "W8: a later line of Think isn't a question": (
+        OUT,
+        rulings(TEACH, DROP) | skill_md(STEP, think="- Which type fits the task?\n- Pick the type that fits."),
+        "W8",
         SKILL_MD,
     ),
 }

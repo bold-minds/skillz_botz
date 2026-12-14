@@ -2,15 +2,17 @@
 # Copyright 2026 Bold Minds
 # /// script
 # requires-python = "==3.14.*"
+# dependencies = ["markdown-it-py==4.3.0"]
 # ///
 """Check write-skill's rulings and, with --written, the skill written from them.
 
-Usage (the first line runs it through uv, which fetches the pinned Python):
+Usage (the first line runs it through uv, which fetches the pinned Python and markdown-it-py):
     check_sort.py <sources>                    every row has a ruling
     check_sort.py <sources> --written <out>    that, and the written skill holds what the rulings point at:
                                                a teach row's line in the file its ruling names, else SKILL.md,
                                                a check row's rule in rules.json, each reference named in SKILL.md,
-                                               and SKILL.md's name and four sections
+                                               and SKILL.md's name, description, title, four sections and
+                                               Think questions
 
 <sources>/sentences.json holds the rows, as tools/list_rules.py listed them, and <sources>/rulings.json a ruling for
 each row's id; <out> is the skill's folder. Prints a line per broken rule, `<rule> <where>: <what the rule says>.
@@ -25,12 +27,18 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from markdown_it import MarkdownIt
+
 RULES = {
     rule["id"]: rule
     for rule in json.loads((Path(__file__).resolve().parents[1] / "rules.json").read_text(encoding="utf-8"))
 }
 GOES_TO = ("teach", "check", "drop")
 QUESTION = re.compile(r".+ Pick: \S.*")  # as tools/call_skill.py reads a question; one line, `.` stops at its end
+MARKDOWN = MarkdownIt("commonmark")
+FRONTMATTER = re.compile(r"\A---\n(.*?)\n---(?:\n|\Z)", re.DOTALL)
+QUOTES = " \"'"  # what may wrap a frontmatter value
+TOP = ("h1", "h2")  # the headings that shape a SKILL.md: its title and its sections
 SECTIONS = ["## In", "## Out", "## Think", "## Act"]
 
 
@@ -57,34 +65,48 @@ def load(path: Path) -> Any:  # ruff: ignore[any-type]: whatever JSON the file h
         return None
 
 
-def lines_of(path: Path) -> list[str] | None:
+def lines_of(path: Path) -> set[str] | None:
     """Read a file of the written skill.
 
     Returns:
-        Its lines that hold something, in order, the space around each taken off, or None when it can't be read.
+        Its lines that hold something, the space around each taken off, or None when it can't be read.
 
     """
     try:
-        return [line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        return {line.strip() for line in path.read_text(encoding="utf-8").splitlines()} - {""}
     except OSError, ValueError:
         return None
 
 
-def misshapen(out: Path, skill_md: list[str]) -> list[str]:
-    """Hold SKILL.md to the shape every skill has.
+def misshapen(out: Path) -> list[str]:
+    """Hold a SKILL.md that can be read to the shape every skill has.
 
     Returns:
-        A line when its name isn't the folder's, and a line when its four sections aren't there, each once, in
-        order; a section's heading inside fenced code doesn't count.
+        A line per rule it breaks: a name that isn't the folder's, headings that aren't a title then the four
+        sections, no description, a Think that holds no question or a line that isn't one.
 
     """
-    name = next((line.removeprefix("name:").strip() for line in skill_md if line.startswith("name:")), "")
-    fails = [] if name == out.resolve().name else [fail("W5", out / "SKILL.md")]
-    sections, fenced = [], False
-    for line in skill_md:
-        fenced ^= line.startswith(("```", "~~~"))
-        sections += [line] if line in SECTIONS and not fenced else []
-    return fails if sections == SECTIONS else [*fails, fail("W6", out / "SKILL.md")]
+    text = (out / "SKILL.md").read_text(encoding="utf-8")
+    front = FRONTMATTER.match(text)
+    fields = dict(line.split(":", 1) for line in front[1].splitlines() if ":" in line) if front else {}
+    lines = text[front.end() :].splitlines() if front else text.splitlines()
+    heads = [head for head in MARKDOWN.parse("\n".join(lines)) if head.type == "heading_open" and head.tag in TOP]
+    marks = ["#" if head.tag == "h1" else lines[head.map[0]].strip() for head in heads]
+    ends = [*(head.map[0] for head in heads[1:]), len(lines)]
+    think = [
+        line
+        for mark, head, end in zip(marks, heads, ends, strict=True)
+        if mark == "## Think"
+        for line in lines[head.map[1] : end]
+        if line.strip()
+    ]
+    broken = {
+        "W5": fields.get("name", "").strip(QUOTES) != out.resolve().name,
+        "W6": marks != ["#", *SECTIONS],
+        "W7": not fields.get("description", "").strip(QUOTES),
+        "W8": not think or not all(line.rstrip().endswith("?") for line in think),
+    }
+    return [fail(rule, out / "SKILL.md") for rule, is_broken in broken.items() if is_broken]
 
 
 def unsorted(text: str, ruling: dict[str, Any]) -> str:
@@ -134,7 +156,7 @@ def unwritten(out: Path, ruled: list[tuple[dict[str, str], dict[str, Any]]]) -> 
         elif ruling.get("goes_to") == "check" and ruling.get("rule") not in ids:
             fails.append(fail("W3", named(row)))
     unnamed = [file for file in sorted(references - {"SKILL.md"}) if not any(file in line for line in skill_md)]
-    return fails + [fail("W4", file) for file in unnamed] + misshapen(out, skill_md)
+    return fails + [fail("W4", file) for file in unnamed] + misshapen(out)
 
 
 def check(sources: Path, out: Path | None) -> tuple[list[str], list[str]]:

@@ -32,6 +32,11 @@ TEACH = {"goes_to": "teach", "line": STEP}
 ASKED = "Dropped the Tuesday sentence: it isn't about the work. Pick: leave it out"
 DROP = {"goes_to": "drop", "question": ASKED}
 QUESTION = f"Q1: {ASKED}\n"  # what a passing check prints for the dropped row
+# A reference that says R1, the ruling that names it, and the step of SKILL.md that loads it.
+RULE = "Name the branch `<type>/<slug>`."
+REFERENCE = {"out/references/git.md": f"# Git\n\n{RULE}\n"}
+REFERRED = {"goes_to": "teach", "file": "references/git.md", "line": RULE}
+LOADED = {"out/SKILL.md": "1. Run `cat ${CLAUDE_SKILL_DIR}/references/git.md` and follow every rule it prints.\n"}
 
 
 def rulings(first: object, second: object) -> dict[str, str]:
@@ -51,6 +56,10 @@ PASSES = {
         rulings(TEACH, DROP),
     ),
     "written: SKILL.md holds the teach row's line": (OUT, rulings(TEACH, DROP) | WRITTEN),
+    "written: the reference a ruling names holds the teach row's line, and SKILL.md names the reference": (
+        OUT,
+        rulings(REFERRED, DROP) | REFERENCE | LOADED,
+    ),
     "written: rules.json holds the check row's rule": (
         OUT,
         rulings({"goes_to": "check", "rule": "B1"}, DROP) | WRITTEN,
@@ -74,6 +83,18 @@ BREAKS = {
         rulings(TEACH | {"line": "1. Name the branch."}, DROP) | WRITTEN,
         "W2",
         R1,
+    ),
+    "W2: the reference a ruling names doesn't hold the teach row's line": (
+        OUT,
+        rulings(REFERRED | {"line": "Name the branch."}, DROP) | REFERENCE | LOADED,
+        "W2",
+        R1,
+    ),
+    "W4: SKILL.md doesn't name the reference a ruling names": (
+        OUT,
+        rulings(REFERRED, DROP) | REFERENCE | WRITTEN,
+        "W4",
+        "references/git.md",
     ),
     "W3: rules.json doesn't hold the check row's rule": (
         OUT,

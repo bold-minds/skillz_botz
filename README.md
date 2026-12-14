@@ -20,10 +20,10 @@ skillz is being rebuilt from scratch on the `rebuild` branch. The skills on `mai
 `tools/call_skill.py` runs the steps of `skills/write-skill/skill.json` in order, printing each line as it happens. Scripts decide what is done; Claude does only the two judgment steps.
 
 1. `tools/list_rules.py` lists the sources and the old skill in `sources/sentences.json`, a row each: every sentence of a `.md` file; every `#` heading and code block, as written; any other line of it that holds a letter or a digit, such as a table's; every other file of the old skill, by its name. A row listed on an earlier run keeps its id, and its ruling in `sources/rulings.json`.
-2. Claude rules each row that has no ruling yet: `teach`, `check` or `drop`. A dropped row gets a question with a pick (`work-sort.md`).
+2. Claude rules each row that has no ruling yet: `teach`, `check` or `drop`. A dropped row gets a question with a pick. A taught row that is a rule of one area of the work, such as a language, names a reference file for it, `references/<area>.md` (`work-sort.md`).
 3. `scripts/check_sort.py` fails each row that has no ruling, or was dropped with no question. Claude gets the failing lines and fixes them, up to twice. When it passes, it prints the questions.
-4. Claude writes the new `SKILL.md` from the teach rows and, for what a script can decide, a check script and its `rules.json`. It notes, for each teach row, the line of `SKILL.md` that says it, and for each check row, the rule in `rules.json` that enforces it (`work-write.md`).
-5. `scripts/check_sort.py --written` runs step 3's check again, and fails each teach row whose line `SKILL.md` doesn't hold, and each check row whose rule `rules.json` doesn't hold. Claude fixes those the same way.
+4. Claude writes the new `SKILL.md` from the teach rows; each reference file from the rows that name it, with a step in `SKILL.md` that prints it before the work it is for; and, for what a script can decide, a check script and its `rules.json`. It notes, for each teach row, the line that says it, and for each check row, the rule in `rules.json` that enforces it (`work-write.md`).
+5. `scripts/check_sort.py --written` runs step 3's check again. It fails each teach row whose line isn't in `SKILL.md` or in the reference its ruling names, each reference `SKILL.md` doesn't name, and each check row whose rule `rules.json` doesn't hold. Claude fixes those the same way.
 
 The run ends with the questions, then `call-skill: success` or the step it failed at. To overturn a ruling, change it in `sources/rulings.json`, or say so in the owner's words, and run again.
 
@@ -42,7 +42,7 @@ What it doesn't do yet:
 - The check confirms each check row names a rule in `rules.json`. Nothing runs the written check script, or tests it.
 - A row gets one ruling, even when it holds several rules.
 - An old file that isn't `.md`, such as a check script, is one row. What it holds carries over by Claude's reading of it, not rule by rule.
-- It writes one `SKILL.md`, a check script and a `rules.json`. An old skill's other `.md` files are folded into the `SKILL.md`. It can't write a skill that has its own `skill.json` steps, so it can't revise itself.
+- It writes a `SKILL.md`, its reference files, a check script and a `rules.json`. A reference gets an example only when the sources give one. It can't write a skill that has its own `skill.json` steps, so it can't revise itself.
 - A revise rewrites `SKILL.md`, so on the next run its lines are new rows, to rule again.
 
 ## Checks
@@ -55,7 +55,7 @@ What it doesn't do yet:
 
 CI also runs `claude plugin validate --strict .`.
 
-`task e2e` runs write-skill with the real `claude` on each made-up case in `skills/write-skill/tests/e2e/`: `write-standup` writes a skill from scratch, and `name-branch` revises an old one. The skills it writes land in `.e2e/`, to be read. It costs money, so neither `task validate` nor CI runs it.
+`task e2e` runs write-skill with the real `claude` on each made-up case in `skills/write-skill/tests/e2e/`: `write-standup` writes a skill from scratch, `name-branch` revises an old one, and `write-test` writes a skill with a reference file for one area. The skills it writes land in `.e2e/`, to be read. It costs money, so neither `task validate` nor CI runs it.
 
 ## Install
 

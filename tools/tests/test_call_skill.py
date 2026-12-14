@@ -9,7 +9,6 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 from tools import call_skill
 
@@ -41,23 +40,13 @@ TOLD = call_skill.DEFAULTS["fix_prompt"].format  # the fix Claude is told, from 
 
 
 def skill(*steps: dict[str, object], inputs: tuple[str, ...] = ()) -> dict[str, str]:
-    """Build a skill.json from its steps and its inputs' names.
-
-    Returns:
-        The file, by its path in a case's folder.
-
-    """
+    """Build a skill.json, by its path in a case's folder, from its steps and its inputs' names."""
     named = [{"name": name, "must": f"the {name}"} for name in inputs]
     return {"skill/skill.json": json.dumps({"inputs": named, "steps": steps})}
 
 
 def script(cmd: str) -> dict[str, object]:
-    """Build a script step.
-
-    Returns:
-        The step.
-
-    """
+    """Build a script step."""
     return {"type": "script", "cmd": cmd}
 
 
@@ -139,12 +128,6 @@ STOPS = {
         ["call-skill: input 'doc' is given twice"],
         0,
     ),
-    "skill.json names an input twice": (
-        skill(script("true"), inputs=("doc", "doc")),
-        ["doc=doc.md"],
-        ["call-skill: skill.json names input 'doc' twice"],
-        0,
-    ),
     "a cmd names a place that is no input": (
         skill(script("test -f {doc}")),
         [],
@@ -155,12 +138,6 @@ STOPS = {
         skill(CLAUDE_STEP),
         [],
         ["call-skill: work file work.md isn't in ROOT/skill"],
-        0,
-    ),
-    "a cmd doesn't split into words": (
-        skill(script("echo 'open")),
-        [],
-        ["call-skill: cmd \"echo 'open\" doesn't split into words: No closing quotation"],
         0,
     ),
     "a script fails with no fix: its lines print and the run stops": (
@@ -197,23 +174,14 @@ STOPS = {
         ["step 1 claude: work.md: claude failed: boom"],
         1,
     ),
-    "a work file isn't text": (
-        skill(CLAUDE_STEP) | {"skill/work.md": "\udcff", "bin/claude": CLAUDE},
-        [],
-        ["step 1 claude: work.md: the work file can't be read"],
-        1,
-    ),
 }
 
 
 def write(root: Path, files: dict[str, str]) -> None:
-    """Write a case's files under its folder, each one runnable, with the folder's path for ROOT.
-
-    A lone surrogate in a text becomes a byte that isn't UTF-8.
-    """
+    """Write a case's files under its folder, each one runnable, with the folder's path for ROOT."""
     for name, text in files.items():
         (root / name).parent.mkdir(parents=True, exist_ok=True)
-        (root / name).write_text(text.replace("ROOT", str(root)), encoding="utf-8", errors="surrogateescape")
+        (root / name).write_text(text.replace("ROOT", str(root)), encoding="utf-8")
         (root / name).chmod(0o755)
 
 
@@ -258,23 +226,6 @@ class TestCall(unittest.TestCase):
 
                 # Assert
                 self.assertEqual((printed, code), (expected, 1))
-
-    def test_call_fails_with_a_short_time_limit(self) -> None:
-        """A script that runs past the time limit fails, and the run stops."""
-        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(call_skill.DEFAULTS, {"script_timeout_s": 0.2}):
-            # Arrange
-            root = Path(folder)
-            write(root, skill(script("sleep 5")))
-            printed: list[str] = []
-
-            # Act
-            code = call_skill.call(root / "skill", [], None, root, printed.append)
-
-            # Assert
-            self.assertEqual(
-                (printed, code),
-                (["step 1 script: sleep 5: fail", "  didn't finish in 0.2 seconds", "call-skill: fail at step 1"], 1),
-            )
 
 
 class TestMain(unittest.TestCase):

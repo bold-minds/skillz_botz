@@ -13,9 +13,9 @@ skill.json must match config/skill.schema.json beside this script; config/run.js
 may name `{skill}` (the skill's folder) and `{<input>}` for each input, and so may a work file. Steps run in the folder
 this is run from.
 
-- A script step runs its command: exit 0 is success; anything else is fail, and so is running past run.json's time
-  limit. With `fix`, a fail hands the script's lines to Claude with that work file, in the session the work file
-  already ran in when there is one, and the script runs again, up to `retry` times.
+- A script step runs its command: exit 0 is success; anything else is fail. With `fix`, a fail hands the script's
+  lines to Claude with that work file, in the session the work file already ran in when there is one, and the script
+  runs again, up to `retry` times.
 - A Claude step runs `claude -p` with the work file, on run.json's model.
 
 Prints each line as it happens: a line per step and per fix, with each script's lines under it; then every
@@ -61,9 +61,7 @@ class Run:
     def fill(self, text: str, *, quote: bool = True) -> str:
         """Put the run's values in a command's or a work file's placeholders; any other `{word}` stays as written.
 
-        Returns:
-            The text, each value quoted for word splitting unless quote is false.
-
+        Each value is quoted for word splitting unless quote is false.
         """
 
         def value(match: re.Match[str]) -> str:
@@ -75,12 +73,7 @@ class Run:
 
 
 def load(skill: Path) -> tuple[dict[str, Any], list[str]]:
-    """Read and validate a skill's skill.json.
-
-    Returns:
-        The workflow, and the line saying what is wrong with it; none when it can run.
-
-    """
+    """Read and validate a skill's skill.json: the workflow, and the line saying what is wrong with it, if anything."""
     path = skill / "skill.json"
     try:
         workflow = json.loads(path.read_text(encoding="utf-8"))
@@ -98,27 +91,17 @@ def load(skill: Path) -> tuple[dict[str, Any], list[str]]:
 def values(skill: Path, workflow: dict[str, Any], given: list[str]) -> tuple[dict[str, str], list[str]]:
     """Match the command line's `<input>=<path>` pairs to skill.json's inputs, and check every step can run.
 
-    Returns:
-        The placeholder values, and the lines that stop the run: an input skill.json names twice, a work file not in
-        the skill, a cmd that doesn't split into words or names a placeholder that isn't an input, a pair that isn't
-        `<input>=<path>`, names no input or comes twice, and a `Missing:` line for each input not given.
-
+    Gives the placeholder values, and the lines that stop the run: a work file not in the skill, a cmd that names a
+    placeholder that isn't an input, a pair that isn't `<input>=<path>`, names no input or comes twice, and a
+    `Missing:` line for each input not given.
     """
     steps = workflow["steps"]
-    names = [entry["name"] for entry in workflow["inputs"]]
     inputs = {entry["name"]: entry["must"] for entry in workflow["inputs"]}
     scripts = [step["cmd"] for step in steps if step["type"] == "script"]
     works = [step["cmd"] for step in steps if step["type"] == "claude"]
     works += [step["fix"] for step in steps if "fix" in step]
     found = {"skill": str(skill)}
-    twice = sorted({name for name in names if names.count(name) > 1})
-    problems = [f"call-skill: skill.json names input {name!r} twice" for name in twice]
-    problems += [f"call-skill: work file {work} isn't in {skill}" for work in works if not (skill / work).is_file()]
-    for cmd in scripts:
-        try:
-            shlex.split(cmd)
-        except ValueError as error:
-            problems.append(f"call-skill: cmd {cmd!r} doesn't split into words: {error}")
+    problems = [f"call-skill: work file {work} isn't in {skill}" for work in works if not (skill / work).is_file()]
     for pair in given:
         name, sep, value = pair.partition("=")
         if not sep or not value:
@@ -136,26 +119,12 @@ def values(skill: Path, workflow: dict[str, Any], given: list[str]) -> tuple[dic
 
 
 def run_script(run: Run, cmd: str) -> tuple[bool, list[str]]:
-    """Run a script command in the run's folder, within run.json's time limit.
-
-    Returns:
-        Whether it exited 0, and its output lines.
-
-    """
-    limit = DEFAULTS["script_timeout_s"]
+    """Run a script command in the run's folder: whether it exited 0, and its output lines."""
     try:
         # the skill's own command from its skill.json, split into words, never through a shell
         proc = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true]
-            shlex.split(run.fill(cmd)),
-            capture_output=True,
-            text=True,
-            errors="replace",
-            cwd=run.cwd,
-            check=False,
-            timeout=limit,
+            shlex.split(run.fill(cmd)), capture_output=True, text=True, errors="replace", cwd=run.cwd, check=False
         )
-    except subprocess.TimeoutExpired:
-        return False, [f"didn't finish in {limit} seconds"]
     except OSError as error:
         return False, [f"couldn't start: {error}"]
     return proc.returncode == 0, (proc.stdout + proc.stderr).strip().splitlines()
@@ -164,15 +133,10 @@ def run_script(run: Run, cmd: str) -> tuple[bool, list[str]]:
 def run_claude(run: Run, work: str, fix: str = "") -> tuple[bool, str]:
     """Run Claude on a work file; with a fix, in the session that work file already ran in, when there is one.
 
-    Returns:
-        Whether it finished, and the line saying how.
-
+    Gives whether it finished, and the line saying how.
     """
     session = run.sessions.get(work) if fix else None
-    try:
-        work_text = run.fill((run.skill / work).read_text(encoding="utf-8"), quote=False).rstrip()
-    except OSError, ValueError:
-        return False, "the work file can't be read"
+    work_text = run.fill((run.skill / work).read_text(encoding="utf-8"), quote=False).rstrip()
     if run.claude is None:
         return False, "claude isn't on PATH"
     given = "".join(f"- {name}: {value}\n" for name, value in run.values.items())
@@ -199,9 +163,7 @@ def run_claude(run: Run, work: str, fix: str = "") -> tuple[bool, str]:
 def check(run: Run, cmd: str, number: int) -> tuple[bool, list[str]]:
     """Run a script step's command once and print it, with its lines; its question lines are kept for the end.
 
-    Returns:
-        Whether it succeeded, and its output lines.
-
+    Gives whether it succeeded, and its output lines.
     """
     ok, lines = run_script(run, cmd)
     run.say(f"step {number} script: {run.fill(cmd, quote=False)}: {'success' if ok else 'fail'}")
@@ -214,12 +176,7 @@ def check(run: Run, cmd: str, number: int) -> tuple[bool, list[str]]:
 
 
 def step_runs(run: Run, step: dict[str, Any], number: int) -> bool:
-    """Run one step: Claude on its work file, or a script and, while it fails, its fix.
-
-    Returns:
-        Whether the run goes on.
-
-    """
+    """Run one step: Claude on its work file, or a script and, while it fails, its fix; true when the run goes on."""
     if step["type"] == "claude":
         ok, how = run_claude(run, step["cmd"])
         run.say(f"step {number} claude: {step['cmd']}: {how}")
@@ -239,12 +196,7 @@ def step_runs(run: Run, step: dict[str, Any], number: int) -> bool:
 
 
 def call(skill: Path, given: list[str], claude: str | None, cwd: Path, say: Callable[[str], None]) -> int:
-    """Run a skill's workflow, printing each line through `say` as it happens.
-
-    Returns:
-        The exit code: 0 when every step succeeded, else 1.
-
-    """
+    """Run a skill's workflow, printing each line through `say` as it happens; 0 when every step succeeded, else 1."""
     run = Run(skill.resolve(), {}, claude, cwd, say)
     workflow, problems = load(run.skill)
     if not problems:
@@ -263,12 +215,7 @@ def call(skill: Path, given: list[str], claude: str | None, cwd: Path, say: Call
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run the skill named on the command line, printing each line as it happens.
-
-    Returns:
-        0 on success, else 1.
-
-    """
+    """Run the skill named on the command line, printing each line as it happens; 0 on success, else 1."""
     parser = argparse.ArgumentParser(description="Run a skill's steps in order, from its skill.json.")
     parser.add_argument("skill", type=Path, help="the skill's folder, holding skill.json")
     parser.add_argument("inputs", nargs="*", help="<input>=<path> for each input skill.json names")

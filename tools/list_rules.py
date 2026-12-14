@@ -22,8 +22,8 @@ old skill gives one row, naming it.
 A row listed on an earlier run keeps its id, and <sources>/rulings.json keeps its ruling; rulings for rows no longer
 listed are taken out.
 
-Stops, writing nothing, when <sources> holds anything but .md files or sits inside <out>, when job.md gives no row,
-or when a .md file isn't UTF-8 text.
+Stops, writing nothing, when <sources> holds anything but .md files or sits inside <out>, when <out> isn't named
+action-object, when job.md gives no row, or when a .md file isn't UTF-8 text.
 """
 
 import argparse
@@ -42,17 +42,13 @@ CONFIG: dict[str, Any] = json.loads(
 JOB, SENTENCES, RULINGS, OLD = "job.md", "sentences.json", "rulings.json", "old:"
 MARKDOWN = MarkdownIt("commonmark").enable("table").disable("html_block")
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---(?:\n|\Z)", re.DOTALL)
+NAME = re.compile(r"[a-z]+-[a-z]+")  # a skill's folder: two words, action-object
 WHOLE = ("fence", "code_block")  # the blocks that are one row, as written
 CELL = ("th_open", "td_open")
 
 
 def sentences(prose: str) -> list[str]:
-    """Split prose into its sentences.
-
-    Returns:
-        The sentences in order, each with its closing marks.
-
-    """
+    """Split prose into its sentences, in order, each with its closing marks."""
     found: list[str] = []
     words: list[str] = []
     for word in prose.split():
@@ -67,10 +63,8 @@ def sentences(prose: str) -> list[str]:
 def texts(markdown: str) -> list[str]:
     """Cut a markdown file into the texts that each get a row, losing no line.
 
-    Returns:
-        In order: the sentences of each block of prose, each `#` heading and code block as written, and each line
-        no block claims.
-
+    In order: the sentences of each block of prose, each `#` heading and code block as written, and each line no
+    block claims.
     """
     markdown = FRONTMATTER.sub(lambda front: front[1].replace("\n", "\n\n") + "\n\n", markdown)  # a line, a block
     lines = markdown.splitlines()
@@ -92,10 +86,9 @@ def texts(markdown: str) -> list[str]:
 
 
 def listing(sources: Path, out: Path, before: list[dict[str, str]]) -> list[dict[str, str]]:
-    """List the sources' .md files, then the old skill's files, each in name order.
+    """List the sources' .md files, then the old skill's files, each in name order, a row per text.
 
-    Returns:
-        A row per text: its id, the one it had in `before` or the next new one; its source; its text.
+    A row is its id, the one it had in `before` or the next new one; its source; its text.
 
     Raises:
         ValueError: A .md file isn't UTF-8 text.
@@ -127,11 +120,9 @@ def listing(sources: Path, out: Path, before: list[dict[str, str]]) -> list[dict
 
 
 def misplaced(sources: Path, out: Path) -> str:
-    """Find what the sources folder holds, or sits in, that it must not.
+    """Find what the sources folder holds, or sits in, that it must not, or a skill's folder that isn't named right.
 
-    Returns:
-        The line saying so, or nothing.
-
+    Gives the line saying so, or nothing.
     """
     ours = {SENTENCES, RULINGS}
     extra = sorted(path.name for path in sources.glob("[!.]*") if path.suffix != ".md" and path.name not in ours)
@@ -139,16 +130,13 @@ def misplaced(sources: Path, out: Path) -> str:
         return f"{sources} holds {', '.join(extra)}; it takes only .md files, so take them out"
     if sources.resolve().is_relative_to(out.resolve()):
         return f"{sources} is inside {out}; keep the sources outside the skill's folder"
+    if not NAME.fullmatch(out.resolve().name):
+        return f"{out} isn't named action-object, two lowercase words and a hyphen; rename the skill's folder"
     return ""
 
 
 def load(path: Path, kind: type) -> Any:  # ruff: ignore[any-type]: a list of rows or the rulings by id
-    """Read a JSON file an earlier run left.
-
-    Returns:
-        What it holds, or an empty `kind` when it isn't there or doesn't hold one.
-
-    """
+    """Read a JSON file an earlier run left; an empty `kind` when it isn't there or doesn't hold one."""
     try:
         found = json.loads(path.read_text(encoding="utf-8"))
     except OSError, ValueError:
@@ -157,12 +145,7 @@ def load(path: Path, kind: type) -> Any:  # ruff: ignore[any-type]: a list of ro
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Write the sentences file for the sources and the old skill named on the command line.
-
-    Returns:
-        0 when written, 1 when it stops.
-
-    """
+    """Write the sentences file for the folders named on the command line; 0 when written, 1 when it stops."""
     parser = argparse.ArgumentParser(description="List a skill's sources and its old skill as rows.")
     parser.add_argument("sources", type=Path, help="the folder holding job.md and the owner's words in other .md files")
     parser.add_argument("out", type=Path, help="the skill's folder, holding the old skill when there is one")

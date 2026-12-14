@@ -1,0 +1,13 @@
+# Sort the rules
+
+`{sources}/sentences.json` lists the job, the owner's words and the old skill, a row each: a sentence, a heading, a code block or a table line as written, or an old file by its name. `{sources}/rulings.json` holds each row's ruling under its id. Rule every row that has none. A ruling already there stands, unless a new row replaces what it ruled.
+
+1. Read every `.md` file in `{sources}`, and the skill in `{out}` when there is one. A row whose `source` starts `old:` is the old skill's.
+2. Rule each row:
+   - `teach`: it says what the skill does, when it is used, or how to do the work: a method, a judgment call, which tool to use, an example. The new SKILL.md will say it.
+   - `check`: a script can decide it from the skill's output alone. The new check script will enforce it.
+   - `drop`: the new skill leaves it out. A row of the old skill that the owner's words replace whole drops.
+3. A row that holds several rules still gets one ruling, by the parts the new skill keeps: `teach` when one of them needs teaching, else `check`.
+4. Rule an old file's row by what the file holds: `check` for a check script or its `rules.json` when their checks carry over, `teach` for a file the new skill still uses.
+5. Write each ruling in `{sources}/rulings.json` under its row's id: `{"R1": {"goes_to": "teach"}, "R2": {"goes_to": "drop", "question": "<question>"}}`.
+6. Give each dropped row's ruling a `question` on one line: what was dropped and why, then ` Pick: <what you would do>`. A dropped heading needs none.

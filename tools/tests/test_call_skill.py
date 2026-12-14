@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tools import call_skill
 
@@ -23,19 +24,23 @@ if value("--resume"):
     (here / "fixed").touch()
 print(json.dumps({{
     "session_id": value("--resume") or "s1",
-    "result": "Done.\\nQ1: Keep the cap? Pick: keep",
-    "total_cost_usd": float(value("--max-budget-usd")),
+    "result": "Done.",
+    "total_cost_usd": 0.25,
     "modelUsage": {{value("--model") + value("--effort"): {{}}}},
 }}))
 """
 BROKEN = f"#!{sys.executable}\nimport sys\nsys.stderr.write('boom\\n')\nsys.exit(1)\n"
 
 WORK = {"skill/work.md": "Rule the rows in {doc}.\n"}
-OURS = {"type": "claude", "cmd": "work.md", "model": "opus", "effort": "high", "budget_usd": 2}
-DEFAULTS = f"model {call_skill.DEFAULTS['model']}, ${call_skill.DEFAULTS['budget_usd']:.3f}"
+OURS = {"type": "claude", "cmd": "work.md", "model": "opus", "effort": "high"}
+PLAIN = {"type": "claude", "cmd": "work.md"}
+DONE = "done, session s1; model opushigh, $0.250"
+DEFAULT = f"done, session s1; model {call_skill.DEFAULTS['model']}, $0.250"
 QUESTION = "Q1: Keep the cap? Pick: keep"
-FIXED = {"type": "script", "cmd": "test -f bin/fixed"}  # passes once the stand-in claude was resumed
+FIXED = {"type": "script", "cmd": "test -f bin/fixed", "fix": "work.md"}  # passes once the stand-in was resumed
 PROMPT = "Rule the rows in ROOT/doc.md.\n\nInputs:\n- skill: ROOT/skill\n- doc: ROOT/doc.md\n"
+BARE = "Rule the rows in {doc}.\n\nInputs:\n- skill: ROOT/skill\n"  # the prompt when the skill has no inputs
+TOLD = call_skill.DEFAULTS["fix_prompt"].format  # the fix Claude is told, from a failed cmd and its lines
 
 
 def skill(*steps: dict[str, object], inputs: tuple[str, ...] = ()) -> dict[str, str]:
@@ -49,69 +54,63 @@ def skill(*steps: dict[str, object], inputs: tuple[str, ...] = ()) -> dict[str, 
     return {"skill/skill.json": json.dumps({"inputs": named, "steps": steps})}
 
 
-def on(kind: str, action: str, cmd: str, **more: object) -> dict[str, object]:
-    """Build a script step's status entry.
+def script(cmd: str) -> dict[str, object]:
+    """Build a script step.
 
     Returns:
-        The entry.
+        The step.
 
     """
-    return {"type": kind, "action": action, "cmd": cmd, **more}
+    return {"type": "script", "cmd": cmd}
 
 
 # Each case: the files, the pairs given, the lines printed and the prompts claude got. ROOT is the case's folder.
 RUNS = {
-    "script steps run in order": (
-        skill({"type": "script", "cmd": "true"}, {"type": "script", "cmd": "test -d skill"}),
+    "script steps run in order, each with its lines under it": (
+        skill(script("echo listed"), script("test -d skill")),
         [],
-        ["step 1 script: true: success", "step 2 script: test -d skill: success"],
+        ["step 1 script: echo listed: success", "  listed", "step 2 script: test -d skill: success"],
         [],
     ),
     "an input fills its place in a cmd, and so does the skill's folder": (
-        skill({"type": "script", "cmd": "test -f {doc} -a -d {skill}"}, inputs=("doc",)) | {"doc.md": ""},
+        skill(script("test -f {doc} -a -d {skill}"), inputs=("doc",)) | {"doc.md": ""},
         ["doc=ROOT/doc.md"],
         ["step 1 script: test -f ROOT/doc.md -a -d ROOT/skill: success"],
         [],
     ),
-    "a Claude step gets its work file and the inputs, on the step's model, effort and budget": (
+    "a Claude step gets its work file and the inputs, on the step's model and effort": (
         skill(OURS, inputs=("doc",)) | WORK | {"bin/claude": CLAUDE},
         ["doc=ROOT/doc.md"],
-        ["step 1 claude: work.md: done, session s1; model opushigh, $2.000", QUESTION],
+        [f"step 1 claude: work.md: {DONE}"],
         [PROMPT],
     ),
-    "a Claude step with no settings runs on the defaults": (
-        skill({"type": "claude", "cmd": "work.md"}) | WORK | {"bin/claude": CLAUDE},
+    "a Claude step with no settings runs on the default model": (
+        skill(PLAIN) | WORK | {"bin/claude": CLAUDE},
         [],
-        [f"step 1 claude: work.md: done, session s1; {DEFAULTS}", QUESTION],
-        ["Rule the rows in {doc}.\n\nInputs:\n- skill: ROOT/skill\n"],
+        [f"step 1 claude: work.md: {DEFAULT}"],
+        [BARE],
     ),
     "a failing script hands its lines to Claude in the work file's session, then runs again": (
-        skill(OURS, FIXED | {"status": [on("fail", "claude", "work.md", retry=1)]}, inputs=("doc",))
-        | WORK
-        | {"bin/claude": CLAUDE},
+        skill(OURS, FIXED, inputs=("doc",)) | WORK | {"bin/claude": CLAUDE},
         ["doc=ROOT/doc.md"],
         [
-            "step 1 claude: work.md: done, session s1; model opushigh, $2.000",
+            f"step 1 claude: work.md: {DONE}",
             "step 2 script: test -f bin/fixed: fail",
-            "  fail: claude work.md: done, session s1; model opushigh, $2.000",
+            f"  fix: claude work.md: {DONE}",
             "step 2 script: test -f bin/fixed: success",
+        ],
+        [PROMPT, TOLD(cmd="test -f bin/fixed", lines="(no output)")],
+    ),
+    "a script's question prints once, at the end": (
+        skill(script(f"echo '{QUESTION}'"), script(f"echo '{QUESTION}'"), script("true")),
+        [],
+        [
+            f"step 1 script: echo '{QUESTION}': success",
+            f"step 2 script: echo '{QUESTION}': success",
+            "step 3 script: true: success",
             QUESTION,
         ],
-        [PROMPT, call_skill.DEFAULTS["fix_prompt"].format(cmd="test -f bin/fixed", lines="(no output)")],
-    ),
-    "a success action runs a script after its step": (
-        skill({"type": "script", "cmd": "true", "status": [on("success", "script", "test -d skill")]}),
         [],
-        ["step 1 script: true: success", "  success: script test -d skill: success"],
-        [],
-    ),
-    "a success action may hand a work file to Claude": (
-        skill({"type": "script", "cmd": "true", "status": [on("success", "claude", "work.md")]})
-        | WORK
-        | {"bin/claude": CLAUDE},
-        [],
-        ["step 1 script: true: success", f"  success: claude work.md: done, session s1; {DEFAULTS}", QUESTION],
-        ["Rule the rows in {doc}.\n\nInputs:\n- skill: ROOT/skill\n"],
     ),
 }
 
@@ -135,56 +134,47 @@ STOPS = {
         ["call-skill: ROOT/skill/skill.json: top level: 'steps' is a required property"],
         0,
     ),
-    "an input isn't given": (
-        skill({"type": "script", "cmd": "true"}, inputs=("doc",)),
-        [],
-        ["Missing: doc: the doc"],
-        0,
-    ),
-    "a pair isn't <input>=<path>": (
-        skill({"type": "script", "cmd": "true"}),
-        ["doc"],
-        ["call-skill: 'doc' isn't <input>=<path>"],
-        0,
-    ),
+    "an input isn't given": (skill(script("true"), inputs=("doc",)), [], ["Missing: doc: the doc"], 0),
+    "a pair isn't <input>=<path>": (skill(script("true")), ["doc"], ["call-skill: 'doc' isn't <input>=<path>"], 0),
     "a pair names no input": (
-        skill({"type": "script", "cmd": "true"}),
+        skill(script("true")),
         ["doc=doc.md"],
         ["call-skill: 'doc' isn't an input of skill: none"],
         0,
     ),
-    "an input is named twice": (
-        skill({"type": "script", "cmd": "true"}, inputs=("doc", "doc")),
+    "an input is given twice": (
+        skill(script("true"), inputs=("doc",)),
+        ["doc=first.md", "doc=second.md"],
+        ["call-skill: input 'doc' is given twice"],
+        0,
+    ),
+    "skill.json names an input twice": (
+        skill(script("true"), inputs=("doc", "doc")),
         ["doc=doc.md"],
         ["call-skill: skill.json names input 'doc' twice"],
         0,
     ),
     "a cmd names a place that is no input": (
-        skill({"type": "script", "cmd": "test -f {doc}"}),
+        skill(script("test -f {doc}")),
         [],
         ["call-skill: skill.json names {doc}, which isn't an input"],
         0,
     ),
-    "a work file isn't in the skill": (
-        skill({"type": "claude", "cmd": "work.md"}),
-        [],
-        ["call-skill: work file work.md isn't in ROOT/skill"],
-        0,
-    ),
+    "a work file isn't in the skill": (skill(PLAIN), [], ["call-skill: work file work.md isn't in ROOT/skill"], 0),
     "a cmd doesn't split into words": (
-        skill({"type": "script", "cmd": "echo 'open"}),
+        skill(script("echo 'open")),
         [],
         ["call-skill: cmd \"echo 'open\" doesn't split into words: No closing quotation"],
         0,
     ),
-    "a script fails with nothing to follow: its lines print and the run stops": (
-        skill({"type": "script", "cmd": "sh -c 'echo broken; exit 1'"}),
+    "a script fails with no fix: its lines print and the run stops": (
+        skill(script("sh -c 'echo broken; exit 1'")),
         [],
         ["step 1 script: sh -c 'echo broken; exit 1': fail", "  broken"],
         1,
     ),
     "a script can't start": (
-        skill({"type": "script", "cmd": "nowhere/run.sh"}),
+        skill(script("nowhere/run.sh")),
         [],
         [
             "step 1 script: nowhere/run.sh: fail",
@@ -193,43 +183,46 @@ STOPS = {
         1,
     ),
     "the fixes run out: Claude fixes once, the script fails again and the run stops": (
-        skill({"type": "script", "cmd": "false", "status": [on("fail", "claude", "work.md", retry=1)]})
-        | WORK
-        | {"bin/claude": CLAUDE},
+        skill(script("false") | {"fix": "work.md"}) | WORK | {"bin/claude": CLAUDE},
         [],
-        [
-            "step 1 script: false: fail",
-            f"  fail: claude work.md: done, session s1; {DEFAULTS}",
-            "step 1 script: false: fail",
-            QUESTION,
-        ],
+        ["step 1 script: false: fail", f"  fix: claude work.md: {DEFAULT}", "step 1 script: false: fail"],
         1,
     ),
-    "claude isn't on PATH": (
-        skill({"type": "claude", "cmd": "work.md"}) | WORK,
+    "a fix that fails stops the run": (
+        skill(script("false") | {"fix": "work.md"}) | WORK | {"bin/claude": BROKEN},
         [],
-        ["step 1 claude: work.md: claude isn't on PATH"],
+        ["step 1 script: false: fail", "  fix: claude work.md: claude failed: boom"],
         1,
     ),
+    "claude isn't on PATH": (skill(PLAIN) | WORK, [], ["step 1 claude: work.md: claude isn't on PATH"], 1),
     "claude fails": (
-        skill({"type": "claude", "cmd": "work.md"}) | WORK | {"bin/claude": BROKEN},
+        skill(PLAIN) | WORK | {"bin/claude": BROKEN},
         [],
         ["step 1 claude: work.md: claude failed: boom"],
+        1,
+    ),
+    "a work file isn't text": (
+        skill(PLAIN) | {"skill/work.md": "\udcff", "bin/claude": CLAUDE},
+        [],
+        ["step 1 claude: work.md: the work file can't be read"],
         1,
     ),
 }
 
 
 def write(root: Path, files: dict[str, str]) -> None:
-    """Write a case's files under its folder, each one runnable, with the folder's path for ROOT."""
+    """Write a case's files under its folder, each one runnable, with the folder's path for ROOT.
+
+    A lone surrogate in a text becomes a byte that isn't UTF-8.
+    """
     for name, text in files.items():
         (root / name).parent.mkdir(parents=True, exist_ok=True)
-        (root / name).write_text(text.replace("ROOT", str(root)), encoding="utf-8")
+        (root / name).write_text(text.replace("ROOT", str(root)), encoding="utf-8", errors="surrogateescape")
         (root / name).chmod(0o755)
 
 
 class TestCall(unittest.TestCase):
-    """call() runs a skill's steps and returns what the run prints."""
+    """call() runs a skill's steps and prints each line as it happens."""
 
     def test_call_succeeds(self) -> None:
         """Every step runs; the lines end with the questions and the success line."""
@@ -239,11 +232,13 @@ class TestCall(unittest.TestCase):
                 root = Path(folder)
                 write(root, {"bin/prompts": ""} | files)
                 pairs = [pair.replace("ROOT", folder) for pair in given]
+                claude = shutil.which("claude", path=root / "bin")
                 expected = [line.replace("ROOT", folder) for line in [*lines, "call-skill: success"]]
                 asked = "".join(f"{prompt}====" for prompt in prompts).replace("ROOT", folder)
+                printed: list[str] = []
 
                 # Act
-                printed, code = call_skill.call(root / "skill", pairs, shutil.which("claude", path=root / "bin"), root)
+                code = call_skill.call(root / "skill", pairs, claude, root, printed.append)
 
                 # Assert
                 self.assertEqual(
@@ -258,13 +253,32 @@ class TestCall(unittest.TestCase):
                 # Arrange
                 root = Path(folder)
                 write(root, files)
+                claude = shutil.which("claude", path=root / "bin")
                 expected = [line.replace("ROOT", folder) for line in [*lines, f"call-skill: fail at step {step}"]]
+                printed: list[str] = []
 
                 # Act
-                printed, code = call_skill.call(root / "skill", given, shutil.which("claude", path=root / "bin"), root)
+                code = call_skill.call(root / "skill", given, claude, root, printed.append)
 
                 # Assert
                 self.assertEqual((printed, code), (expected, 1))
+
+    def test_call_fails_with_a_short_time_limit(self) -> None:
+        """A script that runs past the time limit fails, and the run stops."""
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(call_skill.DEFAULTS, {"script_timeout_s": 0.2}):
+            # Arrange
+            root = Path(folder)
+            write(root, skill(script("sleep 5")))
+            printed: list[str] = []
+
+            # Act
+            code = call_skill.call(root / "skill", [], None, root, printed.append)
+
+            # Assert
+            self.assertEqual(
+                (printed, code),
+                (["step 1 script: sleep 5: fail", "  didn't finish in 0.2 seconds", "call-skill: fail at step 1"], 1),
+            )
 
 
 class TestMain(unittest.TestCase):
@@ -275,7 +289,7 @@ class TestMain(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             # Arrange
             root = Path(folder)
-            write(root, skill({"type": "script", "cmd": "true"}))
+            write(root, skill(script("true")))
             printed = io.StringIO()
 
             # Act

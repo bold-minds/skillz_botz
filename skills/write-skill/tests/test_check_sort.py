@@ -16,48 +16,70 @@ import check_sort  # ruff: ignore[module-import-not-at-top-of-file]: needs the p
 
 RULES = {rule["id"]: rule for rule in json.loads((SKILL / "rules.json").read_text(encoding="utf-8"))}
 
-# The rows every case starts from, as the listing step leaves them.
-TEXTS = ("Name a git branch for a task.", "I wrote this on a Tuesday.")
+# The rows every case starts from, as the listing step leaves them: a sentence to keep, one to drop, a heading.
+TEXTS = ("Name a git branch for a task.", "I wrote this on a Tuesday.", "## Act")
 ROWS = {
     "sources/sentences.json": json.dumps([
         {"id": f"R{n}", "source": "words.md", "text": text} for n, text in enumerate(TEXTS, 1)
     ])
 }
-R1, R2 = (f"R{n} {json.dumps(text)}" for n, text in enumerate(TEXTS, 1))  # each row's name in a line
+R1, R2 = (f"R{n} {json.dumps(text)}" for n, text in enumerate(TEXTS[:2], 1))  # a row's name in a line
 OUT = ["--written", "{root}/out"]  # the command line's flags that check the written skill too
 
 STEP = "1. Name a git branch for the task."  # the line of the new SKILL.md that says R1
-SKILL_MD = {"out/SKILL.md": f"---\nname: name-branch\n---\n\n{STEP}\n"}
+WRITTEN = {"out/SKILL.md": f"---\nname: name-branch\n---\n\n{STEP}\n", "out/rules.json": '[{"id": "B1"}]'}
 TEACH = {"goes_to": "teach", "line": STEP}
-DROP = {"goes_to": "drop", "question": "Dropped the Tuesday sentence: it isn't about the work. Pick: leave it out"}
+ASKED = "Dropped the Tuesday sentence: it isn't about the work. Pick: leave it out"
+DROP = {"goes_to": "drop", "question": ASKED}
+QUESTION = f"Q1: {ASKED}\n"  # what a passing check prints for the dropped row
 
 
-def rulings(first: object, second: object) -> dict[str, str]:
-    """Build the rulings file from R1's ruling and R2's.
+def rulings(first: object, second: object, **more: object) -> dict[str, str]:
+    """Build the rulings file from R1's ruling and R2's; the heading, R3, is dropped.
 
     Returns:
         The file, by its path in a case's folder.
 
     """
-    return {"sources/rulings.json": json.dumps({"R1": first, "R2": second})}
+    return {"sources/rulings.json": json.dumps({"R1": first, "R2": second, "R3": {"goes_to": "drop"}} | more)}
 
 
 # Each case: the command line's flags, then the files beside the rows.
 PASSES = {
-    "every row has a ruling, the dropped one with a question": ([], rulings(TEACH, DROP)),
-    "written: SKILL.md holds the teach row's line": (OUT, rulings(TEACH, DROP) | SKILL_MD),
+    "every row has a ruling: the dropped row's question prints, and the dropped heading needs none": (
+        [],
+        rulings(TEACH, DROP),
+    ),
+    "written: SKILL.md holds the teach row's line": (OUT, rulings(TEACH, DROP) | WRITTEN),
+    "written: rules.json holds the check row's rule": (
+        OUT,
+        rulings({"goes_to": "check", "rule": "B1"}, DROP) | WRITTEN,
+    ),
 }
 
 # Each case: the flags, the files beside the rows, then the broken rule and where it broke.
 BREAKS = {
-    "S1: the rulings file isn't there": ([], {}, "S1", "{root}/sources/rulings.json"),
+    "S1: sentences.json isn't JSON": (
+        [],
+        rulings(TEACH, DROP) | {"sources/sentences.json": "["},
+        "S1",
+        "{root}/sources/sentences.json",
+    ),
+    "S1: rulings.json isn't there": ([], {}, "S1", "{root}/sources/rulings.json"),
     "S2: a row has no ruling": ([], rulings(TEACH, None), "S2", R2),
     "S3: a dropped row has no question": ([], rulings(TEACH, {"goes_to": "drop"}), "S3", R2),
+    "S4: a ruling is for no row": ([], rulings(TEACH, DROP, R9=TEACH), "S4", "R9"),
     "W1: SKILL.md isn't there": (OUT, rulings(TEACH, DROP), "W1", "{root}/out/SKILL.md"),
     "W2: SKILL.md doesn't hold the teach row's line": (
         OUT,
-        rulings(TEACH | {"line": "1. Name the branch."}, DROP) | SKILL_MD,
+        rulings(TEACH | {"line": "1. Name the branch."}, DROP) | WRITTEN,
         "W2",
+        R1,
+    ),
+    "W3: rules.json doesn't hold the check row's rule": (
+        OUT,
+        rulings({"goes_to": "check", "rule": "B2"}, DROP) | WRITTEN,
+        "W3",
         R1,
     ),
 }
@@ -71,10 +93,10 @@ def write(root: Path, files: dict[str, str]) -> None:
 
 
 class TestMain(unittest.TestCase):
-    """main() prints a line per broken rule, then the count."""
+    """main() prints a line per broken rule, or the questions, then the count."""
 
     def test_main_succeeds(self) -> None:
-        """Rulings and a written skill that break no rule print the zero count."""
+        """Rulings and a written skill that break no rule print the questions and the zero count."""
         for name, (flags, files) in PASSES.items():
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 # Arrange
@@ -87,10 +109,10 @@ class TestMain(unittest.TestCase):
                     code = check_sort.main([str(root / "sources"), *(flag.format(root=root) for flag in flags)])
 
                 # Assert
-                self.assertEqual((code, printed.getvalue()), (0, "FAILS: 0\n"))
+                self.assertEqual((code, printed.getvalue()), (0, f"{QUESTION}FAILS: 0\n"))
 
     def test_main_fails(self) -> None:
-        """A broken rule prints its id, where it broke, what it says and its fix, then the count."""
+        """A broken rule prints its id, where it broke, what it says and its fix, then the count; no question."""
         for name, (flags, files, rule, place) in BREAKS.items():
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 # Arrange

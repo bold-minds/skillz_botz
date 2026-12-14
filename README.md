@@ -14,18 +14,18 @@ skillz is being rebuilt from scratch on the `rebuild` branch. The skills on `mai
 
 `/write-skill` writes a skill, or revises one. It needs [uv](https://docs.astral.sh/uv/), and takes two folders:
 
-- `sources`: `job.md`, what the skill does and when it is used, and the owner's words about it in any other `.md` file.
+- `sources`: `job.md`, what the skill does and when it is used, and the owner's words about it in any other `.md` file. It sits outside the skill's folder.
 - `out`: the skill's folder. To revise a skill, give the folder that holds it. The skill is rewritten in place, even when the run then fails, so keep it in git.
 
-`tools/call_skill.py` runs the steps of `skills/write-skill/skill.json` in order. Scripts decide what is done; Claude does only the two judgment steps.
+`tools/call_skill.py` runs the steps of `skills/write-skill/skill.json` in order, printing each line as it happens. Scripts decide what is done; Claude does only the two judgment steps.
 
-1. `tools/list_rules.py` lists the sources and the old skill in `sources/sentences.json`, a row each: every sentence of a `.md` file; every code block, table line and HTML block, whole; any other line of it that holds a letter or a digit; every other file of the old skill, by its name. Only a `#` heading gets no row. It stops when `job.md` says nothing, or when `sources` holds anything but `.md` files.
-2. Claude rules each row `teach`, `check` or `drop` in `sources/rulings.json`, and gives each dropped row a question with a pick (`work-sort.md`).
-3. `scripts/check_sort.py` fails each row that has no ruling, or was dropped with no question. Claude gets the failing lines and fixes them, up to twice.
-4. Claude writes the new `SKILL.md` from the teach rows and, for what a script can decide, a check script and its `rules.json`. It notes, for each teach row, the line of `SKILL.md` that says it (`work-write.md`).
-5. `scripts/check_sort.py --written` runs step 3's check again, and fails each teach row whose noted line the new `SKILL.md` doesn't hold. Claude fixes those the same way.
+1. `tools/list_rules.py` lists the sources and the old skill in `sources/sentences.json`, a row each: every sentence of a `.md` file; every `#` heading and code block, as written; any other line of it that holds a letter or a digit, such as a table's; every other file of the old skill, by its name. A row listed on an earlier run keeps its id, and its ruling in `sources/rulings.json`.
+2. Claude rules each row that has no ruling yet: `teach`, `check` or `drop`. A dropped row gets a question with a pick (`work-sort.md`).
+3. `scripts/check_sort.py` fails each row that has no ruling, or was dropped with no question. Claude gets the failing lines and fixes them, up to twice. When it passes, it prints the questions.
+4. Claude writes the new `SKILL.md` from the teach rows and, for what a script can decide, a check script and its `rules.json`. It notes, for each teach row, the line of `SKILL.md` that says it, and for each check row, the rule in `rules.json` that enforces it (`work-write.md`).
+5. `scripts/check_sort.py --written` runs step 3's check again, and fails each teach row whose line `SKILL.md` doesn't hold, and each check row whose rule `rules.json` doesn't hold. Claude fixes those the same way.
 
-The run prints a line per step, then the questions, then `call-skill: success` or the step it failed at.
+The run ends with the questions, then `call-skill: success` or the step it failed at. To overturn a ruling, change it in `sources/rulings.json`, or say so in the owner's words, and run again.
 
 | File | What it does |
 |---|---|
@@ -35,18 +35,15 @@ The run prints a line per step, then the questions, then `call-skill: success` o
 | `skills/write-skill/work-write.md` | Claude's instructions for writing the new `SKILL.md` and its check script. |
 | `skills/write-skill/scripts/check_sort.py`, `rules.json` | The check, and each rule's wording and fix. |
 | `tools/list_rules.py`, `tools/config/sort.json` | The listing, which reads markdown with [markdown-it-py](https://github.com/executablebooks/markdown-it-py), and its settings: the old skill's folders it skips, and the abbreviations that don't end a sentence. |
-| `tools/call_skill.py`, `tools/config/skill.schema.json`, `tools/config/run.json` | The runner, the shape of a `skill.json`, and the runner's defaults. |
+| `tools/call_skill.py`, `tools/config/skill.schema.json`, `tools/config/run.json` | The runner, the shape of a `skill.json`, and the runner's defaults: the model, and a script's time limit. |
 
 What it doesn't do yet:
 
-- Nothing checks the written check script: that it is there, or that it enforces each check row.
-- The check holds a teach row to the line Claude noted for it. It can't tell whether that line says the rule.
-- The checks catch a row Claude missed. They don't stop Claude from changing the files that judge it.
-- A question reaches the owner only when Claude ends its reply with it, in the runner's `Q<n>: ` form; the check confirms it is in `rulings.json`.
-- A row gets one ruling, even when it holds several rules. A sentence that starts with a small letter joins the one before it.
+- The check confirms each check row names a rule in `rules.json`. Nothing runs the written check script, or tests it.
+- A row gets one ruling, even when it holds several rules.
 - An old file that isn't `.md`, such as a check script, is one row. What it holds carries over by Claude's reading of it, not rule by rule.
 - It writes one `SKILL.md`, a check script and a `rules.json`. An old skill's other `.md` files are folded into the `SKILL.md`. It can't write a skill that has its own `skill.json` steps, so it can't revise itself.
-- Every run lists and rules all the rows again.
+- A revise rewrites `SKILL.md`, so on the next run its lines are new rows, to rule again.
 
 ## Checks
 

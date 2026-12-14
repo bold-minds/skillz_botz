@@ -23,26 +23,25 @@
     "steps": {
       "type": "array",
       "minItems": 1,
-      "items": {"$ref": "#/$defs/step"}
+      "items": {"oneOf": [{"$ref": "#/$defs/script"}, {"$ref": "#/$defs/claude"}]}
     }
   },
   "$defs": {
-    "step": {
-      "oneOf": [{"$ref": "#/$defs/script"}, {"$ref": "#/$defs/claude"}]
-    },
     "script": {
-      "description": "Runs a command. Exit 0 is success; anything else is fail.",
+      "description": "Runs a command. Exit 0 is success; anything else is fail, and stops the run unless a fix mends it.",
       "type": "object",
       "required": ["type", "cmd"],
       "additionalProperties": false,
+      "dependentRequired": {"retry": ["fix"]},
       "properties": {
         "type": {"const": "script"},
         "cmd": {"type": "string", "pattern": "\\S"},
-        "status": {
-          "description": "What follows success or fail. With no entry, success goes on and fail stops the run.",
-          "type": "array",
-          "items": {"$ref": "#/$defs/status"}
-        }
+        "fix": {
+          "description": "On fail: the work file Claude gets with the script's lines, before the script runs again",
+          "type": "string",
+          "pattern": "\\.md$"
+        },
+        "retry": {"description": "How many times to fix and run again; once without it", "type": "integer", "minimum": 1}
       }
     },
     "claude": {
@@ -54,28 +53,8 @@
         "type": {"const": "claude"},
         "cmd": {"description": "the work file, relative to the skill's folder", "type": "string", "pattern": "\\.md$"},
         "model": {"type": "string", "minLength": 1},
-        "effort": {"enum": ["low", "medium", "high", "xhigh", "max"]},
-        "budget_usd": {"type": "number", "minimum": 0.01}
+        "effort": {"enum": ["low", "medium", "high", "xhigh", "max"]}
       }
-    },
-    "status": {
-      "type": "object",
-      "required": ["type", "action", "cmd"],
-      "additionalProperties": false,
-      "properties": {
-        "type": {"enum": ["success", "fail"]},
-        "action": {"enum": ["script", "claude"]},
-        "cmd": {"type": "string", "pattern": "\\S"},
-        "retry": {
-          "description": "On fail only: act and run the script again, up to this many times; without it, the action runs once and the run stops",
-          "type": "integer",
-          "minimum": 1
-        }
-      },
-      "allOf": [
-        {"if": {"properties": {"type": {"const": "success"}}}, "then": {"not": {"required": ["retry"]}}},
-        {"if": {"properties": {"action": {"const": "claude"}}}, "then": {"properties": {"cmd": {"pattern": "\\.md$"}}}}
-      ]
     }
   }
 }

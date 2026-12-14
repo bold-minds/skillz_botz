@@ -10,4 +10,4 @@ Write the skill in `{out}` from the rulings in `{sources}/rulings.json`; `{sourc
    - Numbered steps in the order the work is done, each a short "do this".
    - When there is a check script, a last step: run `${CLAUDE_SKILL_DIR}/scripts/check_<output>.py` on the output and fix what it prints, until it prints `FAILS: 0`.
 3. Delete the old skill's files that the new skill doesn't use. Leave its `tests` folder.
-4. In `{sources}/rulings.json`, give each `teach` ruling its `line`: the line of SKILL.md that says the row, exactly as written, or the first such line when the row takes several. Change nothing else there.
+4. In `{sources}/rulings.json`, give each `teach` ruling its `line`: the line of SKILL.md that says the row, exactly as written, or the first such line when the row takes several. Give each `check` ruling its `rule`: the id of the rule in `rules.json` that enforces the row. Change nothing else there.

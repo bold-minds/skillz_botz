@@ -12,79 +12,113 @@ from tools import list_rules
 
 JOB = "sources/job.md"
 
-# Each case: the files, then the rows they list as (source, text). The skill's folder is `out`.
+# Each case: the files, then the rows they list as (id, source, text). The skill's folder is `out`.
 LISTED = {
-    "prose is split into its sentences": (
-        {JOB: "Name the branch. Use the task's title.\n"},
-        [("job.md", "Name the branch."), ("job.md", "Use the task's title.")],
+    "prose is split into its sentences, whatever letter the next one starts with": (
+        {JOB: "Name the branch. use the task's title.\n"},
+        [("R1", "job.md", "Name the branch."), ("R2", "job.md", "use the task's title.")],
     ),
     "a sentence doesn't end at an abbreviation": (
         {JOB: "Use a type, e.g. Fix.\n"},
-        [("job.md", "Use a type, e.g. Fix.")],
+        [("R1", "job.md", "Use a type, e.g. Fix.")],
     ),
-    "a # heading gets no row": ({JOB: "# The job\n\nName it.\n"}, [("job.md", "Name it.")]),
+    "a # heading is one row, as written": (
+        {JOB: "# The job\n\nName it.\n"},
+        [("R1", "job.md", "# The job"), ("R2", "job.md", "Name it.")],
+    ),
     "a code block is one row, as written": (
         {JOB: "Run:\n```sh\ngit log\n```\n"},
-        [("job.md", "Run:"), ("job.md", "```sh\ngit log\n```")],
+        [("R1", "job.md", "Run:"), ("R2", "job.md", "```sh\ngit log\n```")],
     ),
     "a table line is one row, as written, and the line under the header gets none": (
         {JOB: "| Type | For |\n|---|---|\n| fix | a bug |\n"},
-        [("job.md", "| Type | For |"), ("job.md", "| fix | a bug |")],
+        [("R1", "job.md", "| Type | For |"), ("R2", "job.md", "| fix | a bug |")],
     ),
+    "each frontmatter line is its own row": (
+        {JOB: "---\nname: name-branch\ndescription: Name a branch.\n---\nBody.\n"},
+        [
+            ("R1", "job.md", "name: name-branch"),
+            ("R2", "job.md", "description: Name a branch."),
+            ("R3", "job.md", "Body."),
+        ],
+    ),
+    "a line that starts like an HTML tag is prose": (
+        {JOB: "<summary>\nNever add a greeting. Always sign off.\n"},
+        [("R1", "job.md", "<summary> Never add a greeting."), ("R2", "job.md", "Always sign off.")],
+    ),
+    "a numbered item with nothing in it gets no row": ({JOB: "1.\n2. Name it.\n"}, [("R1", "job.md", "Name it.")]),
     "the sources' files come in name order": (
         {"sources/words.md": "Second.\n", JOB: "First.\n"},
-        [("job.md", "First."), ("words.md", "Second.")],
+        [("R1", "job.md", "First."), ("R2", "words.md", "Second.")],
     ),
-    "rulings left from an earlier run are taken away": (
-        {JOB: "Name it.\n", "sources/rulings.json": '{"R1": {"goes_to": "teach"}}'},
-        [("job.md", "Name it.")],
+    "a row listed before keeps its id and its ruling; a new row gets the next id; a ruling with no row goes": (
+        {
+            JOB: "Name it. Keep it short.\n",
+            "sources/sentences.json": '[{"id": "R7", "source": "job.md", "text": "Keep it short."}]',
+            "sources/rulings.json": '{"R7": {"goes_to": "check"}, "R2": {"goes_to": "drop"}}',
+        },
+        [("R8", "job.md", "Name it."), ("R7", "job.md", "Keep it short.")],
     ),
     "the old skill's .md files follow the sources', each source after old:": (
         {JOB: "New.\n", "out/SKILL.md": "Old.\n"},
-        [("job.md", "New."), ("old:SKILL.md", "Old.")],
+        [("R1", "job.md", "New."), ("R2", "old:SKILL.md", "Old.")],
     ),
     "any other file of the old skill is one row, naming it": (
         {JOB: "New.\n", "out/scripts/check_branch.py": "print('OK')\n"},
-        [("job.md", "New."), ("old:scripts/check_branch.py", "The file scripts/check_branch.py")],
+        [("R1", "job.md", "New."), ("R2", "old:scripts/check_branch.py", "The file scripts/check_branch.py")],
     ),
     "the old skill's skipped folders and hidden files are left out": (
         {JOB: "New.\n", "out/tests/e2e/job.md": "Not listed.\n", "out/.notes.md": "Not listed.\n"},
-        [("job.md", "New.")],
+        [("R1", "job.md", "New.")],
     ),
 }
 
-# Each case: the files, then the line printed, `{root}` standing for the case's folder.
+# Each case: the files, the sources folder, then the line printed. `{root}` stands for the case's folder.
 STOPPED = {
     "the sources hold a file that isn't .md": (
         {JOB: "Name it.\n", "sources/notes.txt": "Keep it short.\n"},
+        "sources",
         "{root}/sources holds notes.txt; it takes only .md files, so take them out",
+    ),
+    "the sources sit inside the skill's folder": (
+        {"out/sources/job.md": "Name it.\n"},
+        "out/sources",
+        "{root}/out/sources is inside {root}/out; keep the sources outside the skill's folder",
     ),
     "the job file gives no row": (
         {"sources/words.md": "Keep it short.\n"},
+        "sources",
         "{root}/sources/job.md must say what the skill does and when it is used",
+    ),
+    "a .md file isn't UTF-8 text": (
+        {JOB: "Name it.\n", "sources/words.md": "Caf\udce9s close at 5.\n"},
+        "sources",
+        "{root}/sources/words.md isn't UTF-8 text",
     ),
 }
 
 
 def write(root: Path, files: dict[str, str]) -> None:
-    """Write a case's files under its folder."""
+    """Write a case's files under its folder; a lone surrogate in a text becomes a byte that isn't UTF-8."""
     for name, text in files.items():
         (root / name).parent.mkdir(parents=True, exist_ok=True)
-        (root / name).write_text(text, encoding="utf-8")
+        (root / name).write_text(text, encoding="utf-8", errors="surrogateescape")
 
 
 class TestMain(unittest.TestCase):
-    """main() lists the rows into sentences.json, or says what stops it."""
+    """main() lists the rows into sentences.json and keeps their rulings, or says what stops it."""
 
     def test_main_succeeds(self) -> None:
-        """Each text of the sources and the old skill becomes a row; old rulings go; the count is printed."""
+        """Each text becomes a row; the rulings kept are those of rows still listed; the counts are printed."""
         for name, (files, listed) in LISTED.items():
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 # Arrange
                 root = Path(folder)
                 write(root, files)
                 path = root / "sources" / "sentences.json"
-                rows = [{"id": f"R{n}", "source": source, "text": text} for n, (source, text) in enumerate(listed, 1)]
+                rows = [{"id": row, "source": source, "text": text} for row, source, text in listed]
+                before = json.loads(files.get("sources/rulings.json", "{}"))
+                kept = {row: ruling for row, ruling in before.items() if row in {row for row, _, _ in listed}}
                 printed = io.StringIO()
 
                 # Act
@@ -92,15 +126,15 @@ class TestMain(unittest.TestCase):
                     code = list_rules.main([str(root / "sources"), str(root / "out")])
 
                 # Assert
-                old_rulings = path.with_name("rulings.json").exists()
+                rulings = json.loads(path.with_name("rulings.json").read_text(encoding="utf-8"))
                 self.assertEqual(
-                    (code, printed.getvalue(), json.loads(path.read_text(encoding="utf-8")), old_rulings),
-                    (0, f"list-rules: {len(rows)} rows in {path}\n", rows, False),
+                    (code, printed.getvalue(), json.loads(path.read_text(encoding="utf-8")), rulings),
+                    (0, f"list-rules: {len(rows)} rows in {path}, {len(kept)} already ruled\n", rows, kept),
                 )
 
     def test_main_fails(self) -> None:
         """When the listing stops, the line says why and nothing is written."""
-        for name, (files, line) in STOPPED.items():
+        for name, (files, sources, line) in STOPPED.items():
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 # Arrange
                 root = Path(folder)
@@ -109,10 +143,10 @@ class TestMain(unittest.TestCase):
 
                 # Act
                 with contextlib.redirect_stdout(printed):
-                    code = list_rules.main([str(root / "sources"), str(root / "out")])
+                    code = list_rules.main([str(root / sources), str(root / "out")])
 
                 # Assert
-                written = (root / "sources" / "sentences.json").exists()
+                written = (root / sources / "sentences.json").exists()
                 self.assertEqual(
                     (code, printed.getvalue(), written),
                     (1, f"list-rules: {line.format(root=root)}\n", False),

@@ -11,8 +11,8 @@ Usage (the first line runs it through uv, which fetches the pinned Python and ma
     check_sort.py <sources> --written <out>    that, and the written skill holds what the rulings point at:
                                                a teach row's line in the file its ruling names, else SKILL.md,
                                                a check row's rule in rules.json, each reference named in SKILL.md,
-                                               and SKILL.md's name, description, title, sections and Think
-                                               questions
+                                               and SKILL.md's name, description, title, sections, Think
+                                               questions and first step
 
 <sources>/sentences.json holds the rows, as tools/list_rules.py listed them, and <sources>/rulings.json a ruling for
 each row's id; <out> is the skill's folder. Prints a line per broken rule, `<rule> <where>: <what the rule says>.
@@ -67,8 +67,8 @@ def lines_of(path: Path) -> set[str] | None:
 def misshapen(out: Path) -> list[str]:
     """Hold a SKILL.md that can be read to the shape every skill has, a line per rule it breaks.
 
-    Those are a name that isn't the folder's, headings that aren't a title then the sections, no description, and a
-    Think section that holds no question or a line that isn't one.
+    Those are a name that isn't the folder's, headings that aren't a title then the sections, no description, a Think
+    section that holds no question or a line that isn't one, and a first step of Act that doesn't name `## In`.
     """
     text = (out / "SKILL.md").read_text(encoding="utf-8")
     front = FRONTMATTER.match(text)
@@ -77,18 +77,17 @@ def misshapen(out: Path) -> list[str]:
     heads = [head for head in MARKDOWN.parse("\n".join(lines)) if head.type == "heading_open" and head.tag in TOP]
     marks = ["#" if head.tag == "h1" else lines[head.map[0]].strip() for head in heads]
     ends = [*(head.map[0] for head in heads[1:]), len(lines)]
-    think = [
-        line
+    under = {  # each heading's lines that hold something
+        mark: [line.rstrip() for line in lines[head.map[1] : end] if line.strip()]
         for mark, head, end in zip(marks, heads, ends, strict=True)
-        if mark == "## Think"
-        for line in lines[head.map[1] : end]
-        if line.strip()
-    ]
+    }
+    think = under.get("## Think")
     broken = {
         "W5": fields.get("name", "").strip(QUOTES) != out.resolve().name,
         "W6": marks not in SHAPES,
         "W7": not fields.get("description", "").strip(QUOTES),
-        "W8": "## Think" in marks and not (think and all(line.rstrip().endswith("?") for line in think)),
+        "W8": think is not None and not (think and all(line.endswith("?") for line in think)),
+        "W9": "## In" not in "".join(under.get("## Act", [])[:1]),
     }
     return [fail(rule, out / "SKILL.md") for rule, is_broken in broken.items() if is_broken]
 

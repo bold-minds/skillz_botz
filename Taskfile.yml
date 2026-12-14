@@ -31,7 +31,6 @@ tasks:
     cmds:
       - uv run --no-project --python {{.PYTHON}} {{.TOOLS_WITH}} python -m unittest discover -s tools/tests -t .
       - |
-        if [ ! -d skills ]; then echo "unit: no skills/ folder yet"; exit 0; fi
         missing=0
         for d in skills/*/; do
           ls "${d}"scripts/check_*.py >/dev/null 2>&1 || continue
@@ -47,7 +46,6 @@ tasks:
     desc: "Line and branch coverage of the tools and the skills' scripts by their unit tests, at least COVERAGE_MIN percent"
     cmds:
       - |
-        if ! ls skills/*/scripts/*.py >/dev/null 2>&1; then echo "coverage: no scripts yet"; exit 0; fi
         rm -f .coverage
         uv run --no-project --python {{.PYTHON}} --with coverage=={{.COVERAGE_VERSION}} {{.TOOLS_WITH}} \
           python -m coverage run --append --branch --source tools --omit "tools/tests/*" \

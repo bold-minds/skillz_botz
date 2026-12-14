@@ -2,13 +2,10 @@
 
 Skills for writing skills.
 
-skillz is being rebuilt from scratch on the `rebuild` branch. The skills on `main` stay installable until the rebuild merges. After that they live only at the `pre-rebuild` tag. Each skill comes back in its own pull request into `rebuild`.
-
 ## How a skill is built here
 
 - A skill's `SKILL.md` teaches how to do the work: the method, the judgment calls, which tool to use, and examples.
 - A rule that a script or linter can decide from the output is a check, and never a sentence in `SKILL.md`, except what the check holds the output to: `## Out` states it once, so the output comes out right the first time, and no step repeats it. Each check has a unit test, with a broken output for every rule that it must fail.
-- Nothing grades how the agent worked: no transcript readers, no graders of model trials.
 
 ## write-skill
 
@@ -27,16 +24,7 @@ skillz is being rebuilt from scratch on the `rebuild` branch. The skills on `mai
 
 The run ends with the questions, then `call-skill: success` or the step it failed at. To overturn a ruling, change it in `sources/rulings.json`, or say so in the owner's words, and run again.
 
-Each script's first lines say what it does and how to run it. The settings are in `tools/config/`: the runner's model, the shape of a `skill.json`, the old skill's folders the listing skips, and the abbreviations that don't end a sentence. write-skill's own `SKILL.md` is one step that calls the runner, so it doesn't have the shape it gives other skills.
-
-What it doesn't do yet:
-
-- The check confirms each check row names a rule in `rules.json`. Nothing runs the written check script, or tests it.
-- A row gets one ruling, even when it holds several rules.
-- An old file that isn't `.md`, such as a check script, is one row. What it holds carries over by Claude's reading of it, not rule by rule.
-- It writes a `SKILL.md`, its reference files, a check script and a `rules.json`. A reference gets an example only when the sources give one. It can't write a skill that has its own `skill.json` steps, so it can't revise itself.
-- It doesn't run the new skill on a real case, write unit tests for the check script it writes, or load `skill-creator`.
-- A revise rewrites `SKILL.md` and the reference files, so on the next run their lines are new rows, to rule again.
+Each script's first lines say what it does and how to run it. The settings are in `tools/config/`: the runner's model, the shape of a `skill.json`, the old skill's folders the listing skips, and the abbreviations that don't end a sentence. write-skill's own `SKILL.md` is one step that calls the runner.
 
 ## Checks
 

@@ -9,5 +9,6 @@
   {"id": "W5", "rule": "SKILL.md's name is its folder's name", "fix": "set name in the frontmatter to the folder's name"},
   {"id": "W6", "rule": "SKILL.md's headings are a title, then `## In`, `## Out`, `## Think` when it has one, and `## Act`, each once, in that order", "fix": "write a `# ` title after the frontmatter, then the sections in that order; take out any other `# ` or `## ` heading, and show a heading of the output inside fenced code"},
   {"id": "W7", "rule": "SKILL.md's frontmatter has a description", "fix": "write `description:` in the frontmatter, on one line: what the skill does, then when to use it"},
-  {"id": "W8", "rule": "a `## Think` section holds a question, and every line of it is one", "fix": "write `## Think` as questions that help evaluate the work being done, one a line, each ending in `?`, none mirroring a step; or take the section out"}
+  {"id": "W8", "rule": "a `## Think` section holds a question, and every line of it is one", "fix": "write `## Think` as questions that help evaluate the work being done, one a line, each ending in `?`, none mirroring a step; or take the section out"},
+  {"id": "W9", "rule": "the first step of `## Act` checks the inputs against `## In`", "fix": "make the first line under `## Act` the step that checks each input against `## In`, naming `## In`"}
 ]

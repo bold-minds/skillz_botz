@@ -34,15 +34,22 @@ FRONT = "name: name-branch\ndescription: Name a git branch for a task."
 HEADINGS = ("# Name branch", "## In", "## Out", "## Think", "## Act")
 
 
+FIRST = "1. Check the task against `## In`."  # Act's first step
+
+
 def skill_md(
-    step: str, front: str = FRONT, headings: tuple[str, ...] = HEADINGS, think: str = "- Which type fits the task?"
+    step: str,
+    front: str = FRONT,
+    headings: tuple[str, ...] = HEADINGS,
+    think: str = "- Which type fits the task?",
+    first: str = FIRST,
 ) -> dict[str, str]:
-    """Build a written SKILL.md, by its path in a case's folder, from its frontmatter, headings, Think and last step."""
+    """Build a written SKILL.md, by its path in a case's folder: frontmatter, headings, Think, then Act's steps."""
     body = "\n".join(headings).replace("## Think", f"## Think\n{think}")
-    return {"name-branch/SKILL.md": f"---\n{front}\n---\n\n{body}\n{step}\n"}
+    return {"name-branch/SKILL.md": f"---\n{front}\n---\n\n{body}\n{first}\n{step}\n"}
 
 
-STEP = "1. Name a git branch for the task."  # the line of the new SKILL.md that says R1
+STEP = "2. Name a git branch for the task."  # the line of the new SKILL.md that says R1
 WRITTEN = skill_md(STEP) | {"name-branch/rules.json": '[{"id": "B1"}]'}
 TEACH = {"goes_to": "teach", "line": STEP}
 ASKED = "Dropped the Tuesday sentence: it isn't about the work. Pick: leave it out"
@@ -52,7 +59,7 @@ QUESTION = f"Q1: {ASKED}\n"  # what a passing check prints for the dropped row
 RULE = "Name the branch `<type>/<slug>`."
 REFERENCE = {"name-branch/references/git.md": f"# Git\n\n{RULE}\n"}
 REFERRED = {"goes_to": "teach", "file": "references/git.md", "line": RULE}
-LOADED = skill_md("1. Run `cat ${CLAUDE_SKILL_DIR}/references/git.md` and follow every rule it prints.")
+LOADED = skill_md("2. Run `cat ${CLAUDE_SKILL_DIR}/references/git.md` and follow every rule it prints.")
 
 
 def rulings(*by_row: object) -> dict[str, str]:
@@ -104,7 +111,7 @@ BREAKS = {
     "W1: SKILL.md isn't there": (OUT, rulings(TEACH, DROP), "W1", SKILL_MD),
     "W2: SKILL.md doesn't hold the teach row's line": (
         OUT,
-        rulings(TEACH | {"line": "1. Name the branch."}, DROP) | WRITTEN,
+        rulings(TEACH | {"line": "2. Name the branch."}, DROP) | WRITTEN,
         "W2",
         R1,
     ),
@@ -159,7 +166,7 @@ BREAKS = {
     ),
     "W6: there is a fifth section": (
         OUT,
-        rulings(TEACH, DROP) | skill_md(STEP, headings=(*HEADINGS, "## Notes")),
+        rulings(TEACH, DROP) | skill_md(STEP, headings=(*HEADINGS[:-1], "## Notes", "## Act")),
         "W6",
         SKILL_MD,
     ),
@@ -174,6 +181,12 @@ BREAKS = {
         OUT,
         rulings(TEACH, DROP) | skill_md(STEP, think="- Which type fits the task?\n- Pick the type that fits."),
         "W8",
+        SKILL_MD,
+    ),
+    "W9: Act's first step doesn't name In": (
+        OUT,
+        rulings(TEACH, DROP) | skill_md(STEP, first="1. Read the task."),
+        "W9",
         SKILL_MD,
     ),
 }

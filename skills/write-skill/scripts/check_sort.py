@@ -11,8 +11,8 @@ Usage (the first line runs it through uv, which fetches the pinned Python and ma
     check_sort.py <sources> --written <out>    that, and the written skill holds what the rulings point at:
                                                a teach row's line in the file its ruling names, else SKILL.md,
                                                a check row's rule in rules.json, each reference named in SKILL.md,
-                                               and SKILL.md's name, description, title, four sections and
-                                               Think questions
+                                               and SKILL.md's name, description, title, sections and Think
+                                               questions
 
 <sources>/sentences.json holds the rows, as tools/list_rules.py listed them, and <sources>/rulings.json a ruling for
 each row's id; <out> is the skill's folder. Prints a line per broken rule, `<rule> <where>: <what the rule says>.
@@ -39,7 +39,8 @@ MARKDOWN = MarkdownIt("commonmark")
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---(?:\n|\Z)", re.DOTALL)
 QUOTES = " \"'"  # what may wrap a frontmatter value
 TOP = ("h1", "h2")  # the headings that shape a SKILL.md: its title and its sections
-SECTIONS = ["## In", "## Out", "## Think", "## Act"]
+# a SKILL.md's headings, with a Think section and without: its title, then its sections
+SHAPES = (["#", "## In", "## Out", "## Think", "## Act"], ["#", "## In", "## Out", "## Act"])
 
 
 def fail(rule: str, where: object) -> str:
@@ -82,8 +83,8 @@ def misshapen(out: Path) -> list[str]:
     """Hold a SKILL.md that can be read to the shape every skill has.
 
     Returns:
-        A line per rule it breaks: a name that isn't the folder's, headings that aren't a title then the four
-        sections, no description, a Think that holds no question or a line that isn't one.
+        A line per rule it breaks: a name that isn't the folder's, headings that aren't a title then the sections,
+        no description, a Think section that holds no question or a line that isn't one.
 
     """
     text = (out / "SKILL.md").read_text(encoding="utf-8")
@@ -102,9 +103,9 @@ def misshapen(out: Path) -> list[str]:
     ]
     broken = {
         "W5": fields.get("name", "").strip(QUOTES) != out.resolve().name,
-        "W6": marks != ["#", *SECTIONS],
+        "W6": marks not in SHAPES,
         "W7": not fields.get("description", "").strip(QUOTES),
-        "W8": not think or not all(line.rstrip().endswith("?") for line in think),
+        "W8": "## Think" in marks and not (think and all(line.rstrip().endswith("?") for line in think)),
     }
     return [fail(rule, out / "SKILL.md") for rule, is_broken in broken.items() if is_broken]
 

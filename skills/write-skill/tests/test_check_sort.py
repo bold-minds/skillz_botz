@@ -87,6 +87,10 @@ PASSES = {
         OUT,
         rulings(TEACH, DROP) | skill_md(f"{STEP}\n```\n## In\n```\n\n        # a comment"),
     ),
+    "written: a SKILL.md may have no Think section": (
+        OUT,
+        rulings(TEACH, DROP) | skill_md(STEP, headings=("# Name branch", "## In", "## Out", "## Act")),
+    ),
     "written: a name in quotes is still the folder's name": (
         OUT,
         rulings(TEACH, DROP) | skill_md(STEP, front=FRONT.replace("name-branch", '"name-branch"')),

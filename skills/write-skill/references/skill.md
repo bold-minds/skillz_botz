@@ -8,7 +8,7 @@
 - `## In`: each input and what it must contain, not where it comes from. For another skill's output, name that skill and output. Name only skills it uses, never a caller.
 - `## Out`: what it returns, where, and its exact headings and line forms.
 - In a chain, `## In` takes the step before's `## Out` as written, and `## Out` gives what the next `## In` asks.
-- `## Think`: questions the model asks itself while working. Their answers aren't returned.
+- `## Think`: a list of questions that help the model evaluate the work being done, none mirroring a step. Their answers aren't returned. Leave the section out when there is nothing to ask.
 - `## Act`: short imperative steps, a why only where one would be misread.
 - The first Act step checks each input against `## In`. It hands a missing one to the skill that makes it, or writes nothing and returns which is missing or short and what it must contain.
 - Questions go back to the caller with a pick, and so does anything needing approval.

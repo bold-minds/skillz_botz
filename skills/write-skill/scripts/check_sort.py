@@ -8,7 +8,7 @@
 Usage (the first line runs it through uv, which fetches the pinned Python):
     check_sort.py <sources>                    every row has a ruling
     check_sort.py <sources> --written <out>    that, and the written skill holds what the rulings point at:
-                                               a teach row's line in SKILL.md or the reference its ruling names,
+                                               a teach row's line in the file its ruling names, else SKILL.md,
                                                a check row's rule in rules.json, each reference named in SKILL.md
 
 <sources>/sentences.json holds the rows, as tools/list_rules.py listed them, and <sources>/rulings.json a ruling for

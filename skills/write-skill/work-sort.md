@@ -4,7 +4,7 @@
 
 1. Read every `.md` file in `{sources}`, and the skill in `{out}` when there is one. A row whose `source` starts `old:` is the old skill's.
 2. Rule each row:
-   - `teach`: it says what the skill does, when it is used, or how to do the work: a method, a judgment call, which tool to use, an example. The new SKILL.md will say it.
+   - `teach`: it says what the skill does, when it is used, or how to do the work: a method, a judgment call, which tool to use, an example. The new skill will say it.
    - `check`: a script can decide it from the skill's output alone. The new check script will enforce it.
    - `drop`: the new skill leaves it out. A row of the old skill that the owner's words replace whole drops.
 3. A row that holds several rules still gets one ruling, by the parts the new skill keeps: `teach` when one of them needs teaching, else `check`.

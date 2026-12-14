@@ -32,7 +32,7 @@ The run ends with the questions, then `call-skill: success` or the step it faile
 | `skills/write-skill/SKILL.md` | One step: run `call_skill.py` on the skill, then reply with what it prints. |
 | `skills/write-skill/skill.json` | The skill's inputs and its steps in order. |
 | `skills/write-skill/work-sort.md` | Claude's instructions for ruling each row. |
-| `skills/write-skill/work-write.md` | Claude's instructions for writing the new `SKILL.md` and its check script. |
+| `skills/write-skill/work-write.md` | Claude's instructions for writing the new `SKILL.md`, its reference files and its check script. |
 | `skills/write-skill/scripts/check_sort.py`, `rules.json` | The check, and each rule's wording and fix. |
 | `tools/list_rules.py`, `tools/config/sort.json` | The listing, which reads markdown with [markdown-it-py](https://github.com/executablebooks/markdown-it-py), and its settings: the old skill's folders it skips, and the abbreviations that don't end a sentence. |
 | `tools/call_skill.py`, `tools/config/skill.schema.json`, `tools/config/run.json` | The runner, the shape of a `skill.json`, and the runner's defaults: the model, and a script's time limit. |
@@ -43,7 +43,7 @@ What it doesn't do yet:
 - A row gets one ruling, even when it holds several rules.
 - An old file that isn't `.md`, such as a check script, is one row. What it holds carries over by Claude's reading of it, not rule by rule.
 - It writes a `SKILL.md`, its reference files, a check script and a `rules.json`. A reference gets an example only when the sources give one. It can't write a skill that has its own `skill.json` steps, so it can't revise itself.
-- A revise rewrites `SKILL.md`, so on the next run its lines are new rows, to rule again.
+- A revise rewrites `SKILL.md` and the reference files, so on the next run their lines are new rows, to rule again.
 
 ## Checks
 

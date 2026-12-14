@@ -106,6 +106,12 @@ BREAKS = {
         "W4",
         "references/git.md",
     ),
+    "W4: an empty SKILL.md names no reference": (
+        OUT,
+        rulings(REFERRED, DROP) | REFERENCE | {"out/SKILL.md": ""},
+        "W4",
+        "references/git.md",
+    ),
     "W3: rules.json doesn't hold the check row's rule": (
         OUT,
         rulings({"goes_to": "check", "rule": "B2"}, DROP) | WRITTEN,

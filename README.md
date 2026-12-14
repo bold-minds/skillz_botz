@@ -7,7 +7,7 @@ skillz is being rebuilt from scratch on the `rebuild` branch. The skills on `mai
 ## How a skill is built here
 
 - A skill's `SKILL.md` teaches how to do the work: the method, the judgment calls, which tool to use, and examples.
-- A rule that a script or linter can decide from the output is a check, never a sentence in `SKILL.md`. Each check has a unit test, with a broken output for every rule that it must fail.
+- A rule that a script or linter can decide from the output is a check, and never a sentence in `SKILL.md`, except the output's form: `## Out` states it, so the model can write it. Each check has a unit test, with a broken output for every rule that it must fail.
 - Nothing grades how the agent worked: no transcript readers, no graders of model trials.
 
 ## write-skill

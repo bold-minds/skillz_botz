@@ -1,0 +1,7 @@
+{
+  "model": "sonnet",
+  "budget_usd": 5,
+  "permission_mode": "acceptEdits",
+  "allowed_tools": ["Read", "Write", "Edit", "Glob", "Grep", "Bash"],
+  "fix_prompt": "The check `{cmd}` failed. Fix what its lines name, then stop:\n\n{lines}"
+}

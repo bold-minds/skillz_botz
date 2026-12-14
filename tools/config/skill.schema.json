@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/bold-minds/skillz_botz/tools/config/skill.schema.json",
+  "title": "skill.json",
+  "description": "A skill's workflow: the inputs it needs, and its steps in order. tools/call_skill.py runs it.",
+  "type": "object",
+  "required": ["inputs", "steps"],
+  "additionalProperties": false,
+  "properties": {
+    "inputs": {
+      "description": "What the caller gives, as name=<path>; each is a {name} placeholder in the steps",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "must"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "not": {"const": "skill"}},
+          "must": {"description": "what the input must be or contain, in one line", "type": "string", "minLength": 1}
+        }
+      }
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/step"}
+    }
+  },
+  "$defs": {
+    "step": {
+      "oneOf": [{"$ref": "#/$defs/script"}, {"$ref": "#/$defs/claude"}]
+    },
+    "script": {
+      "description": "Runs a command. Exit 0 is success; anything else is fail.",
+      "type": "object",
+      "required": ["type", "cmd"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"const": "script"},
+        "cmd": {"type": "string", "pattern": "\\S"},
+        "status": {
+          "description": "What follows success or fail. With no entry, success goes on and fail stops the run.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/status"}
+        }
+      }
+    },
+    "claude": {
+      "description": "A fresh headless Claude session given one work file.",
+      "type": "object",
+      "required": ["type", "cmd"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"const": "claude"},
+        "cmd": {"description": "the work file, relative to the skill's folder", "type": "string", "pattern": "\\.md$"},
+        "model": {"type": "string", "minLength": 1},
+        "effort": {"enum": ["low", "medium", "high", "xhigh", "max"]},
+        "budget_usd": {"type": "number", "minimum": 0.01}
+      }
+    },
+    "status": {
+      "type": "object",
+      "required": ["type", "action", "cmd"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"enum": ["success", "fail"]},
+        "action": {"enum": ["script", "claude"]},
+        "cmd": {"type": "string", "pattern": "\\S"},
+        "retry": {
+          "description": "On fail only: act and run the script again, up to this many times; without it, the action runs once and the run stops",
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "allOf": [
+        {"if": {"properties": {"type": {"const": "success"}}}, "then": {"not": {"required": ["retry"]}}},
+        {"if": {"properties": {"action": {"const": "claude"}}}, "then": {"properties": {"cmd": {"pattern": "\\.md$"}}}}
+      ]
+    }
+  }
+}

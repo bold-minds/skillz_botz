@@ -16,14 +16,23 @@ import check_sort  # ruff: ignore[module-import-not-at-top-of-file]: needs the p
 
 RULES = {rule["id"]: rule for rule in json.loads((SKILL / "rules.json").read_text(encoding="utf-8"))}
 
-# The rows every case starts from, as the listing step leaves them: a sentence to keep, one to drop, a heading.
-TEXTS = ("Name a git branch for a task.", "I wrote this on a Tuesday.", "## Act")
-ROWS = {
-    "sources/sentences.json": json.dumps([
-        {"id": f"R{n}", "source": "words.md", "text": text} for n, text in enumerate(TEXTS, 1)
-    ])
-}
-R1, R2 = (f"R{n} {json.dumps(text)}" for n, text in enumerate(TEXTS[:2], 1))  # a row's name in a line
+# The rows every case starts from, as the listing step leaves them: a sentence to keep, then one to drop.
+TEXTS = ("Name a git branch for a task.", "I wrote this on a Tuesday.")
+
+
+def rows(*texts: str) -> dict[str, str]:
+    """Build the sentences file from each row's text.
+
+    Returns:
+        The file, by its path in a case's folder.
+
+    """
+    listed = [{"id": f"R{n}", "source": "words.md", "text": text} for n, text in enumerate(texts, 1)]
+    return {"sources/sentences.json": json.dumps(listed)}
+
+
+ROWS = rows(*TEXTS)
+R1, R2 = (f"R{n} {json.dumps(text)}" for n, text in enumerate(TEXTS, 1))  # a row's name in a line
 OUT = ["--written", "{root}/out"]  # the command line's flags that check the written skill too
 
 STEP = "1. Name a git branch for the task."  # the line of the new SKILL.md that says R1
@@ -39,21 +48,22 @@ REFERRED = {"goes_to": "teach", "file": "references/git.md", "line": RULE}
 LOADED = {"out/SKILL.md": "1. Run `cat ${CLAUDE_SKILL_DIR}/references/git.md` and follow every rule it prints.\n"}
 
 
-def rulings(first: object, second: object) -> dict[str, str]:
-    """Build the rulings file from R1's ruling and R2's; the heading, R3, is dropped.
+def rulings(*by_row: object) -> dict[str, str]:
+    """Build the rulings file from a ruling for R1, R2 and so on.
 
     Returns:
         The file, by its path in a case's folder.
 
     """
-    return {"sources/rulings.json": json.dumps({"R1": first, "R2": second, "R3": {"goes_to": "drop"}})}
+    return {"sources/rulings.json": json.dumps({f"R{n}": ruling for n, ruling in enumerate(by_row, 1)})}
 
 
 # Each case: the command line's flags, then the files beside the rows.
 PASSES = {
-    "every row has a ruling: the dropped row's question prints, and the dropped heading needs none": (
+    "every row has a ruling, and the dropped row's question prints": ([], rulings(TEACH, DROP)),
+    "a dropped heading needs no question": (
         [],
-        rulings(TEACH, DROP),
+        rows(*TEXTS, "## Act") | rulings(TEACH, DROP, {"goes_to": "drop"}),
     ),
     "written: SKILL.md holds the teach row's line": (OUT, rulings(TEACH, DROP) | WRITTEN),
     "written: the reference a ruling names holds the teach row's line, and SKILL.md names the reference": (

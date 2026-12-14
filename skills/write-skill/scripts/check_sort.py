@@ -68,25 +68,54 @@ def lines_of(path: Path) -> set[str] | None:
         return None
 
 
-def broken(text: str, ruling: dict[str, Any], written: tuple[Path, set[object]] | None) -> str:
-    """Find the rule a row's ruling breaks; `written` is the skill's folder and its rules.json's ids, when checked.
+def unsorted(text: str, ruling: dict[str, Any]) -> str:
+    """Find the sorting rule a row's ruling breaks.
 
     Returns:
         The rule's id, or nothing when the ruling breaks none.
 
     """
-    goes_to, question, line = ruling.get("goes_to"), ruling.get("question"), ruling.get("line")
+    goes_to, question = ruling.get("goes_to"), ruling.get("question")
     if goes_to not in GOES_TO:
         return "S2"
     asked = isinstance(question, str) and QUESTION.fullmatch(question)
-    if goes_to == "drop" and not text.startswith("#") and not asked:
-        return "S3"
-    if written and goes_to == "teach":
-        held = lines_of(written[0] / str(ruling.get("file", "SKILL.md"))) or set()
-        return "" if isinstance(line, str) and line.strip() in held else "W2"
-    if written and goes_to == "check" and ruling.get("rule") not in written[1]:
-        return "W3"
-    return ""
+    return "S3" if goes_to == "drop" and not text.startswith("#") and not asked else ""
+
+
+def named(row: dict[str, str]) -> str:
+    """Name a row in a line.
+
+    Returns:
+        Its id and its text.
+
+    """
+    return f"{row['id']} {json.dumps(row['text'], ensure_ascii=False)}"
+
+
+def unwritten(out: Path, ruled: list[tuple[dict[str, str], dict[str, Any]]]) -> list[str]:
+    """Hold the written skill to the rulings, each paired with its row.
+
+    Returns:
+        A line when SKILL.md can't be read; else a line per teach row whose file doesn't hold its line, per check
+        row whose rule rules.json doesn't hold, and per reference file SKILL.md doesn't name.
+
+    """
+    skill_md = lines_of(out / "SKILL.md")
+    if skill_md is None:
+        return [fail("W1", out / "SKILL.md")]
+    rules = load(out / "rules.json")
+    ids = {rule.get("id") for rule in rules if isinstance(rule, dict)} if isinstance(rules, list) else set()
+    fails, references = [], set()
+    for row, ruling in ruled:
+        file, line = str(ruling.get("file", "SKILL.md")), ruling.get("line")
+        if ruling.get("goes_to") == "teach":
+            references.add(file)
+            if not (isinstance(line, str) and line.strip() in (lines_of(out / file) or ())):
+                fails.append(fail("W2", named(row)))
+        elif ruling.get("goes_to") == "check" and ruling.get("rule") not in ids:
+            fails.append(fail("W3", named(row)))
+    unnamed = [file for file in sorted(references - {"SKILL.md"}) if not any(file in line for line in skill_md)]
+    return fails + [fail("W4", file) for file in unnamed]
 
 
 def check(sources: Path, out: Path | None) -> tuple[list[str], list[str]]:
@@ -100,23 +129,9 @@ def check(sources: Path, out: Path | None) -> tuple[list[str], list[str]]:
     for found, kind, name in ((rows, list, "sentences.json"), (rulings, dict, "rulings.json")):
         if not isinstance(found, kind):
             return [fail("S1", sources / name)], []
-    fails = []
-    written = None
-    skill_md = lines_of(out / "SKILL.md") if out else set()
-    if skill_md is None:
-        fails.append(fail("W1", out / "SKILL.md"))
-    elif out:
-        rules = load(out / "rules.json")
-        written = (out, {rule.get("id") for rule in rules if isinstance(rule, dict)} if rules else set())
-    ruled = [(row, rulings[row["id"]] if isinstance(rulings.get(row["id"]), dict) else {}) for row in rows]
-    for row, ruling in ruled:
-        rule = broken(row["text"], ruling, written)
-        if rule:
-            fails.append(fail(rule, f"{row['id']} {json.dumps(row['text'], ensure_ascii=False)}"))
-    if written and skill_md:
-        named = {str(ruling["file"]) for _, ruling in ruled if ruling.get("goes_to") == "teach" and "file" in ruling}
-        unnamed = [name for name in sorted(named - {"SKILL.md"}) if not any(name in line for line in skill_md)]
-        fails += [fail("W4", name) for name in unnamed]
+    ruled = [(row, ruling if isinstance(ruling := rulings.get(row["id"]), dict) else {}) for row in rows]
+    fails = [fail(rule, named(row)) for row, ruling in ruled if (rule := unsorted(row["text"], ruling))]
+    fails += unwritten(out, ruled) if out else []
     asked = [ruling["question"] for _, ruling in ruled if ruling.get("goes_to") == "drop" and "question" in ruling]
     return fails, [f"Q{number}: {question}" for number, question in enumerate(asked, 1)]
 

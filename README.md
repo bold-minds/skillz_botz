@@ -19,7 +19,7 @@ skillz is being rebuilt from scratch on the `rebuild` branch. The skills on `mai
 
 `tools/call_skill.py` runs the steps of `skills/write-skill/skill.json` in order. Scripts decide what is done; Claude does only the two judgment steps.
 
-1. `tools/list_rules.py` lists the sources and the old skill in `sources/sentences.json`, a row each: every sentence of a `.md` file; every code block, table line and HTML block, whole; any other line of it that holds a letter or a digit; every other file of the old skill, by its name. Only a `#` heading gets no row. It stops when `job.md` says nothing, when `sources` holds anything but `.md` files, or when a `.md` file isn't UTF-8 text.
+1. `tools/list_rules.py` lists the sources and the old skill in `sources/sentences.json`, a row each: every sentence of a `.md` file; every code block, table line and HTML block, whole; any other line of it that holds a letter or a digit; every other file of the old skill, by its name. Only a `#` heading gets no row. It stops when `job.md` says nothing, or when `sources` holds anything but `.md` files.
 2. Claude rules each row `teach`, `check` or `drop` in `sources/rulings.json`, and gives each dropped row a question with a pick (`work-sort.md`).
 3. `scripts/check_sort.py` fails each row that has no ruling, or was dropped with no question. Claude gets the failing lines and fixes them, up to twice.
 4. Claude writes the new `SKILL.md` from the teach rows and, for what a script can decide, a check script and its `rules.json`. It notes, for each teach row, the line of `SKILL.md` that says it (`work-write.md`).

@@ -21,12 +21,7 @@ TEXTS = ("Name a git branch for a task.", "I wrote this on a Tuesday.")
 
 
 def rows(*texts: str) -> dict[str, str]:
-    """Build the sentences file from each row's text.
-
-    Returns:
-        The file, by its path in a case's folder.
-
-    """
+    """Build the sentences file, by its path in a case's folder, from each row's text."""
     listed = [{"id": f"R{n}", "source": "words.md", "text": text} for n, text in enumerate(texts, 1)]
     return {"sources/sentences.json": json.dumps(listed)}
 
@@ -42,12 +37,7 @@ HEADINGS = ("# Name branch", "## In", "## Out", "## Think", "## Act")
 def skill_md(
     step: str, front: str = FRONT, headings: tuple[str, ...] = HEADINGS, think: str = "- Which type fits the task?"
 ) -> dict[str, str]:
-    """Build a written SKILL.md from its frontmatter, its headings, the line under Think and one last step.
-
-    Returns:
-        The file, by its path in a case's folder.
-
-    """
+    """Build a written SKILL.md, by its path in a case's folder, from its frontmatter, headings, Think and last step."""
     body = "\n".join(headings).replace("## Think", f"## Think\n{think}")
     return {"name-branch/SKILL.md": f"---\n{front}\n---\n\n{body}\n{step}\n"}
 
@@ -66,12 +56,7 @@ LOADED = skill_md("1. Run `cat ${CLAUDE_SKILL_DIR}/references/git.md` and follow
 
 
 def rulings(*by_row: object) -> dict[str, str]:
-    """Build the rulings file from a ruling for R1, R2 and so on.
-
-    Returns:
-        The file, by its path in a case's folder.
-
-    """
+    """Build the rulings file, by its path in a case's folder, from a ruling for R1, R2 and so on."""
     return {"sources/rulings.json": json.dumps({f"R{n}": ruling for n, ruling in enumerate(by_row, 1)})}
 
 

@@ -44,22 +44,12 @@ SHAPES = (["#", "## In", "## Out", "## Think", "## Act"], ["#", "## In", "## Out
 
 
 def fail(rule: str, where: object) -> str:
-    """Write a broken rule's line.
-
-    Returns:
-        The rule's id, where it broke, what it says and its fix.
-
-    """
+    """Write a broken rule's line: its id, where it broke, what it says and its fix."""
     return f"{rule} {where}: {RULES[rule]['rule']}. Fix: {RULES[rule]['fix']}"
 
 
 def load(path: Path) -> Any:  # ruff: ignore[any-type]: whatever JSON the file holds
-    """Read a JSON file.
-
-    Returns:
-        What it holds, or None when it can't be read.
-
-    """
+    """Read a JSON file; None when it can't be read."""
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except OSError, ValueError:
@@ -67,12 +57,7 @@ def load(path: Path) -> Any:  # ruff: ignore[any-type]: whatever JSON the file h
 
 
 def lines_of(path: Path) -> set[str] | None:
-    """Read a file of the written skill.
-
-    Returns:
-        Its lines that hold something, the space around each taken off, or None when it can't be read.
-
-    """
+    """Read a written file's lines that hold something, the space around each taken off; None when it can't be read."""
     try:
         return {line.strip() for line in path.read_text(encoding="utf-8").splitlines()} - {""}
     except OSError, ValueError:
@@ -80,12 +65,10 @@ def lines_of(path: Path) -> set[str] | None:
 
 
 def misshapen(out: Path) -> list[str]:
-    """Hold a SKILL.md that can be read to the shape every skill has.
+    """Hold a SKILL.md that can be read to the shape every skill has, a line per rule it breaks.
 
-    Returns:
-        A line per rule it breaks: a name that isn't the folder's, headings that aren't a title then the sections,
-        no description, a Think section that holds no question or a line that isn't one.
-
+    Those are a name that isn't the folder's, headings that aren't a title then the sections, no description, and a
+    Think section that holds no question or a line that isn't one.
     """
     text = (out / "SKILL.md").read_text(encoding="utf-8")
     front = FRONTMATTER.match(text)
@@ -111,12 +94,7 @@ def misshapen(out: Path) -> list[str]:
 
 
 def unsorted(text: str, ruling: dict[str, Any]) -> str:
-    """Find the sorting rule a row's ruling breaks.
-
-    Returns:
-        The rule's id, or nothing when the ruling breaks none.
-
-    """
+    """Find the sorting rule a row's ruling breaks: its id, or nothing when the ruling breaks none."""
     goes_to, question = ruling.get("goes_to"), ruling.get("question")
     if goes_to not in GOES_TO:
         return "S2"
@@ -125,22 +103,15 @@ def unsorted(text: str, ruling: dict[str, Any]) -> str:
 
 
 def named(row: dict[str, str]) -> str:
-    """Name a row in a line.
-
-    Returns:
-        Its id and its text.
-
-    """
+    """Name a row in a line: its id and its text."""
     return f"{row['id']} {json.dumps(row['text'], ensure_ascii=False)}"
 
 
 def unwritten(out: Path, ruled: list[tuple[dict[str, str], dict[str, Any]]]) -> list[str]:
     """Hold the written skill to the rulings, each paired with its row.
 
-    Returns:
-        A line when SKILL.md can't be read; else a line per teach row whose file doesn't hold its line, per check
-        row whose rule rules.json doesn't hold, per reference file SKILL.md doesn't name, and for SKILL.md's shape.
-
+    Gives a line when SKILL.md can't be read; else a line per teach row whose file doesn't hold its line, per check
+    row whose rule rules.json doesn't hold, per reference file SKILL.md doesn't name, and for SKILL.md's shape.
     """
     skill_md = lines_of(out / "SKILL.md")
     if skill_md is None:
@@ -163,9 +134,7 @@ def unwritten(out: Path, ruled: list[tuple[dict[str, str], dict[str, Any]]]) -> 
 def check(sources: Path, out: Path | None) -> tuple[list[str], list[str]]:
     """Hold the rulings to the rows and, given the skill's folder, the written skill to the rulings.
 
-    Returns:
-        A line per broken rule, and the dropped rows' questions.
-
+    Gives a line per broken rule, and the dropped rows' questions.
     """
     rows, rulings = load(sources / "sentences.json"), load(sources / "rulings.json")
     for found, kind, name in ((rows, list, "sentences.json"), (rulings, dict, "rulings.json")):
@@ -179,12 +148,7 @@ def check(sources: Path, out: Path | None) -> tuple[list[str], list[str]]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run the check on the folders named on the command line and print its lines.
-
-    Returns:
-        0 when no rule is broken, else 1.
-
-    """
+    """Check the folders named on the command line and print the lines; 0 when no rule is broken, else 1."""
     parser = argparse.ArgumentParser(description="Check write-skill's rulings, and the skill written from them.")
     parser.add_argument("sources", type=Path, help="the folder holding sentences.json and rulings.json")
     parser.add_argument("--written", type=Path, metavar="OUT", help="the skill's folder, to check what was written too")

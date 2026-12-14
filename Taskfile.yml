@@ -8,7 +8,8 @@ vars:
   RUFF_VERSION: 0.17.7      # ruff.toml's required-version
   COVERAGE_VERSION: 7.16.2
   COVERAGE_MIN: 80          # override on the command line: task validate COVERAGE_MIN=90
-  MARKDOWN_IT_VERSION: 4.3.0  # tools/list_rules.py's pinned dependency, for its tests
+  # the tools' pinned dependencies, for their tests: tools/list_rules.py's, then tools/call_skill.py's
+  TOOLS_WITH: --with markdown-it-py==4.3.0 --with jsonschema==4.26.0
 
 tasks:
   validate:
@@ -27,7 +28,7 @@ tasks:
   unit:
     desc: "The tools' unit tests, then each skill's, skills/<name>/tests/test_*.py; a check script with no tests fails"
     cmds:
-      - uv run --no-project --python {{.PYTHON}} --with markdown-it-py=={{.MARKDOWN_IT_VERSION}} python -m unittest discover -s tools/tests -t .
+      - uv run --no-project --python {{.PYTHON}} {{.TOOLS_WITH}} python -m unittest discover -s tools/tests -t .
       - |
         if [ ! -d skills ]; then echo "unit: no skills/ folder yet"; exit 0; fi
         missing=0
@@ -47,10 +48,8 @@ tasks:
       - |
         if ! ls skills/*/scripts/*.py >/dev/null 2>&1; then echo "coverage: no scripts yet"; exit 0; fi
         rm -f .coverage
-        # tools/call_skill.py is left out: it has no unit tests in this repo yet
-        uv run --no-project --python {{.PYTHON}} --with coverage=={{.COVERAGE_VERSION}} \
-          --with markdown-it-py=={{.MARKDOWN_IT_VERSION}} \
-          python -m coverage run --append --branch --source tools --omit "tools/tests/*,tools/call_skill.py" \
+        uv run --no-project --python {{.PYTHON}} --with coverage=={{.COVERAGE_VERSION}} {{.TOOLS_WITH}} \
+          python -m coverage run --append --branch --source tools --omit "tools/tests/*" \
           -m unittest discover -s tools/tests -t . -q || exit 1
         for d in skills/*/; do
           [ -d "${d}tests" ] || continue

@@ -54,7 +54,7 @@ What it doesn't do yet:
 
 - `task lint`: ruff with every rule on, preview rules included (`ruff.toml`). The only rules off clash with another rule or with unittest, each with its reason beside it.
 - `task unit`: the tools' unit tests, `tools/tests/test_*.py`, then each skill's, `skills/<name>/tests/test_*.py`. A skill with a check script and no tests fails.
-- `task coverage`: `tools/list_rules.py` and the skills' scripts covered by their unit tests, lines and branches, at least 80%. `tools/call_skill.py` has no unit tests here yet, so it is left out.
+- `task coverage`: the tools and the skills' scripts covered by their unit tests, lines and branches, at least 80%.
 
 CI also runs `claude plugin validate --strict .`.
 

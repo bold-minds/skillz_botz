@@ -2,14 +2,14 @@
 
 Much of what an old skill holds its work to is said only in its scripts. Write each such rule in `{sources}/old-rules.json`, so it gets a ruling of its own.
 
-1. Read `{sources}/old-units.json`. It lists every unit: a script in `{sources}/old`, `<script>:`, and each of its functions, `<script>:<function>`, with its first and last line. `<script>:` covers what is outside the functions: the docstring, the constants, the code that runs them.
+1. Read `{sources}/old-units.json`. It lists every unit: a script in `{sources}/old`, `<script>:`, and each of its functions, `<script>:<function>`, with its first and last line. Two functions may share a name; their lines tell them apart. `<script>:` covers what is outside the functions: the docstring, the constants, the code that runs them.
 2. Read each script whole, and find its rules: what makes it fail or warn, a limit, a list of allowed values, a pattern, a form it asks for.
 3. Write each rule as one item of the JSON list in `{sources}/old-rules.json`:
 
    ```json
    [
      {"unit": "<unit>", "line": <the script's line that holds it>, "rule": "<the rule>", "reads": "output"},
-     {"unit": "<unit>", "none": "<why it holds no rule>"}
+     {"unit": "<unit>", "line": <the unit's first line>, "none": "<why it holds no rule>"}
    ]
    ```
 

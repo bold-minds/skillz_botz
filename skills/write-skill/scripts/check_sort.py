@@ -11,14 +11,16 @@ Usage (the first line runs it through uv, which fetches the pinned Python and pa
     check_sort.py <sources> --written <out>    that, and the written skill holds what the rulings point at:
                                                a teach row's line in the file its ruling names, else SKILL.md,
                                                a check row's rule in rules.json, each reference named in SKILL.md,
-                                               and SKILL.md's frontmatter, hook, title and sections
+                                               each old file that is kept, nothing for a dropped row, and
+                                               SKILL.md's frontmatter, hook, title and sections
 
 <sources>/sentences.json holds the rows, as tools/list_rules.py listed them, and <sources>/rulings.json a ruling for
 each row's id and, under `settings`, the skill's model and effort; <out> is the skill's folder, in its plugin. Prints
 a line per broken rule, `<rule> <where>: <what the rule says>. Fix: <its fix>`, both from rules.json. With none
 broken, writes every dropped row to <sources>/dropped.md, with its question, under the reason it was dropped for, and
-prints `Dropped: <n> of <m>, in <the file>`, then each other ruling's question as `Q<n>: <question>`, the settings'
-last. Then prints `FAILS: <n>`. Exits 0 at `FAILS: 0`, else 1.
+each part of an old script that holds no rule, with why; and prints `Dropped: <n> of <m>, in <the file>`, then each
+other ruling's question as `Q<n>: <question>`, the settings' last. Then prints `FAILS: <n>`, unless a file can't be
+read. Exits 0 at `FAILS: 0`, else 1.
 """
 
 import argparse
@@ -37,6 +39,7 @@ RULES = {
     for rule in json.loads((Path(__file__).resolve().parents[1] / "rules.json").read_text(encoding="utf-8"))
 }
 GOES_TO = ("teach", "check", "drop")
+UNREAD = ("S1 ", "W1 ", "T1 ", "T2 ")  # how a line starts for a file that isn't there or can't be read
 QUESTION = re.compile(r".+ Pick: \S.*")  # as tools/call_skill.py reads a question; one line, `.` stops at its end
 MARKDOWN = MarkdownIt("commonmark")
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---(?:\n|\Z)", re.DOTALL)
@@ -52,6 +55,17 @@ LIBRARY = json.loads((Path(__file__).resolve().parents[1] / "library.json").read
 def fail(rule: str, where: object) -> str:
     """Write a broken rule's line: its id, where it broke, what it says and its fix."""
     return f"{rule} {where}: {RULES[rule]['rule']}. Fix: {RULES[rule]['fix']}"
+
+
+def report(fails: list[str], told: list[str] | None = None, count: int | None = None) -> int:
+    """Print the broken rules' lines, or with none what there is to tell, then the count; gives the exit code.
+
+    The count is the lines', unless another is given. There is none when a file can't be read, since that hides how
+    much is broken: call_skill.py would take a 1 for progress, and the next count for a setback.
+    """
+    ends = [] if any(line.startswith(UNREAD) for line in fails) else [f"FAILS: {count or len(fails)}"]
+    sys.stdout.write("".join(f"{line}\n" for line in [*(fails or told or []), *ends]))
+    return int(bool(fails))
 
 
 def load(path: Path) -> Any:  # ruff: ignore[any-type]: whatever JSON the file holds
@@ -176,7 +190,8 @@ def unwritten(out: Path, ruled: list[tuple[dict[str, str], dict[str, Any]]], set
     """Hold the written skill to the rulings, each paired with its row.
 
     Gives a line when SKILL.md can't be read; else a line per teach row whose file doesn't hold its line, per check
-    row whose rule rules.json doesn't hold, per reference file SKILL.md doesn't name, and for SKILL.md's shape.
+    row whose rule rules.json doesn't hold, per old file kept but not there, per dropped row still written, per
+    reference file SKILL.md doesn't name, and for SKILL.md's shape.
     """
     skill_md = lines_of(out / "SKILL.md")
     if skill_md is None:
@@ -185,13 +200,17 @@ def unwritten(out: Path, ruled: list[tuple[dict[str, str], dict[str, Any]]], set
     ids = {rule.get("id") for rule in rules if isinstance(rule, dict)} if isinstance(rules, list) else set()
     fails, references = [], set()
     for row, ruling in ruled:
-        file, line = str(ruling.get("file", "SKILL.md")), ruling.get("line")
+        file, line, old = str(ruling.get("file", "SKILL.md")), ruling.get("line"), row["source"].removeprefix("old:")
+        broken = {}
         if ruling.get("goes_to") == "teach":
             references.add(file)
-            if not (isinstance(line, str) and line.strip() in (lines_of(out / file) or ())):
-                fails.append(fail("W2", named(row)))
-        elif ruling.get("goes_to") == "check" and ruling.get("rule") not in ids:
-            fails.append(fail("W3", named(row)))
+            broken["W2"] = not (isinstance(line, str) and line.strip() in (lines_of(out / file) or ()))
+            broken["W17"] = row["text"] == f"The file {old}" and not (out / old).is_file()
+        elif ruling.get("goes_to") == "check":
+            broken["W3"] = ruling.get("rule") not in ids
+        elif ruling.get("goes_to") == "drop":
+            broken["W18"] = "line" in ruling or "rule" in ruling
+        fails += [fail(rule, named(row)) for rule, is_broken in broken.items() if is_broken]
     unnamed = [file for file in sorted(references - {"SKILL.md"}) if not any(file in line for line in skill_md)]
     return fails + [fail("W4", file) for file in unnamed] + misshapen(out, settings)
 
@@ -199,7 +218,7 @@ def unwritten(out: Path, ruled: list[tuple[dict[str, str], dict[str, Any]]], set
 def tell(sources: Path, ruled: list[tuple[dict[str, str], dict[str, Any]]], settings: dict[str, Any]) -> list[str]:
     """Write the dropped rows to dropped.md; gives the line that counts them, then the other rulings' questions.
 
-    A dropped heading may have no reason and no question.
+    A dropped heading may have no reason and no question. Last come the old scripts' parts that gave no row.
     """
     path = sources / "dropped.md"
     dropped = [(row, ruling) for row, ruling in ruled if ruling["goes_to"] == "drop"]
@@ -209,6 +228,10 @@ def tell(sources: Path, ruled: list[tuple[dict[str, str], dict[str, Any]]], sett
         question = f": {ruling['question']}" if "question" in ruling else ""
         line = f"- {named(row)}, in {row['source']}{question}\n"
         reasons.setdefault(str(ruling.get("reason", "a heading")), []).append(line)
+    for entry in load(sources / "old-rules.json") or []:
+        if "none" in entry:
+            line = f"- {entry['unit']}, line {entry['line']}: {entry['none']}\n"
+            reasons.setdefault("part of an old script with no rule", []).append(line)
     listed = "".join(f"\n## {reason}\n\n{''.join(lines)}" for reason, lines in reasons.items())
     path.write_text(f"# Dropped\n{listed}", encoding="utf-8")
     asked = [ruling["question"] for ruling in [*kept, settings] if "question" in ruling]
@@ -240,9 +263,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("sources", type=Path, help="the folder holding sentences.json and rulings.json")
     parser.add_argument("--written", type=Path, metavar="OUT", help="the skill's folder, to check what was written too")
     args = parser.parse_args(argv)
-    fails, told = check(args.sources, args.written.resolve() if args.written else None)
-    sys.stdout.write("".join(f"{line}\n" for line in fails or told) + f"FAILS: {len(fails)}\n")
-    return int(bool(fails))
+    return report(*check(args.sources, args.written.resolve() if args.written else None))
 
 
 if __name__ == "__main__":

@@ -39,6 +39,14 @@ DONE = f"done, session s1; model {call_skill.DEFAULTS['model']}, $0.250"
 QUESTION = "Q1: Keep the cap? Pick: keep"
 FIXED = {"type": "script", "cmd": "test -f bin/fixed", "fix": "work.md"}  # passes once the stand-in was resumed
 COUNTED = {"type": "script", "cmd": "./count.sh", "fix": "work.md"}  # a check that prints a count, as count() writes it
+# a check that finds a file it can't read after the first fix, and all is well after the third
+UNCOUNTED = """#!/bin/sh
+case $(grep -o ==== bin/prompts | wc -l) in
+  0) echo FAILS: 1; exit 1 ;;
+  1) echo not JSON; exit 1 ;;
+  2) echo FAILS: 5; exit 1 ;;
+esac
+"""
 PROMPT = "Rule the rows in ROOT/doc.md.\n\nInputs:\n- skill: ROOT/skill\n- doc: ROOT/doc.md\n"
 TOLD = call_skill.DEFAULTS["fix_prompt"].format  # the fix Claude is told, from a failed cmd and its lines
 
@@ -106,6 +114,27 @@ RUNS = {
             "  FAILS: 0",
         ],
         [f"{PROMPT}\n{TOLD(cmd='./count.sh', lines='FAILS: 2')}", TOLD(cmd="./count.sh", lines="FAILS: 1")],
+    ),
+    "a round with no count uses up one retry, and any count after it is progress": (
+        skill(COUNTED | {"retry": 2}, inputs=("doc",)) | WORK | {"bin/claude": CLAUDE, "count.sh": UNCOUNTED},
+        ["doc=ROOT/doc.md"],
+        [
+            "step 1 script: ./count.sh: fail",
+            "  FAILS: 1",
+            f"  fix: claude work.md: {DONE}",
+            "step 1 script: ./count.sh: fail",
+            "  not JSON",
+            f"  fix: claude work.md: {DONE}",
+            "step 1 script: ./count.sh: fail",
+            "  FAILS: 5",
+            f"  fix: claude work.md: {DONE}",
+            "step 1 script: ./count.sh: success",
+        ],
+        [
+            f"{PROMPT}\n{TOLD(cmd='./count.sh', lines='FAILS: 1')}",
+            TOLD(cmd="./count.sh", lines="not JSON"),
+            TOLD(cmd="./count.sh", lines="FAILS: 5"),
+        ],
     ),
     "a fix gets the first hundred lines and the count": (
         skill(COUNTED, inputs=("doc",)) | WORK | {"bin/claude": CLAUDE, "count.sh": count("told ? 0 : 101", lines=101)},

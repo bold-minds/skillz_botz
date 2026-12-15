@@ -11,18 +11,20 @@ Usage (the first line runs it through uv, which fetches the pinned Python and pa
 
 The tests are run with the packages the check's own header pins, skill_check among them, which fails them when a rule
 has no case. Prints a line per broken rule, `<rule> <where>: <what the rule says>. Fix: <its fix>`, both from
-rules.json, with what the tests printed under T3's; then `FAILS: <n>`. Exits 0 at `FAILS: 0`, else 1. A skill that only
-starts a workflow has no check of its own, so nothing to test.
+rules.json, with what the tests printed under T3's; then, when there are tests to run, `FAILS: <n>`, how many failed.
+Exits 0 at `FAILS: 0`, else 1. A skill that only starts a workflow has no check of its own, so nothing to test.
 """
 
 import argparse
+import re
 import subprocess  # ruff: ignore[suspicious-subprocess-import]: runs the skill's own tests through uv, never a shell
 import sys
 from pathlib import Path
 
-from check_sort import fail, split, starts
+from check_sort import fail, report, split, starts
 
 PYTHON = f"{sys.version_info.major}.{sys.version_info.minor}"
+FAILED = re.compile(r"(?:failures|errors)=(\d+)")  # in the last line unittest prints
 
 
 def run(script: Path, tests: Path) -> tuple[bool, str]:
@@ -36,19 +38,20 @@ def run(script: Path, tests: Path) -> tuple[bool, str]:
     return proc.returncode == 0, (proc.stdout + proc.stderr).strip()
 
 
-def check(out: Path) -> list[str]:
-    """Hold a written skill's tests to the rules; gives a line for the one that broke."""
+def check(out: Path) -> tuple[list[str], int]:
+    """Hold a written skill's tests to the rules; gives a line for the one that broke, and how many tests failed."""
     fields, _ = split((out / "SKILL.md").read_text(encoding="utf-8"))
     if starts(out, fields):
-        return []
+        return [], 0
     script = next((out / "scripts").glob("check_*.py"))
     tests = out / "tests" / f"test_{script.name}"
     if not tests.is_file():
-        return [fail("T1", tests)]
+        return [fail("T1", tests)], 0
     if "(testing.CheckTests)" not in tests.read_text(encoding="utf-8"):
-        return [fail("T2", tests)]
+        return [fail("T2", tests)], 0
     passed, told = run(script, tests)
-    return [] if passed else [f"{fail('T3', tests)}\n{told}"]
+    failed = sum(map(int, FAILED.findall(told.splitlines()[-1])))
+    return ([], 0) if passed else ([f"{fail('T3', tests)}\n{told}"], failed)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -56,9 +59,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Check the unit tests of a written skill's check.")
     parser.add_argument("skill", type=Path, help="the skill's folder, in its plugin")
     args = parser.parse_args(argv)
-    fails = check(args.skill.resolve())
-    sys.stdout.write("".join(f"{line}\n" for line in fails) + f"FAILS: {len(fails)}\n")
-    return int(bool(fails))
+    fails, count = check(args.skill.resolve())
+    return report(fails, count=count)
 
 
 if __name__ == "__main__":

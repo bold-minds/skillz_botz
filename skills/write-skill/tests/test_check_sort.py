@@ -90,6 +90,11 @@ def rulings(*by_row: object, settings: object = SETTINGS) -> dict[str, str]:
 
 
 RULED = rulings(TEACH, DROP)
+# A script of the old skill that the new one still runs: its row, its name in a line, and its ruling.
+KEPT = rulings(TEACH) | {
+    "sources/sentences.json": '[{"id": "R1", "source": "old:scripts/draw.py", "text": "The file scripts/draw.py"}]'
+}
+KEPT_ROW = 'R1 "The file scripts/draw.py"'
 
 # Each case: the files, then what dropped.md holds and what is printed before the zero count.
 TELLS = {
@@ -102,6 +107,22 @@ TELLS = {
         rulings(TEACH | {"question": "Q. Pick: a"}, TEACH, settings=SETTINGS | {"question": "S. Pick: b"}),
         "# Dropped\n",
         "Dropped: 0 of 2, in {root}/sources/dropped.md\nQ1: Q. Pick: a\nQ2: S. Pick: b\n",
+    ),
+    "each part of an old script that holds no rule is listed with why": (
+        RULED
+        | {
+            "sources/old-rules.json": json.dumps([
+                {"unit": "scripts/a.py:", "line": 1, "rule": "at most 4 words", "reads": "output"},
+                {"unit": "scripts/a.py:load", "line": 3, "none": "only reads the file"},
+            ])
+        },
+        f"{DROPPED}\n## part of an old script with no rule\n\n- scripts/a.py:load, line 3: only reads the file\n",
+        "Dropped: 1 of 2, in {root}/sources/dropped.md\n",
+    ),
+    "a script of the old skill is kept": (
+        KEPT,
+        "# Dropped\n",
+        "Dropped: 0 of 1, in {root}/sources/dropped.md\n",
     ),
     "a rule on the steps is dropped": (
         rows(TEXTS[1], reads="steps") | rulings(DROP),
@@ -159,19 +180,29 @@ def shape(
     return OUT, files, rule, SKILL_MD
 
 
-# Each case: the flags, the files beside the rows, then the broken rule and where it broke.
-BREAKS = {
-    "S1: sentences.json isn't JSON": (
+# Each case: the flags, the files beside the rows, then the rule a file breaks that can't be read, and which it is.
+UNREAD = {
+    "sentences.json isn't JSON": (
         [],
         RULED | {"sources/sentences.json": "["},
         "S1",
         "{root}/sources/sentences.json",
     ),
-    "S1: rulings.json isn't there": ([], {}, "S1", RULINGS),
+    "rulings.json isn't there": ([], {}, "S1", RULINGS),
+    "SKILL.md isn't there": (OUT, RULED, "W1", SKILL_MD),
+}
+# Each case: the flags, the files beside the rows, then the broken rule and where it broke.
+BREAKS = {
     "S2: a row has no ruling": ([], rulings(TEACH, None), "S2", R2),
     "S3: a dropped row has no question": ([], rulings(TEACH, {"goes_to": "drop", "reason": "said"}), "S3", R2),
     "S3: a dropped row has no reason": ([], rulings(TEACH, {"goes_to": "drop", "question": ASKED}), "S3", R2),
     "S3: a kept row's question has no pick": ([], rulings(TEACH | {"question": "Dropped the push."}, DROP), "S3", R1),
+    "S3: a dropped comment in indented code is no heading": (
+        [],
+        rows("    # send it\n    git push") | rulings({"goes_to": "drop"}),
+        "S3",
+        'R1 "    # send it\\n    git push"',
+    ),
     "S6: a rule on the steps is kept": ([], rows(TEXTS[0], reads="steps") | rulings(TEACH), "S6", R1),
     "S7: there are no settings": ([], rulings(TEACH, DROP, settings=None), "S7", RULINGS),
     "S7: the settings give no effort": ([], rulings(TEACH, DROP, settings={"model": "haiku"}), "S7", RULINGS),
@@ -181,7 +212,6 @@ BREAKS = {
         "S7",
         RULINGS,
     ),
-    "W1: SKILL.md isn't there": (OUT, RULED, "W1", SKILL_MD),
     "W2: SKILL.md doesn't hold the teach row's line": (
         OUT,
         rulings(TEACH | {"line": "2. Name the branch."}, DROP) | WRITTEN,
@@ -257,6 +287,9 @@ BREAKS = {
     "W15: an input's name follows a $": shape("W15", skill_md(step=f"{STEP}\nIts title is in $task.")),
     "W15: all the arguments are filled in": shape("W15", skill_md(step=f"{STEP}\nThe task: $ARGUMENTS")),
     "W15: the first argument is filled in": shape("W15", skill_md(step=f"{STEP}\nThe task: $0")),
+    "W17: a script the skill still runs isn't there": (OUT, KEPT | WRITTEN, "W17", KEPT_ROW),
+    "W18: the skill still says a dropped row": (OUT, rulings(TEACH, DROP | {"line": STEP}) | WRITTEN, "W18", R2),
+    "W18: a rule still holds a dropped row": (OUT, rulings(TEACH, DROP | {"rule": "B1"}) | WRITTEN, "W18", R2),
     "W16: the check names another version of skill_check": shape("W16", {CHECK: RUNS.replace("@", "@ old ")}),
     "W16: the check doesn't call skill_check": shape("W16", {CHECK: RUNS.replace("skill_check.main", "main")}),
     "W16: an old check was kept": shape("W16", {CHECK: "#!/usr/bin/env python3\nprint('OK')\n"}),
@@ -325,6 +358,23 @@ class TestMain(unittest.TestCase):
 
                 # Assert
                 self.assertEqual((code, printed.getvalue()), (1, f"{line}FAILS: 1\n"))
+
+    def test_main_fails_with_a_file_it_cant_read(self) -> None:
+        """A file that can't be read prints its line and no count, since what else is broken isn't known."""
+        for name, (flags, files, rule, place) in UNREAD.items():
+            with self.subTest(name), tempfile.TemporaryDirectory() as folder:
+                # Arrange
+                root = Path(folder)
+                write(root, ROWS | files)
+                line = f"{rule} {place.format(root=root)}: {RULES[rule]['rule']}. Fix: {RULES[rule]['fix']}\n"
+                printed = io.StringIO()
+
+                # Act
+                with contextlib.redirect_stdout(printed):
+                    code = check_sort.main([str(root / "sources"), *(flag.format(root=root) for flag in flags)])
+
+                # Assert
+                self.assertEqual((code, printed.getvalue()), (1, line))
 
 
 if __name__ == "__main__":

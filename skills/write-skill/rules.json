@@ -1,9 +1,9 @@
 [
-  {"id": "S1", "rule": "sentences.json holds the rows, and rulings.json is a JSON object of rulings by row id", "fix": "list the rows with tools/list_rules.py, then write rulings.json as `{\"R1\": {\"goes_to\": \"teach\"}}`"},
+  {"id": "S1", "rule": "sentences.json holds the rows, rulings.json is a JSON object of rulings by row id, and old-rules.json is a JSON list of objects", "fix": "mend the file's JSON, and keep all it holds"},
   {"id": "S2", "rule": "every row has a ruling that goes to teach, check or drop", "fix": "give the row's id a ruling whose goes_to is teach, check or drop"},
   {"id": "S3", "rule": "every dropped row's ruling has a reason and a question, unless the row is a heading, and every question is one line that ends in a pick", "fix": "set the ruling's reason to the one of `work-sort.md`'s that fits, and its question to what was dropped and why, then ` Pick: <pick>`"},
-  {"id": "S4", "rule": "every unit in old-units.json has a rule that `reads` output, inputs or steps, or a `none` with its reason", "fix": "read the unit's lines, then give old-rules.json each rule they hold the skill to, `{\"unit\": \"<unit>\", \"line\": <line>, \"rule\": \"<rule>\", \"reads\": \"output\"}`, or `{\"unit\": \"<unit>\", \"none\": \"<why it holds none>\"}`"},
-  {"id": "S5", "rule": "every rule's `line` in old-rules.json is between its unit's `from` and `to`", "fix": "set line to the script's line that holds the rule, and unit to the one in old-units.json that line is in"},
+  {"id": "S4", "rule": "every unit in old-units.json has a rule that `reads` output, inputs or steps, or a `none` with its reason", "fix": "read the unit's lines, then give old-rules.json each rule they hold the skill to, `{\"unit\": \"<unit>\", \"line\": <line>, \"rule\": \"<rule>\", \"reads\": \"output\"}`, or `{\"unit\": \"<unit>\", \"line\": <its from>, \"none\": \"<why it holds none>\"}`"},
+  {"id": "S5", "rule": "every item's `line` in old-rules.json is between its unit's `from` and `to`", "fix": "set line to the script's line that holds the rule, or the unit's `from` for a `none`, and unit to the one in old-units.json that line is in"},
   {"id": "S6", "rule": "a row whose rule `reads` steps goes to drop", "fix": "set the ruling's goes_to to drop, with its reason and its question; a rule on what the skill makes is another row"},
   {"id": "S7", "rule": "rulings.json's `settings` gives the skill's model and effort, and its question, when it has one, is one line that ends in a pick", "fix": "add `\"settings\": {\"model\": \"<model>\", \"effort\": \"<effort>\"}` from the rows that say them; when none does, pick both and add a question"},
   {"id": "W1", "rule": "the skill's folder holds SKILL.md", "fix": "write SKILL.md there"},
@@ -22,7 +22,9 @@
   {"id": "W14", "rule": "the last step of `## Act` runs the skill's check", "fix": "end `## Act` with the step that runs the check on the reply"},
   {"id": "W15", "rule": "SKILL.md holds no `$ARGUMENTS`, `$` with a number, or `$` with an input's name, which Claude Code would fill in", "fix": "say the input's name in backticks, without the `$`; write a price as `\\$5`"},
   {"id": "W16", "rule": "the skill's check runs on `skill_check`, at the version write-skill's library.json gives", "fix": "name `skill_check` in the check's `dependencies` as library.json does, and end the check with `sys.exit(skill_check.main(__file__, broken))`"},
-  {"id": "T1", "rule": "the skill's check has its unit tests in `tests/test_check_<output>.py`", "fix": "write them there"},
+  {"id": "W17", "rule": "an old file that a teach row names is in the skill's folder, where it was", "fix": "copy it back from `old/` in the working folder"},
+  {"id": "W18", "rule": "a dropped row's ruling has no `line` and no `rule`, since the skill no longer says it", "fix": "take what they name out of the skill, unless another row still needs it, then take them out of the ruling"},
+  {"id": "T1","rule": "the skill's check has its unit tests in `tests/test_check_<output>.py`", "fix": "write them there"},
   {"id": "T2", "rule": "the tests run on `skill_check`, as a `testing.CheckTests`", "fix": "give the cases in a class that starts `class TestCheck(testing.CheckTests):`, as its `SUCCEEDS` and `FAILS`, as `work-tests.md` gives it"},
   {"id": "T3", "rule": "the skill's tests pass, run with the packages its check pins", "fix": "add the case that is missing; then go by each rule's wording: fix the check where it doesn't do what the rule says, and the case where it expects what no rule says"}
 ]

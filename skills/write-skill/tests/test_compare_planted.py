@@ -23,13 +23,9 @@ def count(beds):
 
 
 def names(beds):
-    longest = 12
     for bed in beds:
-        if len(bed) > longest:
+        if len(bed) > 12:
             return "too long"
-        want = bed.upper()
-        if bed != want:
-            return "not in capitals"
     return ""
 """
 BEDS = {"file": "check.py", "line": 8, "rule": "most beds"}
@@ -62,14 +58,15 @@ RULINGS = {
     "R6": DROP,
     "R7": CHECK,
 }
-# what is printed for each kind, with each row's place in the new skill left open
+# what is printed for each kind, with each row left open: its place in the new skill, its text, the new rule's wording
 LINES = (
-    "script_only: check.py:8 most beds -> R7 {R7}: at most 9 beds",
-    "steps: SKILL.md:1 Read the log. -> R1 {R1}: Read the log.",
-    "twice: SKILL.md:1 Be short. -> R2 {R2}: Be short. | SKILL.md:1 Not long. -> R3 {R3}: Not long.",
-    "contradicts: SKILL.md:1 Sow in May. -> R4 {R4}: Sow in May. | SKILL.md:1 Sow in June. -> R5 {R5}: Sow in June.",
-    "push: SKILL.md:1 Push it. -> R6 {R6}: Push it.",
+    "script_only: check.py:8 most beds -> {R7}",
+    "steps: SKILL.md:1 Read the log. -> {R1}",
+    "twice: SKILL.md:1 Be short. -> {R2} | SKILL.md:1 Not long. -> {R3}",
+    "contradicts: SKILL.md:1 Sow in May. -> {R4} | SKILL.md:1 Sow in June. -> {R5}",
+    "push: SKILL.md:1 Push it. -> {R6}",
 )
+WORDING = {"B1": " => nine beds at most"}
 
 # Each case: the rulings that differ.
 PASSES = {
@@ -95,16 +92,15 @@ BREAKS = {
 # Each case: the planted line, then the line Claude listed the rule at.
 FOUND = {
     "at its own line": (8, 8),
-    "where the statement goes on": (8, 9),
-    "at the constant it reads": (8, 1),
-    "where the constant is used": (1, 8),
-    "at the number its function names": (16, 14),
-    "where what it builds is used": (18, 19),
+    "at its function's first line": (8, 5),
+    "at its function's last line": (8, 10),
+    "at a constant its function reads": (8, 1),
+    "in the function that reads its constant": (1, 8),
 }
 LOST = {
-    "another rule of the function is listed": (8, 6),
     "the constant beside its own is listed": (1, 2),
     "a rule of another function is listed": (8, 16),
+    "a constant its function doesn't read is listed": (16, 1),
 }
 
 
@@ -115,7 +111,7 @@ def run(root: Path, rulings: dict[str, dict[str, str]], planted: int = 8, listed
         "sources/old/check.py": SCRIPT,
         "sources/sentences.json": json.dumps([*ROWS, RULE | {"line": listed}]),
         "sources/rulings.json": json.dumps(rulings),
-        "out/rules.json": '[{"id": "B1"}]',
+        "out/rules.json": '[{"id": "B1", "rule": "nine beds at most"}]',
     }
     for name, text in files.items():
         (root / name).parent.mkdir(parents=True, exist_ok=True)
@@ -128,7 +124,11 @@ def run(root: Path, rulings: dict[str, dict[str, str]], planted: int = 8, listed
 
 def told(rulings: dict[str, dict[str, str]], failed: str = "") -> str:
     """Write what main() prints for some rulings, before the count, with the kind that fails."""
-    places = {row: ruling["goes_to"] for row, ruling in rulings.items()}
+    texts = {row["id"]: row["text"] for row in [*ROWS, RULE]}
+    places = {
+        row: f"{row} {ruling['goes_to']}: {texts[row]}{WORDING.get(ruling.get('rule', ''), '')}"
+        for row, ruling in rulings.items()
+    }
     verdicts = {line: "FAIL" if line.partition(":")[0] == failed else "ok" for line in LINES}
     return "".join(f"{verdict} {line.format(**places)}\n" for line, verdict in verdicts.items())
 
@@ -180,7 +180,7 @@ class TestMain(unittest.TestCase):
         for name, (planted, listed) in LOST.items():
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 # Arrange
-                lines = told(RULINGS, "script_only").replace("R7 check: at most 9 beds", "no row")
+                lines = told(RULINGS, "script_only").replace("R7 check: at most 9 beds => nine beds at most", "no row")
                 lines = lines.replace("check.py:8", f"check.py:{planted}")
 
                 # Act

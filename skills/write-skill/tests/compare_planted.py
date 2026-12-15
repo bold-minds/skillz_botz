@@ -18,10 +18,11 @@ planted.json gives, for each kind, a list of rules as `{"file", "line", "rule"}`
 - `contradicts`: a rule of the pair was kept with a question.
 
 A .md file's rule is found by its words, the row's own. A .py file's is found by its line, since Claude words it anew:
-it may be listed at that line's statement, at a constant the statement reads, or where its value is used.
+it may be listed at any line of that line's function, at a constant the function reads, or where a constant is read.
 
-Prints a line per planted rule or pair, `ok` or `FAIL`, with the rows found for it, to be read; then `FAILS: <n>`.
-Exits 0 at `FAILS: 0`, else 1.
+Prints a line per planted rule or pair, `ok` or `FAIL`, with the rows found for it and, for a row that is checked, the
+new rule's wording, so a person can read whether it carries the old one; then `FAILS: <n>`. Exits 0 at `FAILS: 0`, else
+1.
 """
 
 import argparse
@@ -52,27 +53,16 @@ def span(node: ast.stmt) -> range:
 def same_rule(script: str, line: int) -> set[int]:
     """Find the lines where a script's rule may be listed, from the one that holds it.
 
-    They are the lines of its statement. A rule may be listed at its value or where the value is used, so to them come
-    each constant the statement reads or, when it only names a value, each statement that reads the name.
+    They are the lines of its function and the constants the function reads or, from a constant, the lines of each
+    function that reads it.
     """
     tree = ast.parse(script)
-    spans = [span(node) for node in ast.walk(tree) if isinstance(node, ast.stmt)]
-    whole = range(1, len(script.splitlines()) + 1)
-    within = next((span(node) for _, node in list_rules.functions(tree) if line in span(node)), whole)
-
-    def statement(number: int) -> range:
-        return min((each for each in spans if number in each), key=len)
-
-    own = statement(line)
-    lines = set(own)
-    for value in (node for node in ast.walk(tree) if isinstance(node, ast.Assign)):
-        is_constant = value in tree.body or (value.lineno in within and isinstance(value.value, ast.Constant))
-        name = ast.unparse(value.targets[0])
-        used = {node.lineno for node in ast.walk(tree) if isinstance(node, ast.Name) and node.id == name} & set(within)
-        if span(value) == own:
-            lines |= {number for use in used for number in statement(use)}
-        elif is_constant and used & set(own):
-            lines |= set(span(value))
+    parts = [node for _, node in list_rules.functions(tree)]
+    lines = {line}.union(*(span(part) for part in parts if line in span(part)))
+    for part, value in itertools.product(parts, (node for node in tree.body if isinstance(node, ast.Assign))):
+        names = {node.id for node in ast.walk(part) if isinstance(node, ast.Name)}
+        if ast.unparse(value.targets[0]) in names and (line in span(part) or line in span(value)):
+            lines.update(span(value) if line in span(part) else span(part))
     return lines
 
 
@@ -115,11 +105,11 @@ def compare(planted: dict[str, list[Any]], sources: Path, out: Path) -> list[str
         json.loads(path.read_text(encoding="utf-8"))
         for path in (sources / "sentences.json", sources / "rulings.json", out / "rules.json")
     )
-    ids = {rule["id"] for rule in rules}
+    wording = {rule["id"]: f" => {rule['rule']}" for rule in rules}
     # a script's row has the old script's `line`, and a ruling the new skill's
     ruled = [{"says": rulings[row["id"]].get("line")} | rulings[row["id"]] | row for row in rows]
     holds: dict[str, Callable[..., bool]] = {
-        "script_only": lambda rows: any(row["goes_to"] == "check" and row.get("rule") in ids for row in rows),
+        "script_only": lambda rows: any(row["goes_to"] == "check" and row.get("rule") in wording for row in rows),
         "steps": is_dropped,
         "twice": is_said_once,
         "contradicts": is_asked,
@@ -130,10 +120,13 @@ def compare(planted: dict[str, list[Any]], sources: Path, out: Path) -> list[str
         for entry in planted[kind]:
             spots = entry if isinstance(entry, list) else [entry]
             at = [found(ruled, sources / "old", spot) for spot in spots]
+            shown = [
+                [f"{row['id']} {row['goes_to']}: {row['text']}{wording.get(row.get('rule'), '')}" for row in rows]
+                for rows in at
+            ]
             told = " | ".join(
-                f"{spot['file']}:{spot['line']} {spot['rule']} -> "
-                + ("; ".join(f"{row['id']} {row['goes_to']}: {row['text']}" for row in rows) or "no row")
-                for spot, rows in zip(spots, at, strict=True)
+                f"{spot['file']}:{spot['line']} {spot['rule']} -> {'; '.join(rows) or 'no row'}"
+                for spot, rows in zip(spots, shown, strict=True)
             )
             lines.append(f"{'ok' if held(*at) else 'FAIL'} {kind}: {told}")
     return lines

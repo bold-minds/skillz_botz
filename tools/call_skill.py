@@ -192,8 +192,8 @@ def check(run: Run, cmd: str, number: int) -> tuple[bool, list[str]]:
 
 
 def failures(lines: list[str]) -> float:
-    """Read how many rules a check says are broken; no end of them when it printed no count."""
-    return next((int(found[1]) for line in lines if (found := COUNT.fullmatch(line))), math.inf)
+    """Read how many rules a check says are broken, in its last count; no end of them when it printed none."""
+    return next((int(found[1]) for line in reversed(lines) if (found := COUNT.fullmatch(line))), math.inf)
 
 
 def step_runs(run: Run, step: dict[str, Any], number: int) -> bool:

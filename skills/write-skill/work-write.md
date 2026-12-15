@@ -6,7 +6,7 @@ When no ruling has a `line` or a `rule`, nothing is written yet: write every fil
 
 When some have one, `{out}` holds what they say. Leave that as it is, and write only what has changed:
 
-- A `teach` or `check` ruling without its `line` or `rule` is new: write its row, in place of what it replaces.
+- A `teach` or `check` ruling without its `line` or `rule` is new: write its row, in place of what it replaces. When the skill says it already, only note where, as step 6 says.
 - A `drop` ruling with a `line` or a `rule` was kept before: take that out of the skill, unless another row still needs it, then out of the ruling.
 
 1. Run `cat {skill}/references/skill.md` and follow every rule it prints in all you write.
@@ -45,5 +45,5 @@ When some have one, `{out}` holds what they say. Leave that as it is, and write 
    - Say a thing once: a step doesn't repeat `## Out`, and no `## Think` question mirrors a step or an `## Out` line.
    - In `## Act`, for each reference, a step before the work it is for, that says when the work needs it: run `cat ${CLAUDE_SKILL_DIR}/references/<area>.md` and follow every rule it prints.
    - In `## Act`, when there is a check, a last step: write the reply to a temporary file, run `${CLAUDE_SKILL_DIR}/scripts/check_<output>.py` on it with each input as `<input>=<value>`, and fix what it prints until it prints `FAILS: 0`. Then reply with what the file holds, word for word, and nothing else.
-5. When you wrote every file anew, delete every other file in `{out}`, the old scripts, graders, test cases and `tests` folder too, but one a `teach` row names. `{sources}/old` keeps them all.
-6. In `{sources}/rulings.json`, give each `teach` ruling its `line`: the line that says the row, in the ruling's `file` or else in SKILL.md, exactly as written, or the first such line when the row takes several. Give each `check` ruling its `rule`: the id of the rule in `rules.json` that enforces the row; for the row of an old `rules.json`, the first rule that carries one of its checks, never a rule about the file. Rows that say the same thing may name the same line or rule. Change nothing else there.
+5. When you wrote every file anew, delete every other file in `{out}`, the old scripts, graders and test cases too. `{sources}/old` keeps them all. A file whose row, `The file <path>`, is `teach` stays where it is and as it is, and a script's own unit test stays with it; copy back from `{sources}/old` what is missing.
+6. In `{sources}/rulings.json`, give each `teach` ruling its `line`: the line that says the row, in the ruling's `file` or else in SKILL.md, exactly as written, or the first such line when the row takes several; for a kept file, or a rule of a kept script, the line that has the skill use it. Give each `check` ruling its `rule`: the id of the rule in `rules.json` that enforces the row; for the row of an old `rules.json`, the first rule that carries one of its checks, never a rule about the file. Rows that say the same thing may name the same line or rule. Change nothing else there.

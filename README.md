@@ -12,22 +12,25 @@ Skills for writing skills.
 
 ## write-skill
 
-`/write-skill` writes a skill, or revises one. It needs [uv](https://docs.astral.sh/uv/), and takes two folders:
+`/write-skill out=<folder> [sources=<folder>]` writes a skill from the owner's words, or rewrites an old one from itself, with or without words to change it. It needs [uv](https://docs.astral.sh/uv/), and takes two folders:
 
-- `sources`: `job.md`, what the skill does and when it is used, and the owner's words about it in any other `.md` file. It sits outside the skill's folder.
-- `out`: the skill's folder in its plugin, `<plugin>/skills/<name>`, where its hook finds its check. To revise a skill, give the folder that holds it. The skill is rewritten in place, even when the run then fails, so keep it in git.
+- `out`: the skill's folder in its plugin, `<plugin>/skills/<name>`, where its hook finds its check. To rewrite a skill, give the folder that holds it. The skill is rewritten in place, even when the run then fails, so keep it in git.
+- `sources`: write-skill's working folder, outside the skill's. The owner's words go in it, in `.md` or `.txt` files of any name: for a new skill, what it does and when it is used; for an old one, what to change, when there is anything. Where they and the old skill disagree, they win. With no folder given it is `<plugin>/.sources/<name>`, which gets a `.gitignore` so the owner's words stay out of git.
 
-`tools/call_skill.py` runs the steps of `skills/write-skill/skill.json` in order, printing each line as it happens. Scripts decide what is done; Claude does only the three judgment steps.
+Keep the working folder: it is what makes rulings stand on the next run. It holds the old skill as it was before the first run (`old/`), every row and its ruling (`sentences.json`, `rulings.json`), what the old scripts enforce (`old-units.json`, `old-rules.json`), and every dropped row with its pick (`dropped.md`).
 
-1. `tools/list_rules.py` lists every sentence of the sources and the old skill as a row.
-2. Claude rules each row `teach`, `check` or `drop`; a dropped row, or a dropped action in a kept one, gets a question with a pick (`work-sort.md`). It also settles the skill's model and effort, and asks when no words give them.
-3. `scripts/check_sort.py` fails a row with no ruling, a drop with no question, or no model and effort. Claude fixes what it prints.
-4. Claude writes the skill by the rules in `references/skill.md`, what makes a good skill: `SKILL.md`, a reference file for each area of the work, and a check script with its `rules.json` (`work-write.md`). The script runs on the library `skill_check`, so Claude writes only what its rules decide.
-5. `scripts/check_sort.py --written` holds the written skill to the rulings and to its shape. `skills/write-skill/rules.json` lists every rule it fails, with its fix. Claude fixes what it prints.
-6. Claude writes the check's unit tests (`work-tests.md`): replies that must pass and, for every rule, replies that must fail, which `skill_check` runs. Where a test shows the check doesn't do what its rule says, Claude fixes the check.
-7. `scripts/check_tests.py` runs those tests, and fails a check with no tests, or with tests that fail, as they do when a rule has no case. Claude fixes what it prints. Then `scripts/check_sort.py --written` runs once more, since the check may have changed.
+`tools/call_skill.py` runs the steps of `skills/write-skill/skill.json` in order, printing each line as it happens. Scripts decide what is done; Claude does only the four judgment steps. What a check prints goes back to Claude to fix, the first hundred lines at a time, for as long as fewer rules are broken each time, so a long skill comes through whole.
 
-The run ends with the questions, then `call-skill: success` or the step it failed at. To overturn a ruling, change it in `sources/rulings.json`, or say so in the owner's words, and run again.
+1. `tools/list_rules.py` copies the old skill, and lists every sentence of the owner's words and the old skill as a row. It also lists each part of the old skill's scripts: every function, and what is outside them.
+2. `scripts/check_scripts.py` fails a part with no rule, and no reason for having none. Claude reads the scripts and writes each rule they enforce, and whether it is about the output, the inputs or the steps Claude took (`work-scripts.md`). `tools/list_rules.py` then gives each rule a row.
+3. Claude rules each row with no ruling `teach`, `check` or `drop`, and a rule about the steps Claude took is always dropped (`work-sort.md`). A dropped row gets a reason, and a question with a pick; so does a kept row with an action left out, or that contradicts another, its question alone. Claude also settles the skill's model and effort, and asks when no words give them.
+4. `scripts/check_sort.py` fails a row with no ruling, a drop with no reason or question, a kept rule about the steps, or no model and effort. Claude fixes what it prints.
+5. Claude writes the skill by the rules in `references/skill.md`, what makes a good skill: `SKILL.md`, a reference file for each area of the work, and a check script with its `rules.json` (`work-write.md`). The script runs on the library `skill_check`, so Claude writes only what its rules decide. The first run writes every file anew; a later one changes only what new or changed rulings ask for.
+6. `scripts/check_sort.py --written` holds the written skill to the rulings and to its shape. `skills/write-skill/rules.json` lists every rule it fails, with its fix. Claude fixes what it prints.
+7. Claude writes the check's unit tests (`work-tests.md`): replies that must pass and, for every rule, replies that must fail, which `skill_check` runs. Where a test shows the check doesn't do what its rule says, Claude fixes the check.
+8. `scripts/check_tests.py` runs those tests, and fails a check with no tests, or with tests that fail, as they do when a rule has no case. Claude fixes what it prints. Then `scripts/check_sort.py --written` runs once more, since the check may have changed.
+
+The run says how many rows were dropped and where they are listed, and ends with the other questions, then `call-skill: success` or the step it failed at. To overturn a ruling, change it in `rulings.json`, or say so in the owner's words, and run again.
 
 Each script's first lines say what it does and how to run it. The settings are in `tools/config/`: the runner's model, the shape of a `skill.json`, the old skill's folders the listing skips, and the abbreviations that don't end a sentence. write-skill's own `SKILL.md` is one step that calls the runner.
 
@@ -48,7 +51,7 @@ A check names the library in its own first lines, at one commit of this repo, an
 
 CI also runs `claude plugin validate --strict .`.
 
-`task e2e` runs write-skill with the real `claude` on each made-up case in `skills/write-skill/tests/e2e/`, all at once: `write-standup` writes a skill from scratch, `name-branch` revises an old one that ends in a push, and `write-test` writes a skill with a reference file for one area. The skills it writes land in `.e2e/`, to be read. It costs money, so neither `task validate` nor CI runs it.
+`task e2e` runs write-skill with the real `claude` on each made-up case in `skills/write-skill/tests/e2e/`, all at once: `write-standup` writes a skill from scratch, `name-branch` rewrites an old one that ends in a push, and `write-test` writes a skill with a reference file for one area. `task e2e-big` rewrites `rewrite-big`, in `skills/write-skill/tests/e2e-big/`, an old skill as big as a real one, given no words. Rules are planted in it, listed in its `planted.json`: some only a script holds, some on the steps Claude took, some said twice, some that contradict each other, and a push. `tests/compare_planted.py` then says what came of each. The skills they write land in `.e2e/`, to be read. They cost money, so neither `task validate` nor CI runs them.
 
 ## Install
 

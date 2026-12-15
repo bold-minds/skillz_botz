@@ -48,7 +48,7 @@ A check names the library in its own first lines, at one commit of this repo, an
 
 CI also runs `claude plugin validate --strict .`.
 
-`task e2e` runs write-skill with the real `claude` on each made-up case in `skills/write-skill/tests/e2e/`: `write-standup` writes a skill from scratch, `name-branch` revises an old one that ends in a push, and `write-test` writes a skill with a reference file for one area. The skills it writes land in `.e2e/`, to be read. It costs money, so neither `task validate` nor CI runs it.
+`task e2e` runs write-skill with the real `claude` on each made-up case in `skills/write-skill/tests/e2e/`, all at once: `write-standup` writes a skill from scratch, `name-branch` revises an old one that ends in a push, and `write-test` writes a skill with a reference file for one area. The skills it writes land in `.e2e/`, to be read. It costs money, so neither `task validate` nor CI runs it.
 
 ## Install
 

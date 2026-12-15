@@ -5,7 +5,7 @@ Write the skill in `{out}` from the rulings in `{sources}/rulings.json`; `{sourc
 1. Run `cat {skill}/references/skill.md` and follow every rule it prints in all you write.
 2. Unless the skill only starts a workflow, write `{out}/rules.json` and `{out}/scripts/check_<output>.py`, named for what the skill makes:
    - `rules.json` gives each rule an id, its wording and its fix, as `{skill}/rules.json` does: a rule for each `check` row, for each check of an old script whose row is `check`, for the part of a `teach` row that a script can decide, and one that the reply is the output as `## Out` gives it. A skill that writes files gets two more: each file the reply names is there and can be read; and `open-<output>.json` holds exactly the reply's questions, in its form, and isn't there when it has none.
-   - The script holds only what its own rules decide. The library it runs on, `skill_check`, reads the rules, the inputs, the reply and the hook, and prints. An old check is replaced by this one, never edited. It has this form, with any more packages it needs, `chmod +x`, and the copyright line the repo's other scripts have, when they have one:
+   - The script holds only what its own rules decide. The library it runs on, `skill_check`, reads the rules, the inputs, the reply and the hook, and prints; its source is `{skill}/../../skill_check/src/skill_check/check.py`. An old check is replaced by this one, never edited. It has this form, with any more packages it needs, `chmod +x`, and the copyright line the repo's other scripts have, when they have one:
 
      ```python
      #!/usr/bin/env -S uv run --script

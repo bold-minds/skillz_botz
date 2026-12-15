@@ -73,17 +73,15 @@ tasks:
           python -m coverage report --show-missing --fail-under {{.COVERAGE_MIN}}
 
   e2e:
-    desc: "write-skill on each made-up case in its tests/e2e, with the real claude; each lands in a plugin of its own in .e2e/"
+    desc: "write-skill on each made-up case in its tests/e2e, all at once, with the real claude; each lands in a plugin of its own in .e2e/"
     cmds:
       - |
         rm -rf .e2e
-        failed=0
-        for c in skills/write-skill/tests/e2e/*/; do
-          name=$(basename "$c")
-          mkdir -p ".e2e/$name/.claude-plugin"
-          cp -r "$c". ".e2e/$name"
-          echo '{"name": "made"}' > ".e2e/$name/.claude-plugin/plugin.json"
-          echo "e2e: $name"
-          tools/call_skill.py skills/write-skill "sources=.e2e/$name/sources" "out=.e2e/$name/skills/$name" || failed=1
-        done
-        exit $failed
+        ls skills/write-skill/tests/e2e | xargs -P 0 -I CASE sh -c '
+          mkdir -p .e2e/CASE/.claude-plugin
+          cp -r skills/write-skill/tests/e2e/CASE/. .e2e/CASE
+          echo "{\"name\": \"made\"}" > .e2e/CASE/.claude-plugin/plugin.json
+          tools/call_skill.py skills/write-skill sources=.e2e/CASE/sources out=.e2e/CASE/skills/CASE > .e2e/CASE/run.txt 2>&1
+          code=$?
+          { echo "e2e: CASE"; cat .e2e/CASE/run.txt; }
+          exit $code'

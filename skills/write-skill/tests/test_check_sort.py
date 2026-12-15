@@ -54,7 +54,7 @@ WRITTEN = skill_md(STEP) | {"name-branch/rules.json": '[{"id": "B1"}]'}
 TEACH = {"goes_to": "teach", "line": STEP}
 ASKED = "Dropped the Tuesday sentence: it isn't about the work. Pick: leave it out"
 DROP = {"goes_to": "drop", "question": ASKED}
-QUESTION = f"Q1: {ASKED}\n"  # what a passing check prints for the dropped row
+QUESTION = f"Q1: {ASKED}\n"  # what a passing check prints for the row that asks
 # A reference that says R1, the ruling that names it, and the SKILL.md whose step loads it.
 RULE = "Name the branch `<type>/<slug>`."
 REFERENCE = {"name-branch/references/git.md": f"# Git\n\n{RULE}\n"}
@@ -70,6 +70,7 @@ def rulings(*by_row: object) -> dict[str, str]:
 # Each case: the command line's flags, then the files beside the rows.
 PASSES = {
     "every row has a ruling, and the dropped row's question prints": ([], rulings(TEACH, DROP)),
+    "a kept row's question, for the part left out, prints too": ([], rulings(TEACH | {"question": ASKED}, TEACH)),
     "a dropped heading needs no question": (
         [],
         rows(*TEXTS, "## Act") | rulings(TEACH, DROP, {"goes_to": "drop"}),
@@ -108,6 +109,7 @@ BREAKS = {
     "S1: rulings.json isn't there": ([], {}, "S1", "{root}/sources/rulings.json"),
     "S2: a row has no ruling": ([], rulings(TEACH, None), "S2", R2),
     "S3: a dropped row has no question": ([], rulings(TEACH, {"goes_to": "drop"}), "S3", R2),
+    "S3: a kept row's question has no pick": ([], rulings(TEACH | {"question": "Dropped the push."}, DROP), "S3", R1),
     "W1: SKILL.md isn't there": (OUT, rulings(TEACH, DROP), "W1", SKILL_MD),
     "W2: SKILL.md doesn't hold the teach row's line": (
         OUT,

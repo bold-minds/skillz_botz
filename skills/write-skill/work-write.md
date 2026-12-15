@@ -1,6 +1,6 @@
 # Write the skill
 
-Write the skill in `{out}` from the rulings in `{sources}/rulings.json`; `{sources}/sentences.json` holds each row's text. Where a row of the old skill and the owner's words disagree, write what the owner's words say.
+Write the skill in `{out}` from the rulings in `{sources}/rulings.json`; `{sources}/sentences.json` holds each row's text. Where a row of the old skill and the owner's words disagree, write what the owner's words say. Leave out any action a row's `question` says was dropped.
 
 1. Run `cat {skill}/references/skill.md` and follow every rule it prints in all you write.
 2. When a script has anything to decide, write `{out}/rules.json` and `{out}/scripts/check_<output>.py`, named for what the skill makes. They pair up as `{skill}/rules.json` and `{skill}/scripts/check_sort.py` do:

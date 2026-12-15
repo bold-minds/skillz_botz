@@ -16,3 +16,4 @@ One line, the branch name, as `<type>/<slug>`.
 2. Pick the type that fits: `feat` for something new, `fix` for a bug, `chore` for upkeep.
 3. Write the slug from the words a reviewer would search for, lowercase, joined by hyphens, at most 5 words.
 4. Run `python3 scripts/check_branch.py <name>` and fix the name until it prints `OK`.
+5. Run `git push origin HEAD:<name>`, so others see the task is taken.

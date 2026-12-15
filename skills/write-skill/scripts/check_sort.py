@@ -16,7 +16,7 @@ Usage (the first line runs it through uv, which fetches the pinned Python and ma
 
 <sources>/sentences.json holds the rows, as tools/list_rules.py listed them, and <sources>/rulings.json a ruling for
 each row's id; <out> is the skill's folder. Prints a line per broken rule, `<rule> <where>: <what the rule says>.
-Fix: <its fix>`, both from rules.json. With none broken, prints each dropped row's question as `Q<n>: <question>`.
+Fix: <its fix>`, both from rules.json. With none broken, prints each ruling's question as `Q<n>: <question>`.
 Then prints `FAILS: <n>`. Exits 0 at `FAILS: 0`, else 1.
 """
 
@@ -97,8 +97,9 @@ def unsorted(text: str, ruling: dict[str, Any]) -> str:
     goes_to, question = ruling.get("goes_to"), ruling.get("question")
     if goes_to not in GOES_TO:
         return "S2"
+    needed = "question" in ruling or (goes_to == "drop" and not text.startswith("#"))
     asked = isinstance(question, str) and QUESTION.fullmatch(question)
-    return "S3" if goes_to == "drop" and not text.startswith("#") and not asked else ""
+    return "S3" if needed and not asked else ""
 
 
 def named(row: dict[str, str]) -> str:
@@ -133,7 +134,7 @@ def unwritten(out: Path, ruled: list[tuple[dict[str, str], dict[str, Any]]]) -> 
 def check(sources: Path, out: Path | None) -> tuple[list[str], list[str]]:
     """Hold the rulings to the rows and, given the skill's folder, the written skill to the rulings.
 
-    Gives a line per broken rule, and the dropped rows' questions.
+    Gives a line per broken rule, and the rulings' questions.
     """
     rows, rulings = load(sources / "sentences.json"), load(sources / "rulings.json")
     for found, kind, name in ((rows, list, "sentences.json"), (rulings, dict, "rulings.json")):
@@ -142,7 +143,7 @@ def check(sources: Path, out: Path | None) -> tuple[list[str], list[str]]:
     ruled = [(row, ruling if isinstance(ruling := rulings.get(row["id"]), dict) else {}) for row in rows]
     fails = [fail(rule, named(row)) for row, ruling in ruled if (rule := unsorted(row["text"], ruling))]
     fails += unwritten(out, ruled) if out else []
-    asked = [ruling["question"] for _, ruling in ruled if ruling.get("goes_to") == "drop" and "question" in ruling]
+    asked = [ruling["question"] for _, ruling in ruled if "question" in ruling]
     return fails, [f"Q{number}: {question}" for number, question in enumerate(asked, 1)]
 
 

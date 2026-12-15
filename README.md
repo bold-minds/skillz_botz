@@ -26,6 +26,21 @@ The run ends with the questions, then `call-skill: success` or the step it faile
 
 Each script's first lines say what it does and how to run it. The settings are in `tools/config/`: the runner's model, the shape of a `skill.json`, the old skill's folders the listing skips, and the abbreviations that don't end a sentence. write-skill's own `SKILL.md` is one step that calls the runner.
 
+## run-skill
+
+`run-skill` is the runner for a workflow, a chain of skills. It runs one skill as one step, in a fresh Claude session, and says whether the step is done:
+
+```
+run-skill <plugin folder> <skill> --reply <file> [<input>=<value> ...]
+```
+
+- The skill's frontmatter names its inputs (`arguments`), its `model` and its `effort`. A wrong or missing input stops the step before any session starts.
+- The skill's check, its one `scripts/check_*.py`, gets the reply file and the inputs. A failure goes back to the same session to fix.
+- A reply of only `Q<n>: <question>` lines stops the step for the owner. The last lines say where the answer goes; the next run hands it to the session that asked.
+- The step's state sits beside the reply file. Running the same command again goes on from there, after a crash too. A finished step isn't run again until what it was given changes.
+
+The last line and the exit code give the result: `success`, `failed`, `broke`, `missing` or `waiting`. A workflow in any plugin calls it by name, since the plugin puts it on the path in Claude Code. `tools/run_skill.py` starts with the details.
+
 ## Checks
 
 `task validate` runs the same checks as CI. You need [Task](https://taskfile.dev) and [uv](https://docs.astral.sh/uv/); uv fetches the pinned Python, ruff and coverage. Each step also runs alone:

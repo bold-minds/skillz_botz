@@ -1,0 +1,4 @@
+#!/bin/sh
+# Copyright 2026 Bold Minds
+# Claude Code puts a plugin's bin folder on the path, so a workflow in any plugin can call run-skill by name.
+exec "$(dirname "$(readlink -f "$0")")/../tools/run_skill.py" "$@"

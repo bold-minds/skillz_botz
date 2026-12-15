@@ -4,15 +4,35 @@
 - Split off a part that stands alone, needs another model or fresh context, can run alongside, serves another skill, or needs a check or an approval between.
 - An action that can't be undone, such as a push, a post or a merge, is a step of the workflow that calls the skill, after the skill's check passes; never a step of the skill.
 - Write for every case the skill will meet: no person, project or date; no name, phrase or example taken from a real case or a test case; and no fixed list of things the output must always hold. What the output holds comes from the caller's inputs.
-- Frontmatter: `name` as `[action]-[object]`, the folder's name; a `description` of what it does and when to use it. Then a `# ` title, the name in words.
 - Write it as a function. Whoever runs it is "the caller".
-- `## In`: each input and what it must contain, not where it comes from. For another skill's output, name that skill and output. Name only skills it uses, never a caller.
-- `## Out`: what it returns, where, and its exact headings and line forms.
+- The frontmatter is this, in this order, then a `# ` title, the name in words:
+
+  ```yaml
+  name: <action>-<object>, the folder's name
+  description: <what it does, then when to use it>
+  arguments: [<input>, <input>]
+  model: <model>
+  effort: <effort>
+  hooks:
+    Stop:
+      - hooks:
+          - type: command
+            command: '"${CLAUDE_PLUGIN_ROOT}"/skills/<name>/scripts/check_<output>.py --hook'
+            once: true
+  ```
+
+- `arguments` names the inputs, each a path or a short value, in order; `[]` when it takes none. `out` is the folder the skill writes in, and it writes nowhere else unless `## In` names the place; no other input is that folder. A skill that only replies has no `out`.
+- The caller gives inputs as `<input>=<value>`, on one line or a line each; `<input>=` is none. Never write `$` before an input's name, a number or `ARGUMENTS`: Claude Code fills those in, and what the caller gave no longer arrives whole.
+- `## In`: a table, `Input` and `What it must hold`, one row an input, its name in backticks: what it must contain, not where it comes from. For another skill's output, name that skill and output. Name only skills it uses, never a caller.
+- `## Out`: the skill replies in one of three ways, and with nothing else:
+  - The output, in its exact form. Where it writes files, a line for each, `Wrote: <path>`. With it, a line for each choice it made that nobody gave: `Took: <what it chose>. Why: <why>`. When there is rightly nothing to do, one fixed line that says so.
+  - `Missing: <input>: <what it must hold>`, a line for each input that is missing or short, and nothing written.
+  - `Q<n>: <question> Pick: <pick>`, a line for each thing it can't settle or that needs approval, alone or under the output. The caller answers as `Q<n>: <answer>`, and the skill goes on and replies again. Where it writes files, the questions are also in `open-<output>.json` beside them until all are answered: `{"title": "<the work>: <the output>", "questions": [{"id": "Q1", "question": "<question>", "pick": "<pick>", "why": "<why>"}]}`.
 - In a workflow, `## In` takes the step before's `## Out` as written.
 - `## Think`: a list of questions that help the model evaluate the work being done, none mirroring a step. Their answers aren't returned. Leave the section out when there is nothing to ask.
 - `## Act`: short imperative steps, a why only where one would be misread.
-- The first Act step checks each input against `## In`. It hands a missing one to the skill that makes it, or writes nothing and returns which is missing or short and what it must contain.
-- Questions go back to the caller with a pick, and so does anything needing approval.
+- The first Act step checks each input against `## In`. When one is missing or short it writes nothing and replies `Missing:`.
 - Name each subagent's smallest good model, effort and inputs. Start independent steps together.
 - No AI judges or graded test cases; workflows are proven end to end by script.
+- A skill that only starts a workflow in the caller's own session has `metadata: {starts: <the workflow's file, from the plugin's root>}` in place of `model`, `effort` and `hooks`, and no check.
 - A reference file: one line a rule, imperative, one term for one thing. Group rules in sections by the work they apply to. Say what holds, never when it started or will change. Over 100 lines, it starts with `## Contents`: each other `##` heading, in order.

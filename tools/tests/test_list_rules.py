@@ -11,8 +11,10 @@ from pathlib import Path
 from tools import list_rules
 
 JOB = "sources/job.md"
+PLUGIN = {"made/.claude-plugin/plugin.json": "{}"}
+OUT = "made/skills/name-it"  # the skill's folder
 
-# Each case: the files, then the rows they list as (id, source, text). The skill's folder is `name-it`.
+# Each case: the files, then the rows they list as (id, source, text).
 LISTED = {
     "prose is split into its sentences, whatever letter the next one starts with": (
         {JOB: "Name the branch. use the task's title.\n"},
@@ -42,6 +44,13 @@ LISTED = {
             ("R3", "job.md", "Body."),
         ],
     ),
+    "the frontmatter's hooks and the lines under them give no row": (
+        {
+            JOB: "Name it.\n",
+            f"{OUT}/SKILL.md": "---\nmodel: haiku\nhooks:\n  Stop:\n    - once: true\neffort: low\n---\n",
+        },
+        [("R1", "job.md", "Name it."), ("R2", "old:SKILL.md", "model: haiku"), ("R3", "old:SKILL.md", "effort: low")],
+    ),
     "a line that starts like an HTML tag is prose": (
         {JOB: "<summary>\nNever add a greeting. Always sign off.\n"},
         [("R1", "job.md", "<summary> Never add a greeting."), ("R2", "job.md", "Always sign off.")],
@@ -58,16 +67,20 @@ LISTED = {
         },
         [("R8", "job.md", "Name it."), ("R7", "job.md", "Keep it short.")],
     ),
+    "the settings are kept, and aren't counted as a ruling": (
+        {JOB: "Name it.\n", "sources/rulings.json": '{"settings": {"model": "haiku", "effort": "low"}}'},
+        [("R1", "job.md", "Name it.")],
+    ),
     "the old skill's .md files follow the sources', each source after old:": (
-        {JOB: "New.\n", "name-it/SKILL.md": "Old.\n"},
+        {JOB: "New.\n", f"{OUT}/SKILL.md": "Old.\n"},
         [("R1", "job.md", "New."), ("R2", "old:SKILL.md", "Old.")],
     ),
     "any other file of the old skill is one row, naming it": (
-        {JOB: "New.\n", "name-it/scripts/check_branch.py": "print('OK')\n"},
+        {JOB: "New.\n", f"{OUT}/scripts/check_branch.py": "print('OK')\n"},
         [("R1", "job.md", "New."), ("R2", "old:scripts/check_branch.py", "The file scripts/check_branch.py")],
     ),
     "the old skill's skipped folders and hidden files are left out": (
-        {JOB: "New.\n", "name-it/tests/e2e/job.md": "Not listed.\n", "name-it/.notes.md": "Not listed.\n"},
+        {JOB: "New.\n", f"{OUT}/tests/e2e/job.md": "Not listed.\n", f"{OUT}/.notes.md": "Not listed.\n"},
         [("R1", "job.md", "New.")],
     ),
 }
@@ -77,31 +90,43 @@ STOPPED = {
     "the sources hold a file that isn't .md": (
         {JOB: "Name it.\n", "sources/notes.txt": "Keep it short.\n"},
         "sources",
-        "name-it",
+        OUT,
         "{root}/sources holds notes.txt; it takes only .md files, so take them out",
     ),
     "the sources sit inside the skill's folder": (
-        {"name-it/sources/job.md": "Name it.\n"},
-        "name-it/sources",
-        "name-it",
-        "{root}/name-it/sources is inside {root}/name-it; keep the sources outside the skill's folder",
+        {f"{OUT}/sources/job.md": "Name it.\n"},
+        f"{OUT}/sources",
+        OUT,
+        f"{{root}}/{OUT}/sources is inside {{root}}/{OUT}; keep the sources outside the skill's folder",
     ),
     "the skill's folder isn't named action-object": (
         {JOB: "Name it.\n"},
         "sources",
-        "namer",
-        "{root}/namer isn't named action-object, two lowercase words and a hyphen; rename the skill's folder",
+        "made/skills/namer",
+        "{root}/made/skills/namer isn't named action-object, two lowercase words and a hyphen; rename it",
+    ),
+    "the skill's folder isn't in a skills folder": (
+        {JOB: "Name it.\n"},
+        "sources",
+        "made/name-it",
+        "{root}/made/name-it isn't in a plugin's skills folder, where its hook is found; give <plugin>/skills/<name>",
+    ),
+    "the skills folder isn't in a plugin": (
+        {JOB: "Name it.\n"},
+        "sources",
+        "skills/name-it",
+        "{root}/skills/name-it isn't in a plugin's skills folder, where its hook is found; give <plugin>/skills/<name>",
     ),
     "the job file gives no row": (
         {"sources/words.md": "Keep it short.\n"},
         "sources",
-        "name-it",
+        OUT,
         "{root}/sources/job.md must say what the skill does and when it is used",
     ),
     "a .md file isn't UTF-8 text": (
         {JOB: "Name it.\n", "sources/words.md": "Caf\udce9s close at 5.\n"},
         "sources",
-        "name-it",
+        OUT,
         "{root}/sources/words.md isn't UTF-8 text",
     ),
 }
@@ -123,22 +148,23 @@ class TestMain(unittest.TestCase):
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 # Arrange
                 root = Path(folder)
-                write(root, files)
+                write(root, PLUGIN | files)
                 path = root / "sources" / "sentences.json"
                 rows = [{"id": row, "source": source, "text": text} for row, source, text in listed]
                 before = json.loads(files.get("sources/rulings.json", "{}"))
-                kept = {row: ruling for row, ruling in before.items() if row in {row for row, _, _ in listed}}
+                kept = {row: before[row] for row, _, _ in listed if row in before}
+                settings = {key: before[key] for key in before if key == "settings"}
                 printed = io.StringIO()
 
                 # Act
                 with contextlib.redirect_stdout(printed):
-                    code = list_rules.main([str(root / "sources"), str(root / "name-it")])
+                    code = list_rules.main([str(root / "sources"), str(root / OUT)])
 
                 # Assert
                 rulings = json.loads(path.with_name("rulings.json").read_text(encoding="utf-8"))
                 self.assertEqual(
                     (code, printed.getvalue(), json.loads(path.read_text(encoding="utf-8")), rulings),
-                    (0, f"list-rules: {len(rows)} rows in {path}, {len(kept)} already ruled\n", rows, kept),
+                    (0, f"list-rules: {len(rows)} rows in {path}, {len(kept)} already ruled\n", rows, settings | kept),
                 )
 
     def test_main_fails(self) -> None:
@@ -147,7 +173,7 @@ class TestMain(unittest.TestCase):
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 # Arrange
                 root = Path(folder)
-                write(root, files)
+                write(root, PLUGIN | files)
                 printed = io.StringIO()
 
                 # Act

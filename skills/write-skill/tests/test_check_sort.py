@@ -28,69 +28,96 @@ def rows(*texts: str) -> dict[str, str]:
 
 ROWS = rows(*TEXTS)
 R1, R2 = (f"R{n} {json.dumps(text)}" for n, text in enumerate(TEXTS, 1))  # a row's name in a line
-OUT = ["--written", "{root}/name-branch"]  # the command line's flags that check the written skill too
-SKILL_MD = "{root}/name-branch/SKILL.md"
-FRONT = "name: name-branch\ndescription: Name a git branch for a task."
+FOLDER = "made/skills/name-branch"  # the skill's, in its plugin
+OUT = ["--written", f"{{root}}/{FOLDER}"]  # the command line's flags that check the written skill too
+SKILL_MD = f"{{root}}/{FOLDER}/SKILL.md"
+CHECK = f"{FOLDER}/scripts/check_branch.py"
+RULINGS = "{root}/sources/rulings.json"
+
+NAMES = "name: name-branch\ndescription: Name a git branch for a task."
+HOOK = """hooks:
+  Stop:
+    - hooks:
+        - type: command
+          command: '"${CLAUDE_PLUGIN_ROOT}"/skills/name-branch/scripts/check_branch.py --hook'
+          once: true"""
+FRONT = f"{NAMES}\narguments: [task]\nmodel: haiku\neffort: low\n{HOOK}"
 HEADINGS = ("# Name branch", "## In", "## Out", "## Think", "## Act")
-
-
+NO_ROWS = "| Input | What it must hold |\n|---|---|"
+TABLE = f"{NO_ROWS}\n| `task` | A title and a few lines |"
 FIRST = "1. Check the task against `## In`."  # Act's first step
+STEP = "2. Name a git branch for the task."  # the line that says R1
+LAST = "3. Run `${CLAUDE_SKILL_DIR}/scripts/check_branch.py` on the reply and fix what it prints."
 
 
-def skill_md(
-    step: str,
-    front: str = FRONT,
-    headings: tuple[str, ...] = HEADINGS,
-    think: str = "- Which type fits the task?",
-    first: str = FIRST,
-) -> dict[str, str]:
-    """Build a written SKILL.md, by its path in a case's folder: frontmatter, headings, Think, then Act's steps."""
-    body = "\n".join(headings).replace("## Think", f"## Think\n{think}")
-    return {"name-branch/SKILL.md": f"---\n{front}\n---\n\n{body}\n{first}\n{step}\n"}
+def skill_md(front: str = FRONT, headings: tuple[str, ...] = HEADINGS, **parts: str) -> dict[str, str]:
+    """Build a written SKILL.md, by its path in a case's folder; `parts` gives another table, think, or Act step."""
+    under = {"## In": parts.get("table", TABLE), "## Think": parts.get("think", "- Which type fits the task?")}
+    body = [line for heading in headings for line in (heading, under.get(heading, "")) if line]
+    steps = [parts.get("first", FIRST), parts.get("step", STEP), parts.get("last", LAST)]
+    return {f"{FOLDER}/SKILL.md": "\n".join(["---", front, "---", "", *body, *steps, ""])}
 
 
-STEP = "2. Name a git branch for the task."  # the line of the new SKILL.md that says R1
-WRITTEN = skill_md(STEP) | {"name-branch/rules.json": '[{"id": "B1"}]'}
+UNCHECKED = skill_md() | {f"{FOLDER}/rules.json": '[{"id": "B1"}]'}  # a written skill with no check
+WRITTEN = UNCHECKED | {CHECK: "#!/bin/sh\n"}
 TEACH = {"goes_to": "teach", "line": STEP}
 ASKED = "Dropped the Tuesday sentence: it isn't about the work. Pick: leave it out"
 DROP = {"goes_to": "drop", "question": ASKED}
-QUESTION = f"Q1: {ASKED}\n"  # what a passing check prints for the row that asks
+QUESTION = f"Q1: {ASKED}\n"  # what a passing check prints for the ruling that asks
+SETTINGS = {"model": "haiku", "effort": "low"}
 # A reference that says R1, the ruling that names it, and the SKILL.md whose step loads it.
 RULE = "Name the branch `<type>/<slug>`."
-REFERENCE = {"name-branch/references/git.md": f"# Git\n\n{RULE}\n"}
+REFERENCE = {f"{FOLDER}/references/git.md": f"# Git\n\n{RULE}\n"}
 REFERRED = {"goes_to": "teach", "file": "references/git.md", "line": RULE}
-LOADED = skill_md("2. Run `cat ${CLAUDE_SKILL_DIR}/references/git.md` and follow every rule it prints.")
+LOADED = skill_md(step="2. Run `cat ${CLAUDE_SKILL_DIR}/references/git.md` and follow every rule it prints.")
+# A skill that only starts a workflow: its SKILL.md, with no model, effort or hook.
+STARTS = skill_md(f"{NAMES}\narguments: [task]\nmetadata: {{starts: workflows/name.py}}", last="3. Start it.")
 
 
-def rulings(*by_row: object) -> dict[str, str]:
-    """Build the rulings file, by its path in a case's folder, from a ruling for R1, R2 and so on."""
-    return {"sources/rulings.json": json.dumps({f"R{n}": ruling for n, ruling in enumerate(by_row, 1)})}
+def rulings(*by_row: object, settings: object = SETTINGS) -> dict[str, str]:
+    """Build the rulings file, by its path in a case's folder, from a ruling for R1, R2 and so on, and the settings."""
+    ruled = {f"R{n}": ruling for n, ruling in enumerate(by_row, 1)}
+    return {"sources/rulings.json": json.dumps(ruled | {"settings": settings})}
 
+
+RULED = rulings(TEACH, DROP)
 
 # Each case: the command line's flags, then the files beside the rows.
 PASSES = {
-    "every row has a ruling, and the dropped row's question prints": ([], rulings(TEACH, DROP)),
+    "every row has a ruling, and the dropped row's question prints": ([], RULED),
     "a kept row's question, for the part left out, prints too": ([], rulings(TEACH | {"question": ASKED}, TEACH)),
+    "the settings' question, when no words give them, prints too": (
+        [],
+        rulings(TEACH, TEACH, settings=SETTINGS | {"question": ASKED}),
+    ),
     "a dropped heading needs no question": (
         [],
         rows(*TEXTS, "## Act") | rulings(TEACH, DROP, {"goes_to": "drop"}),
     ),
-    "written: SKILL.md holds the teach row's line": (OUT, rulings(TEACH, DROP) | WRITTEN),
+    "written: SKILL.md holds the teach row's line": (OUT, RULED | WRITTEN),
     "written: a heading inside code, fenced or indented, doesn't count": (
         OUT,
-        rulings(TEACH, DROP) | skill_md(f"{STEP}\n```\n## In\n```\n\n        # a comment"),
+        RULED | WRITTEN | skill_md(step=f"{STEP}\n```\n## In\n```\n\n        # a comment"),
     ),
     "written: a SKILL.md may have no Think section": (
         OUT,
-        rulings(TEACH, DROP) | skill_md(STEP, headings=("# Name branch", "## In", "## Out", "## Act")),
+        RULED | WRITTEN | skill_md(headings=("# Name branch", "## In", "## Out", "## Act")),
     ),
-    "written: a name in quotes is still the folder's name": (
+    "written: a skill may take no inputs": (
         OUT,
-        rulings(TEACH, DROP) | skill_md(STEP, front=FRONT.replace("name-branch", '"name-branch"')),
+        RULED | WRITTEN | skill_md(FRONT.replace("[task]", "[]"), table=NO_ROWS),
+    ),
+    "written: the last step may run over several lines": (
+        OUT,
+        RULED | WRITTEN | skill_md(last="3. Check the reply:\n   `${CLAUDE_SKILL_DIR}/scripts/check_branch.py`."),
+    ),
+    "written: a skill that only starts a workflow has no check, hook, model or effort": (
+        OUT,
+        RULED | STARTS | {"made/workflows/name.py": ""},
     ),
     "written: the reference a ruling names holds the teach row's line, and SKILL.md names the reference": (
         OUT,
-        rulings(REFERRED, DROP) | REFERENCE | LOADED,
+        rulings(REFERRED, DROP) | WRITTEN | REFERENCE | LOADED,
     ),
     "written: rules.json holds the check row's rule": (
         OUT,
@@ -98,19 +125,38 @@ PASSES = {
     ),
 }
 
+
+def shape(
+    rule: str, *changed: dict[str, str], base: dict[str, str] = WRITTEN
+) -> tuple[list[str], dict[str, str], str, str]:
+    """Build a broken case from a written skill with some files changed, for a rule on SKILL.md as a whole."""
+    files = RULED | base
+    for each in changed:
+        files |= each
+    return OUT, files, rule, SKILL_MD
+
+
 # Each case: the flags, the files beside the rows, then the broken rule and where it broke.
 BREAKS = {
     "S1: sentences.json isn't JSON": (
         [],
-        rulings(TEACH, DROP) | {"sources/sentences.json": "["},
+        RULED | {"sources/sentences.json": "["},
         "S1",
         "{root}/sources/sentences.json",
     ),
-    "S1: rulings.json isn't there": ([], {}, "S1", "{root}/sources/rulings.json"),
+    "S1: rulings.json isn't there": ([], {}, "S1", RULINGS),
     "S2: a row has no ruling": ([], rulings(TEACH, None), "S2", R2),
     "S3: a dropped row has no question": ([], rulings(TEACH, {"goes_to": "drop"}), "S3", R2),
     "S3: a kept row's question has no pick": ([], rulings(TEACH | {"question": "Dropped the push."}, DROP), "S3", R1),
-    "W1: SKILL.md isn't there": (OUT, rulings(TEACH, DROP), "W1", SKILL_MD),
+    "S7: there are no settings": ([], rulings(TEACH, DROP, settings=None), "S7", RULINGS),
+    "S7: the settings give no effort": ([], rulings(TEACH, DROP, settings={"model": "haiku"}), "S7", RULINGS),
+    "S7: the settings' question has no pick": (
+        [],
+        rulings(TEACH, DROP, settings=SETTINGS | {"question": "No words give the model."}),
+        "S7",
+        RULINGS,
+    ),
+    "W1: SKILL.md isn't there": (OUT, RULED, "W1", SKILL_MD),
     "W2: SKILL.md doesn't hold the teach row's line": (
         OUT,
         rulings(TEACH | {"line": "2. Name the branch."}, DROP) | WRITTEN,
@@ -119,15 +165,9 @@ BREAKS = {
     ),
     "W2: the reference a ruling names doesn't hold the teach row's line": (
         OUT,
-        rulings(REFERRED | {"line": "Name the branch."}, DROP) | REFERENCE | LOADED,
+        rulings(REFERRED | {"line": "Name the branch."}, DROP) | WRITTEN | REFERENCE | LOADED,
         "W2",
         R1,
-    ),
-    "W4: SKILL.md doesn't name the reference a ruling names": (
-        OUT,
-        rulings(REFERRED, DROP) | REFERENCE | WRITTEN,
-        "W4",
-        "references/git.md",
     ),
     "W3: rules.json doesn't hold the check row's rule": (
         OUT,
@@ -135,70 +175,66 @@ BREAKS = {
         "W3",
         R1,
     ),
-    "W5: SKILL.md's name isn't its folder's name": (
+    "W4: SKILL.md doesn't name the reference a ruling names": (
         OUT,
-        rulings(TEACH, DROP) | skill_md(STEP, front=FRONT.replace("name-branch", "branch-name")),
-        "W5",
-        SKILL_MD,
+        rulings(REFERRED, DROP) | WRITTEN | REFERENCE,
+        "W4",
+        "references/git.md",
     ),
-    "W6: there is no title": (OUT, rulings(TEACH, DROP) | skill_md(STEP, headings=HEADINGS[1:]), "W6", SKILL_MD),
-    "W6: a section stands where the title goes": (
-        OUT,
-        rulings(TEACH, DROP) | skill_md(STEP, headings=("## Purpose", *HEADINGS[1:])),
-        "W6",
-        SKILL_MD,
+    "W5: SKILL.md's name isn't its folder's name": shape(
+        "W5", skill_md(FRONT.replace("name: name-branch", "name: branch-name"))
     ),
-    "W6: a section comes twice": (
-        OUT,
-        rulings(TEACH, DROP) | skill_md(STEP, headings=(*HEADINGS, "## Act")),
-        "W6",
-        SKILL_MD,
+    "W6: there is no title": shape("W6", skill_md(headings=HEADINGS[1:])),
+    "W6: a section stands where the title goes": shape("W6", skill_md(headings=("## Purpose", *HEADINGS[1:]))),
+    "W6: a section comes twice": shape("W6", skill_md(headings=(*HEADINGS[:3], *HEADINGS[2:]))),
+    "W6: a section is missing": shape("W6", skill_md(headings=("# Name branch", "## In", "## Think", "## Act"))),
+    "W6: the sections are out of order": shape(
+        "W6", skill_md(headings=("# Name branch", "## In", "## Think", "## Out", "## Act"))
     ),
-    "W6: a section is missing": (
-        OUT,
-        rulings(TEACH, DROP) | skill_md(STEP, headings=("# Name branch", "## In", "## Think", "## Act")),
-        "W6",
-        SKILL_MD,
-    ),
-    "W6: the sections are out of order": (
-        OUT,
-        rulings(TEACH, DROP) | skill_md(STEP, headings=("# Name branch", "## In", "## Think", "## Out", "## Act")),
-        "W6",
-        SKILL_MD,
-    ),
-    "W6: there is a fifth section": (
-        OUT,
-        rulings(TEACH, DROP) | skill_md(STEP, headings=(*HEADINGS[:-1], "## Notes", "## Act")),
-        "W6",
-        SKILL_MD,
-    ),
-    "W7: the description is in the body, not the frontmatter": (
-        OUT,
-        rulings(TEACH, DROP) | skill_md(f"{STEP}\ndescription: Name a git branch.", front="name: name-branch"),
+    "W6: there is a fifth section": shape("W6", skill_md(headings=(*HEADINGS[:-1], "## Notes", "## Act"))),
+    "W7: the description is in the body, not the frontmatter": shape(
         "W7",
-        SKILL_MD,
+        skill_md(
+            FRONT.replace("\ndescription: Name a git branch for a task.", ""),
+            step=f"{STEP}\ndescription: Name a git branch.",
+        ),
     ),
-    "W8: Think holds no question": (OUT, rulings(TEACH, DROP) | skill_md(STEP, think=""), "W8", SKILL_MD),
-    "W8: a later line of Think isn't a question": (
-        OUT,
-        rulings(TEACH, DROP) | skill_md(STEP, think="- Which type fits the task?\n- Pick the type that fits."),
-        "W8",
-        SKILL_MD,
+    "W7: the frontmatter isn't YAML": shape("W7", skill_md(FRONT.replace("Name a git", "Name it: a git"))),
+    "W7: there is no frontmatter": shape("W7", {f"{FOLDER}/SKILL.md": f"# Name branch\n{STEP}\n"}),
+    "W8: Think holds no question": shape("W8", skill_md(think="")),
+    "W8: a later line of Think isn't a question": shape(
+        "W8", skill_md(think="- Which type fits the task?\n- Pick the type that fits.")
     ),
-    "W9: Act's first step doesn't name In": (
-        OUT,
-        rulings(TEACH, DROP) | skill_md(STEP, first="1. Read the task."),
-        "W9",
-        SKILL_MD,
+    "W9: Act's first step doesn't name In": shape("W9", skill_md(first="1. Read the task.")),
+    "W10: there is no model": shape("W10", skill_md(FRONT.replace("model: haiku\n", ""))),
+    "W10: the effort isn't the settings'": shape("W10", skill_md(FRONT.replace("effort: low", "effort: high"))),
+    "W10: the arguments aren't a list": shape("W10", skill_md(FRONT.replace("[task]", "task"), table=NO_ROWS)),
+    "W11: there is no hook": shape("W11", skill_md(FRONT.replace(HOOK, ""))),
+    "W11: the hook finds its script by the skill's folder": shape(
+        "W11", skill_md(FRONT.replace('"${CLAUDE_PLUGIN_ROOT}"/skills/name-branch', "${CLAUDE_SKILL_DIR}"))
     ),
+    "W11: the hook runs more than once": shape("W11", skill_md(FRONT.replace("\n          once: true", ""))),
+    "W12: there is no check": shape("W12", base=UNCHECKED),
+    "W12: there are two checks": shape("W12", {f"{FOLDER}/scripts/check_slug.py": "#!/bin/sh\n"}),
+    "W12: the workflow it starts isn't there": shape(
+        "W12", skill_md(f"{FRONT}\nmetadata: {{starts: workflows/name.py}}"), base=UNCHECKED
+    ),
+    "W13: In is a list": shape("W13", skill_md(table="- `task`: a title and a few lines.")),
+    "W13: an input has no row": shape("W13", skill_md(FRONT.replace("[task]", "[task, out]"))),
+    "W13: a row isn't an input": shape("W13", skill_md(table=f"{TABLE}\n| `repo` | The repository |")),
+    "W14: the last step doesn't run the check": shape("W14", skill_md(last=f"{LAST}\n4. Reply with the name.")),
+    "W15: an input's name follows a $": shape("W15", skill_md(step=f"{STEP}\nIts title is in $task.")),
+    "W15: all the arguments are filled in": shape("W15", skill_md(step=f"{STEP}\nThe task: $ARGUMENTS")),
+    "W15: the first argument is filled in": shape("W15", skill_md(step=f"{STEP}\nThe task: $0")),
 }
 
 
 def write(root: Path, files: dict[str, str]) -> None:
-    """Write a case's files under its folder."""
+    """Write a case's files under its folder, the check as a script that can be run."""
     for name, text in files.items():
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_text(text, encoding="utf-8")
+        (root / name).chmod(0o755)
 
 
 class TestMain(unittest.TestCase):
@@ -236,6 +272,23 @@ class TestMain(unittest.TestCase):
 
                 # Assert
                 self.assertEqual((code, printed.getvalue()), (1, f"{line}FAILS: 1\n"))
+
+    def test_main_fails_with_a_check_that_cannot_be_run(self) -> None:
+        """A check without its run bit breaks W11, since the hook runs it as a command."""
+        with tempfile.TemporaryDirectory() as folder:
+            # Arrange
+            root = Path(folder)
+            write(root, ROWS | RULED | WRITTEN)
+            (root / CHECK).chmod(0o644)
+            line = f"W11 {SKILL_MD.format(root=root)}: {RULES['W11']['rule']}. Fix: {RULES['W11']['fix']}\n"
+            printed = io.StringIO()
+
+            # Act
+            with contextlib.redirect_stdout(printed):
+                code = check_sort.main([str(root / "sources"), *(flag.format(root=root) for flag in OUT)])
+
+            # Assert
+            self.assertEqual((code, printed.getvalue()), (1, f"{line}FAILS: 1\n"))
 
 
 if __name__ == "__main__":

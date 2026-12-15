@@ -19,11 +19,13 @@ block as written, and for each other line that holds a letter or a digit, such a
 word that ends in `.`, `!` or `?`, unless the word is one of config/sort.json's abbreviations. Any other file of the
 old skill gives one row, naming it.
 
-A row listed on an earlier run keeps its id, and <sources>/rulings.json keeps its ruling; rulings for rows no longer
-listed are taken out.
+The frontmatter's `hooks:` give no row: every skill gets its hook anew.
+
+A row listed on an earlier run keeps its id, and <sources>/rulings.json keeps its ruling and its `settings`; rulings
+for rows no longer listed are taken out.
 
 Stops, writing nothing, when <sources> holds anything but .md files or sits inside <out>, when <out> isn't named
-action-object, when job.md gives no row, or when a .md file isn't UTF-8 text.
+action-object or isn't in a plugin's skills folder, when job.md gives no row, or when a .md file isn't UTF-8 text.
 """
 
 import argparse
@@ -40,8 +42,10 @@ CONFIG: dict[str, Any] = json.loads(
     (Path(__file__).resolve().parent / "config" / "sort.json").read_text(encoding="utf-8")
 )
 JOB, SENTENCES, RULINGS, OLD = "job.md", "sentences.json", "rulings.json", "old:"
+SETTINGS = "settings"  # beside the rulings: the model and effort the skill runs on
 MARKDOWN = MarkdownIt("commonmark").enable("table").disable("html_block")
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---(?:\n|\Z)", re.DOTALL)
+HOOKS = re.compile(r"^hooks:.*\n?(?:[ \t].*\n?)*", re.MULTILINE)  # in the frontmatter, with the lines under it
 NAME = re.compile(r"[a-z]+-[a-z]+")  # a skill's folder: two words, action-object
 WHOLE = ("fence", "code_block")  # the blocks that are one row, as written
 CELL = ("th_open", "td_open")
@@ -61,12 +65,13 @@ def sentences(prose: str) -> list[str]:
 
 
 def texts(markdown: str) -> list[str]:
-    """Cut a markdown file into the texts that each get a row, losing no line.
+    """Cut a markdown file into the texts that each get a row, losing no line but the frontmatter's hooks.
 
     In order: the sentences of each block of prose, each `#` heading and code block as written, and each line no
     block claims.
     """
-    markdown = FRONTMATTER.sub(lambda front: front[1].replace("\n", "\n\n") + "\n\n", markdown)  # a line, a block
+    # each line of the frontmatter is made a block
+    markdown = FRONTMATTER.sub(lambda front: HOOKS.sub("", front[1]).replace("\n", "\n\n") + "\n\n", markdown)
     lines = markdown.splitlines()
     found = {number: [line.strip()] for number, line in enumerate(lines)}  # a line is a row until a block claims it
     opener, marks = "", ""  # the token before this one, which opens its block: its type, and the marks that made it
@@ -131,7 +136,10 @@ def misplaced(sources: Path, out: Path) -> str:
     if sources.resolve().is_relative_to(out.resolve()):
         return f"{sources} is inside {out}; keep the sources outside the skill's folder"
     if not NAME.fullmatch(out.resolve().name):
-        return f"{out} isn't named action-object, two lowercase words and a hyphen; rename the skill's folder"
+        return f"{out} isn't named action-object, two lowercase words and a hyphen; rename it"
+    skills = out.resolve().parent
+    if skills.name != "skills" or not (skills.parent / ".claude-plugin" / "plugin.json").is_file():
+        return f"{out} isn't in a plugin's skills folder, where its hook is found; give <plugin>/skills/<name>"
     return ""
 
 
@@ -164,9 +172,13 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.write(f"list-rules: {stop}\n")
         return 1
     ids = {row["id"] for row in rows}
-    rulings = {row: ruling for row, ruling in load(sources / RULINGS, dict).items() if row in ids}
+    before = load(sources / RULINGS, dict)
+    rulings = {row: ruling for row, ruling in before.items() if row in ids}
+    settings = {SETTINGS: before[SETTINGS]} if SETTINGS in before else {}
     (sources / SENTENCES).write_text(json.dumps(rows, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    (sources / RULINGS).write_text(json.dumps(rulings, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    (sources / RULINGS).write_text(
+        json.dumps(settings | rulings, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
     sys.stdout.write(f"list-rules: {len(rows)} rows in {sources / SENTENCES}, {len(rulings)} already ruled\n")
     return 0
 

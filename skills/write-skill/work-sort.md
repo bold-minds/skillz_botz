@@ -12,3 +12,4 @@
 5. Rule an old file's row by what the file holds: `check` for a check script or its `rules.json` when their checks carry over, `teach` for a file the new skill still uses.
 6. Write each ruling in `{sources}/rulings.json` under its row's id: `{"R1": {"goes_to": "teach"}, "R2": {"goes_to": "drop", "question": "<question>"}}`.
 7. Give each dropped row's ruling a `question` on one line: what was dropped and why, then ` Pick: <what you would do>`. A dropped heading needs none.
+8. Beside the rulings, write the model and effort the skill runs on: `"settings": {"model": "<model>", "effort": "<effort>"}`. Take them from the rows that say them, the owner's words first. When none does, pick the smallest model and effort that will do the job well, and add a `question`: `No words say what it runs on. Pick: <model>, <effort>`.

@@ -197,22 +197,23 @@ def unwritten(out: Path, ruled: list[tuple[dict[str, str], dict[str, Any]]], set
 
 
 def tell(sources: Path, ruled: list[tuple[dict[str, str], dict[str, Any]]], settings: dict[str, Any]) -> list[str]:
-    """Write the dropped rows to dropped.md; gives the line that counts them, then the other rulings' questions."""
-    path, asking, reasons = sources / "dropped.md", [settings], {}
-    for row, ruling in ruled:
-        if ruling["goes_to"] == "drop":
-            question = (
-                f": {ruling['question']}" if "question" in ruling else ""
-            )  # a heading may have none, nor a reason
-            line = f"- {named(row)}, in {row['source']}{question}\n"
-            reasons.setdefault(str(ruling.get("reason", "a heading")), []).append(line)
-        else:
-            asking.insert(-1, ruling)
+    """Write the dropped rows to dropped.md; gives the line that counts them, then the other rulings' questions.
+
+    A dropped heading may have no reason and no question.
+    """
+    path = sources / "dropped.md"
+    dropped = [(row, ruling) for row, ruling in ruled if ruling["goes_to"] == "drop"]
+    kept = [ruling for _, ruling in ruled if ruling["goes_to"] != "drop"]
+    reasons: dict[str, list[str]] = {}
+    for row, ruling in dropped:
+        question = f": {ruling['question']}" if "question" in ruling else ""
+        line = f"- {named(row)}, in {row['source']}{question}\n"
+        reasons.setdefault(str(ruling.get("reason", "a heading")), []).append(line)
     listed = "".join(f"\n## {reason}\n\n{''.join(lines)}" for reason, lines in reasons.items())
     path.write_text(f"# Dropped\n{listed}", encoding="utf-8")
-    asked = [ruling["question"] for ruling in asking if "question" in ruling]
-    count = f"Dropped: {sum(map(len, reasons.values()))} of {len(ruled)}, in {path}"
-    return [count, *(f"Q{number}: {question}" for number, question in enumerate(asked, 1))]
+    asked = [ruling["question"] for ruling in [*kept, settings] if "question" in ruling]
+    questions = [f"Q{number}: {question}" for number, question in enumerate(asked, 1)]
+    return [f"Dropped: {len(dropped)} of {len(ruled)}, in {path}", *questions]
 
 
 def check(sources: Path, out: Path | None) -> tuple[list[str], list[str]]:

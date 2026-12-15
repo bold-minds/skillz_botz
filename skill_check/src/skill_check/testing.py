@@ -43,7 +43,7 @@ class Case:
 
     `inputs` are the inputs given. `files` are each file's text, by its path in the folder; in a file, "\udcff" is a
     byte that isn't text. `breaks` are the rules the reply breaks, in the order the check finds them: each one's id, and
-    where. `env` sets environment variables: `{"PATH": ""}` is a machine where the linter the check runs isn't installed.
+    where. `env` sets environment variables: `{"PATH": ""}` is a machine without the linter the check runs.
     """
 
     reply: str

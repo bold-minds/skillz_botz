@@ -11,8 +11,9 @@ from pathlib import Path
 from tools import list_rules
 
 JOB = "sources/job.md"
-PLUGIN = {"made/.claude-plugin/plugin.json": "{}"}
+PLUGIN = {"made/.claude-plugin/plugin.json": '{"name": "made"}'}
 OUT = "made/skills/name-it"  # the skill's folder
+SKILL = {"skill": "made:name-it"}  # what rulings.json says of the skill it is for
 
 # Each case: the files, then the rows they list as (id, source, text).
 LISTED = {
@@ -31,6 +32,10 @@ LISTED = {
     "a code block is one row, as written": (
         {JOB: "Run:\n```sh\ngit log\n```\n"},
         [("R1", "job.md", "Run:"), ("R2", "job.md", "```sh\ngit log\n```")],
+    ),
+    "an indented code block keeps its indent, so its comment is no heading": (
+        {JOB: "Run:\n\n    # send it\n    git push\n"},
+        [("R1", "job.md", "Run:"), ("R2", "job.md", "    # send it\n    git push")],
     ),
     "a table line is one row, as written, and the line under the header gets none": (
         {JOB: "| Type | For |\n|---|---|\n| fix | a bug |\n"},
@@ -79,9 +84,9 @@ LISTED = {
         {JOB: "New.\n", f"{OUT}/logo.svg": "<svg/>\n"},
         [("R1", "job.md", "New."), ("R2", "old:logo.svg", "The file logo.svg")],
     ),
-    "the old skill's skipped folders and hidden files are left out": (
-        {JOB: "New.\n", f"{OUT}/tests/e2e/job.md": "Not listed.\n", f"{OUT}/.notes.md": "Not listed.\n"},
-        [("R1", "job.md", "New.")],
+    "a hidden file of the old skill is listed, and so is one in a tests folder below the top": (
+        {f"{OUT}/.notes.md": "Be brief.\n", f"{OUT}/references/tests/go.md": "Never mock.\n"},
+        [("R1", "old:.notes.md", "Be brief."), ("R2", "old:references/tests/go.md", "Never mock.")],
     ),
     "an old skill needs no words beside it": ({f"{OUT}/SKILL.md": "Old.\n"}, [("R1", "old:SKILL.md", "Old.")]),
     "the owner's words may be in .txt files": (
@@ -112,19 +117,16 @@ if MOST:
     async def prices(menu):
         pass
 '''
-# Each case: a script's path in the old skill and its text, then its units as (name after the path, from, to, doc).
+# Each case: a script's path in the old skill and its text, then its units as (name after the path, from, to).
 UNITS = {
     "a .py file is one unit, and so is each function and method in it": (
         ("scripts/check_menu.py", CHECK),
-        [
-            (":", 1, 17, "Check a menu."),
-            (":Menu.dishes", 9, 12, "Count the dishes."),
-            (":prices", 16, 17, ""),
-        ],
+        [(":", 1, 17), (":Menu.dishes", 9, 12), (":prices", 16, 17)],
     ),
-    "a .py file Python can't read is one unit": (("check.py", "print 'OK'\n"), [(":", 1, 1, "")]),
-    "any other file in scripts is one unit": (("scripts/count.js", "count()\n// done\n"), [(":", 1, 2, "")]),
-    "a file that starts #! is one unit, wherever it is": (("bin/count", "#!/bin/sh\nwc -l\n"), [(":", 1, 2, "")]),
+    "a .py file Python can't read is one unit": (("check.py", "print 'OK'\n"), [(":", 1, 1)]),
+    "an empty .py file is one unit, of one line": (("scripts/__init__.py", ""), [(":", 1, 1)]),
+    "any other file in scripts is one unit": (("scripts/count.js", "count()\n// done\n"), [(":", 1, 2)]),
+    "a file that starts #! is one unit, wherever it is": (("bin/count", "#!/bin/sh\nwc -l\n"), [(":", 1, 2)]),
 }
 
 OLD = {f"{OUT}/SKILL.md": "Old.\n"}
@@ -154,6 +156,21 @@ AGAIN = {
         {"sources/old-rules.json": json.dumps([RULE, {"unit": "scripts/check_menu.py:", "none": "only runs it"}])},
         [OLD_ROW, {"id": "R2"} | RULE_ROW],
     ),
+}
+
+KEEP = {"id": "R1", "source": "job.md", "text": "Keep it short."}
+SAID = {"goes_to": "check", "rule": "B1"}  # a ruling the skill was written from
+GONE = {
+    "goes_to": "drop",
+    "reason": "its words were taken out",
+    "question": "The skill still said it. Pick: take it out",
+}
+# Each case: R1's ruling, what job.md says now, then the rows it lists and their rulings.
+TAKEN = {
+    "a sentence the skill still says stays, as a drop": (SAID, "Name it.\n", [KEEP], {"R1": SAID | GONE}),
+    "a sentence the skill no longer says goes, and its ruling with it": (GONE, "Name it.\n", [], {}),
+    "a sentence that was never written goes, and its ruling with it": ({"goes_to": "check"}, "Name it.\n", [], {}),
+    "a sentence that came back is ruled anew": (SAID | GONE, "Name it. Keep it short.\n", [KEEP], {}),
 }
 
 # Each case: the files, the sources folder, the skill's folder, then the line printed. `{root}` is the case's folder.
@@ -204,7 +221,40 @@ STOPPED = {
         {f"{OUT}/SKILL.md": "Caf\udce9s close at 5.\n"},
         "sources",
         OUT,
-        f"{{root}}/{OUT}/SKILL.md isn't UTF-8 text",
+        "the old skill's SKILL.md isn't UTF-8 text",
+    ),
+    "the rulings aren't JSON": (
+        {JOB: "Name it.\n", "sources/rulings.json": ""},
+        "sources",
+        OUT,
+        "{root}/sources/rulings.json isn't JSON; mend it: Expecting value: line 1 column 1 (char 0)",
+    ),
+    "the old scripts' rules aren't a list": (
+        {JOB: "Name it.\n", "sources/old-rules.json": "{}"},
+        "sources",
+        OUT,
+        "{root}/sources/old-rules.json doesn't hold a JSON list; mend it",
+    ),
+    "the folder was used for another skill": (
+        {JOB: "Name it.\n", "sources/rulings.json": '{"skill": "made:bake-it"}'},
+        "sources",
+        OUT,
+        "{root}/sources was used for made:bake-it, not made:name-it; give each skill a working folder of its own",
+    ),
+    "the folder never saw the skill": (
+        {f"{OUT}/SKILL.md": "Old.\n", "sources/sentences.json": json.dumps([KEEP])},
+        "sources",
+        OUT,
+        (
+            f"{{root}}/{OUT} holds a skill {{root}}/sources neither copied nor wrote; use another folder, or delete it"
+            " if half done"
+        ),
+    ),
+    "the old skill's copy is gone": (
+        {"sources/sentences.json": json.dumps([OLD_ROW]), "sources/rulings.json": json.dumps({"R1": SAID})},
+        "sources",
+        OUT,
+        "{root}/sources/old, the copy of the old skill, is gone; put it back",
     ),
 }
 
@@ -222,15 +272,15 @@ def tree(root: Path) -> dict[str, str]:
     return {str(path.relative_to(root)): path.read_text("utf-8", errors="surrogateescape") for path in paths}
 
 
-def left(rows: object, rulings: object, units: object = ()) -> dict[str, str]:
+def left(rows: object, rulings: dict[str, object], units: object = (), sources: str = "sources") -> dict[str, str]:
     """Build the files a run leaves in the working folder, from what each holds."""
-    held = {"old-units.json": units, "sentences.json": rows, "rulings.json": rulings}
-    return {f"sources/{name}": json.dumps(value, indent=2) + "\n" for name, value in held.items()}
+    held = {"old-units.json": units, "sentences.json": rows, "rulings.json": SKILL | rulings}
+    return {f"{sources}/{name}": json.dumps(value, indent=2) + "\n" for name, value in held.items()}
 
 
-def copied(files: dict[str, str]) -> dict[str, str]:
+def copied(files: dict[str, str], sources: str = "sources") -> dict[str, str]:
     """Build the old skill's copy, from a case's files."""
-    return {f"sources/old{name.removeprefix(OUT)}": text for name, text in files.items() if name.startswith(OUT)}
+    return {f"{sources}/old{name.removeprefix(OUT)}": text for name, text in files.items() if name.startswith(OUT)}
 
 
 def run(root: Path, sources: str = "sources", out: str = OUT) -> tuple[int, str]:
@@ -274,11 +324,10 @@ class TestMain(unittest.TestCase):
                 root = Path(folder)
                 files = OLD | {f"{OUT}/{script}": text}
                 write(root, PLUGIN | files)
-                units = [
-                    {"unit": script + part, "from": start, "to": end, "doc": doc} for part, start, end, doc in parts
-                ]
-                line = f"list-rules: 1 rows in {root}/sources/sentences.json, 0 already ruled\n"
-                after = PLUGIN | files | copied(files) | left([OLD_ROW], {}, units)
+                units = [{"unit": script + part, "from": start, "to": end} for part, start, end in parts]
+                rows = [OLD_ROW, {"id": "R2", "source": f"old:{script}", "text": f"The file {script}"}]
+                line = f"list-rules: 2 rows in {root}/sources/sentences.json, 0 already ruled\n"
+                after = PLUGIN | files | copied(files) | left(rows, {}, units)
 
                 # Act
                 result = run(root)
@@ -305,20 +354,110 @@ class TestMain(unittest.TestCase):
                 # Assert
                 self.assertEqual((result, tree(root)), ((0, line), after))
 
+    def test_main_succeeds_with_a_sentence_taken_out(self) -> None:
+        """A row whose words are gone stays until the skill no longer says it."""
+        for name, (ruling, words, rows, rulings) in TAKEN.items():
+            with self.subTest(name), tempfile.TemporaryDirectory() as folder:
+                # Arrange
+                root = Path(folder)
+                files = {JOB: words, "sources/sentences.json": json.dumps([KEEP])}
+                write(root, PLUGIN | files | {"sources/rulings.json": json.dumps({"R1": ruling})})
+                listed = [{"id": "R2", "source": "job.md", "text": "Name it."}, *rows]
+                count = f"{len(listed)} rows in {root}/sources/sentences.json, {len(rulings)} already ruled"
+
+                # Act
+                result = run(root)
+
+                # Assert
+                self.assertEqual(
+                    (result, tree(root)), ((0, f"list-rules: {count}\n"), PLUGIN | files | left(listed, rulings))
+                )
+
+    def test_main_succeeds_with_files_left_out(self) -> None:
+        """The old skill's tests and Python's own files are left out, and counted."""
+        with tempfile.TemporaryDirectory() as folder:
+            # Arrange
+            root = Path(folder)
+            files = {f"{OUT}/tests/go.md": "a", f"{OUT}/tests/e2e/job.md": "b", f"{OUT}/scripts/__pycache__/x.pyc": "c"}
+            write(root, PLUGIN | OLD | files)
+            lines = (
+                f"list-rules: 1 rows in {root}/sources/sentences.json, 0 already ruled\n"
+                "list-rules: left out 2 files in the old skill's tests/**\n"
+                "list-rules: left out 1 files in the old skill's **/__pycache__/**\n"
+            )
+
+            # Act
+            result = run(root)
+
+            # Assert
+            after = PLUGIN | OLD | files | copied(OLD | files) | left([OLD_ROW], {})
+            self.assertEqual((result, tree(root)), ((0, lines), after))
+
+    def test_main_succeeds_with_a_linked_folder(self) -> None:
+        """A folder the old skill links to is listed, on the first run too."""
+        with tempfile.TemporaryDirectory() as folder:
+            # Arrange
+            root = Path(folder)
+            write(root, PLUGIN | OLD | {"shared/go.md": "Never mock.\n"})
+            (root / OUT / "references").symlink_to(root / "shared")
+
+            # Act
+            result = run(root)
+
+            # Assert
+            line = f"list-rules: 2 rows in {root}/sources/sentences.json, 0 already ruled\n"
+            rows = [OLD_ROW, {"id": "R2", "source": "old:references/go.md", "text": "Never mock."}]
+            after = {"sources/old/SKILL.md": "Old.\n", "sources/old/references/go.md": "Never mock.\n"} | left(rows, {})
+            self.assertEqual(
+                (result, tree(root)), ((0, line), PLUGIN | OLD | {"shared/go.md": "Never mock.\n"} | after)
+            )
+
+    def test_main_succeeds_with_a_half_made_copy(self) -> None:
+        """A copy an earlier run died over is made anew."""
+        with tempfile.TemporaryDirectory() as folder:
+            # Arrange
+            root = Path(folder)
+            write(root, PLUGIN | OLD | {"sources/.old/half.md": "Half.\n"})
+            line = f"list-rules: 1 rows in {root}/sources/sentences.json, 0 already ruled\n"
+
+            # Act
+            result = run(root)
+
+            # Assert
+            after = PLUGIN | OLD | copied(OLD) | left([OLD_ROW], {})
+            self.assertEqual((result, tree(root)), ((0, line), after))
+
     def test_main_succeeds_with_the_plugins_own_sources(self) -> None:
         """A working folder in the plugin's .sources is made, and kept out of git."""
         with tempfile.TemporaryDirectory() as folder:
             # Arrange
             root = Path(folder)
+            own = "made/.sources/name-it"
             write(root, PLUGIN | OLD)
-            line = f"list-rules: 1 rows in {root}/made/.sources/name-it/sentences.json, 0 already ruled\n"
+            line = f"list-rules: 1 rows in {root}/{own}/sentences.json, 0 already ruled\n"
 
             # Act
-            result = run(root, "made/.sources/name-it")
+            result = run(root, own)
 
             # Assert
-            ignored = (root / "made/.sources/name-it/.gitignore").read_text(encoding="utf-8")
-            self.assertEqual((result, ignored), ((0, line), "*\n"))
+            after = {f"{own}/.gitignore": "*\n"} | copied(OLD, own) | left([OLD_ROW], {}, sources=own)
+            self.assertEqual((result, tree(root)), ((0, line), PLUGIN | OLD | after))
+
+    def test_main_fails_with_the_plugins_own_sources(self) -> None:
+        """The owner's words are kept out of git even when the listing stops."""
+        with tempfile.TemporaryDirectory() as folder:
+            # Arrange
+            root = Path(folder)
+            own = "made/.sources/name-it"
+            files = PLUGIN | {f"{own}/words.md": "Name it.\n", f"{own}/notes.pdf": "x"}
+            write(root, files)
+            line = f"list-rules: {root}/{own} holds notes.pdf; it takes only .md and .txt files, so take them out\n"
+
+            # Act
+            result = run(root, own)
+
+            # Assert
+            self.assertEqual((result, tree(root)), ((1, line), files | {f"{own}/.gitignore": "*\n"}))
 
     def test_main_fails(self) -> None:
         """When the listing stops, the line says why and nothing is written."""

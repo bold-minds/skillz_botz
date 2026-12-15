@@ -6,6 +6,7 @@ Skills for writing skills.
 
 - A skill's `SKILL.md` teaches how to do the work: the method, the judgment calls, which tool to use, and examples.
 - A rule that a script or linter can decide from the output is a check, and never a sentence in `SKILL.md`, except what the check holds the output to: `## Out` states it once, so the output comes out right the first time, and no step repeats it. Each check has a unit test, with a broken output for every rule that it must fail.
+- A skill makes one thing. An action that can't be undone, such as a push, a post or a merge, is a step of the chain, after the skill's check passes.
 
 ## write-skill
 
@@ -36,7 +37,7 @@ Each script's first lines say what it does and how to run it. The settings are i
 
 CI also runs `claude plugin validate --strict .`.
 
-`task e2e` runs write-skill with the real `claude` on each made-up case in `skills/write-skill/tests/e2e/`: `write-standup` writes a skill from scratch, `name-branch` revises an old one, and `write-test` writes a skill with a reference file for one area. The skills it writes land in `.e2e/`, to be read. It costs money, so neither `task validate` nor CI runs it.
+`task e2e` runs write-skill with the real `claude` on each made-up case in `skills/write-skill/tests/e2e/`: `write-standup` writes a skill from scratch, `name-branch` revises an old one that ends in a push, and `write-test` writes a skill with a reference file for one area. The skills it writes land in `.e2e/`, to be read. It costs money, so neither `task validate` nor CI runs it.
 
 ## Install
 

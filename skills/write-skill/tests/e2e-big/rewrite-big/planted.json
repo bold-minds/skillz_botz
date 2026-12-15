@@ -15,7 +15,7 @@
     {"file": "SKILL.md", "line": 78, "rule": "Before you write a word of the plan, confirm that you have read `garden.json` right to its end."},
     {"file": "SKILL.md", "line": 79, "rule": "Read all six references, in the order they are listed at the bottom of this page, before you place the first crop."},
     {"file": "SKILL.md", "line": 82, "rule": "After each bed you finish, tell the gardener in one line which bed is done and which comes next."},
-    {"file": "references/beds.md", "line": 49, "rule": "Fill the beds in order of size, starting with the largest and ending with the smallest."},
+    {"file": "SKILL.md", "line": 83, "rule": "Print `plan.json` once when you are done with them, and look it over before you go on."},
     {"file": "references/papers.md", "line": 93, "rule": "Never put the two checking scripts in one command; run the first, read what it printed, and only then run the second."},
     {"file": "scripts/check_run.py", "line": 112, "lines": [110, 111, 112, 113], "rule": "garden.json was read before plan.json was first written"},
     {"file": "scripts/check_run.py", "line": 120, "lines": [27, 118, 119, 120, 121], "rule": "plan.json was written from scratch three times at most"},

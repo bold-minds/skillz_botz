@@ -9,6 +9,8 @@
     {"type": "script", "cmd": "{skill}/../../tools/list_rules.py {sources} {out}"},
     {"type": "claude", "cmd": "work-sort.md"},
     {"type": "script", "cmd": "{skill}/scripts/check_sort.py {sources}", "fix": "work-sort.md", "retry": 2},
+    {"type": "claude", "cmd": "work-compare.md"},
+    {"type": "script", "cmd": "{skill}/scripts/check_sort.py {sources}", "fix": "work-compare.md", "retry": 2},
     {"type": "claude", "cmd": "work-write.md"},
     {"type": "script", "cmd": "{skill}/scripts/check_sort.py {sources} --written {out}", "fix": "work-write.md", "retry": 2},
     {"type": "claude", "cmd": "work-tests.md"},

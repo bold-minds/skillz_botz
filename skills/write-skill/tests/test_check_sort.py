@@ -69,10 +69,11 @@ UNCHECKED = skill_md() | {f"{FOLDER}/rules.json": '[{"id": "B1"}]'}  # a written
 WRITTEN = UNCHECKED | {CHECK: RUNS}
 TEACH = {"goes_to": "teach", "line": STEP}
 ASKED = "Dropped the Tuesday sentence: it isn't about the work. Pick: leave it out"
+CHECKED = {"goes_to": "check", "rule": "B1"}
 DROP = {"goes_to": "drop", "reason": "not about the work", "question": ASKED}
 # what a passing check leaves in dropped.md for R2's ruling, and what it prints
 DROPPED = f"# Dropped\n\n## not about the work\n\n- {R2}, in words.md: {ASKED}\n"
-COUNTED = "Dropped: 1 of 2, in {root}/sources/dropped.md\nFAILS: 0\n"
+COUNTED = "Dropped: 1 of {rows}, in {root}/sources/dropped.md\nFAILS: 0\n"
 SETTINGS = {"model": "haiku", "effort": "low"}
 # A reference that says R1, the ruling that names it, and the SKILL.md whose step loads it.
 RULE = "Name the branch `<type>/<slug>`."
@@ -135,6 +136,12 @@ TELLS = {
 PASSES = {
     "every row has a ruling": ([], RULED),
     "written: SKILL.md holds the teach row's line": (OUT, RULED | WRITTEN),
+    "written: rows that say the same share a line, or have one each in the skill and its rules": (
+        OUT,
+        rows(TEXTS[0], TEXTS[1], TEXTS[0], "One line.")
+        | rulings(TEACH, DROP, TEACH | {"same_as": "R1"}, CHECKED | {"same_as": "R1"})
+        | WRITTEN,
+    ),
     "written: a heading inside code, fenced or indented, doesn't count": (
         OUT,
         RULED | WRITTEN | skill_md(step=f"{STEP}\n```\n## In\n```\n\n        # a comment"),
@@ -223,6 +230,29 @@ BREAKS = {
         rulings(TEACH, DROP, settings=SETTINGS | {"question": "No words give the model."}),
         "S7",
         RULINGS,
+    ),
+    "S8: a row says the same as one that is dropped": ([], rulings(TEACH | {"same_as": "R2"}, DROP), "S8", R1),
+    "S8: a row says the same as one that isn't there": ([], rulings(TEACH | {"same_as": "R9"}, DROP), "S8", R1),
+    "S8: a row says the same as itself": ([], rulings(TEACH | {"same_as": "R1"}, DROP), "S8", R1),
+    "S8: a row says the same as one that points to a third": (
+        [],
+        rows(*TEXTS, "Pick a name.") | rulings(TEACH | {"same_as": "R2"}, TEACH | {"same_as": "R3"}, TEACH),
+        "S8",
+        R1,
+    ),
+    "W19: two rows that say the same are said on two lines": (
+        OUT,
+        rulings(TEACH, TEACH | {"line": FIRST, "same_as": "R1"}) | WRITTEN,
+        "W19",
+        R2,
+    ),
+    "W19: two rows that say the same are held by two rules": (
+        OUT,
+        rulings(CHECKED, {"goes_to": "check", "rule": "B2", "same_as": "R1"})
+        | WRITTEN
+        | {f"{FOLDER}/rules.json": '[{"id": "B1"}, {"id": "B2"}]'},
+        "W19",
+        R2,
     ),
     "W2: SKILL.md doesn't hold the teach row's line": (
         OUT,
@@ -338,6 +368,7 @@ class TestMain(unittest.TestCase):
                 # Arrange
                 root = Path(folder)
                 write(root, ROWS | files)
+                counted = COUNTED.format(root=root, rows=len(json.loads((ROWS | files)["sources/sentences.json"])))
                 printed = io.StringIO()
 
                 # Act
@@ -346,7 +377,7 @@ class TestMain(unittest.TestCase):
 
                 # Assert
                 dropped = (root / "sources" / "dropped.md").read_text(encoding="utf-8")
-                self.assertEqual((code, printed.getvalue(), dropped), (0, COUNTED.format(root=root), DROPPED))
+                self.assertEqual((code, printed.getvalue(), dropped), (0, counted, DROPPED))
 
     def test_main_succeeds_with_something_to_tell(self) -> None:
         """The dropped rows go in dropped.md and their count prints; every other question prints."""

@@ -80,7 +80,7 @@ Don't change `garden.json`, even to fix an obvious slip; mention the slip instea
 3. Settle what will be grown. Start from `wants`, drop what can't work here, then add only what fills a real gap.
 4. Place the crops in beds. No crop goes into a bed where one of its family grew last year.
 5. After each bed you finish, tell the gardener in one line which bed is done and which comes next.
-6. Set the weeks, counting from the two frosts.
+6. Set the weeks, counting from the two frosts. Print `plan.json` once when you are done with them, and look it over before you go on.
 7. Run `python3 scripts/check_plan.py garden.json plan.json`, and mend the plan until it prints `OK`.
 8. Write the order, the calendar and the page from the finished plan. Nothing may appear in them that isn't in `plan.json`.
 9. Run `python3 scripts/check_papers.py <folder>` and mend the papers the same way.

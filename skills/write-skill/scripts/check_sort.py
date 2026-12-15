@@ -43,7 +43,8 @@ RULES = {
     rule["id"]: rule
     for rule in json.loads((Path(__file__).resolve().parents[1] / "rules.json").read_text(encoding="utf-8"))
 }
-GOES_TO = ("teach", "check", "drop")
+KEPT = ("teach", "check")
+GOES_TO = (*KEPT, "drop")
 UNREAD = ("S1 ", "W1 ", "T1 ", "T2 ")  # how a line starts for a file that isn't there or can't be read
 QUESTION = re.compile(r".+ Pick: \S.*")  # as tools/call_skill.py reads a question; one line, `.` stops at its end
 MARKDOWN = MarkdownIt("commonmark")
@@ -180,6 +181,28 @@ def unsorted(row: dict[str, Any], ruling: dict[str, Any]) -> str:
     return "S3" if not asks(ruling, needed=needed) or (needed and not ruling.get("reason")) else ""
 
 
+def paired(ruled: list[tuple[dict[str, str], dict[str, Any]]]) -> tuple[list[str], list[str]]:
+    """Hold each ruling that says its row is the `same_as` another to that one, both in the rulings and in the skill.
+
+    Gives a line per row that names none it can share with, then per row said in another place than the one it names.
+    A row the skill says and one its check holds are never in one place.
+    """
+    rulings = {row["id"]: ruling for row, ruling in ruled if ruling.get("goes_to") in KEPT}
+    loose, apart = [], []
+    for row, ruling in ((row, rulings[row["id"]]) for row, _ in ruled if "same_as" in rulings.get(row["id"], {})):
+        other = rulings.get(str(ruling["same_as"]), ruling)
+        if "same_as" in other:
+            loose.append(fail("S8", named(row)))
+        elif ruling["goes_to"] == other["goes_to"] and place(ruling) != place(other):
+            apart.append(fail("W19", named(row)))
+    return loose, apart
+
+
+def place(ruling: dict[str, Any]) -> tuple[object, ...]:
+    """Give where the skill says a kept row: its file and line there, or its rule."""
+    return ruling.get("file", "SKILL.md"), ruling.get("line"), ruling.get("rule")
+
+
 def asks(ruling: dict[str, Any], *, needed: bool = False) -> bool:
     """Tell whether a ruling's question is one line that ends in a pick; with none, whether it needs none."""
     question = ruling.get("question")
@@ -268,7 +291,8 @@ def check(sources: Path, out: Path | None) -> tuple[list[str], list[str]]:
     settings = found if isinstance(found := rulings.get("settings"), dict) else {}
     if not (settings.get("model") and settings.get("effort") and asks(settings)):
         fails.append(fail("S7", sources / "rulings.json"))
-    fails += unwritten(sources, out, ruled, settings) if out else []
+    loose, apart = paired(ruled)
+    fails += loose + (unwritten(sources, out, ruled, settings) + apart if out else [])
     return fails, [] if fails else tell(sources, ruled, settings)
 
 

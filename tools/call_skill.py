@@ -15,8 +15,8 @@ so may a work file. Steps run in the folder this is run from.
 
 - A script step runs its command: exit 0 is success; anything else is fail. With `fix`, a fail hands the script's
   lines to Claude with that work file, in the session the work file already ran in when there is one, and the script
-  runs again. It goes back for as long as the count it prints, `FAILS: <n>`, falls, and `retry` times more. Claude
-  gets the first lines, as many as run.json's `fix_lines`, and the count.
+  runs again. It goes back for as long as the count it prints, `FAILS: <n>`, falls, and `retry` times more, counted
+  anew at each new low. Claude gets the first lines, as many as run.json's `fix_lines`, and the count.
 - A Claude step runs `claude -p` with the work file, on run.json's model.
 
 Prints each line as it happens: a line per step and per fix, with each script's lines under it; then every
@@ -199,16 +199,18 @@ def failures(lines: list[str]) -> float:
 def step_runs(run: Run, step: dict[str, Any], number: int) -> bool:
     """Run one step: Claude on its work file, or a script and, while it fails, its fix; true when the run goes on.
 
-    A round after which the script's count is lower doesn't use up a retry.
+    A round after which the script's count is lower doesn't use up a retry, and one after which it is the lowest yet
+    gives back those used. A count can only reach a new low so many times, so the rounds end.
     """
     if step["type"] == "claude":
         ok, how = run_claude(run, step["cmd"])
         run.say(f"step {number} claude: {step['cmd']}: {how}")
         return ok
     ok, lines = check(run, step["cmd"], number)
-    retries = step.get("retry", 1) if "fix" in step else 0
+    retries = allowed = step.get("retry", 1) if "fix" in step else 0
+    before = lowest = failures(lines)
     while retries and not ok:
-        before, most = failures(lines), DEFAULTS["fix_lines"]
+        most = DEFAULTS["fix_lines"]
         told = "\n".join([*lines[:most], *filter(COUNT.fullmatch, lines[most:])]) or "(no output)"
         fix = DEFAULTS["fix_prompt"].format(cmd=run.fill(step["cmd"], quote=False), lines=told)
         fixed, how = run_claude(run, step["fix"], fix)
@@ -216,7 +218,9 @@ def step_runs(run: Run, step: dict[str, Any], number: int) -> bool:
         if not fixed:
             return False
         ok, lines = check(run, step["cmd"], number)
-        retries -= failures(lines) >= before
+        now = failures(lines)
+        retries = allowed if now < lowest else retries - (now >= before)
+        before, lowest = now, min(now, lowest)
     return ok
 
 

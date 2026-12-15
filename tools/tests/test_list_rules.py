@@ -165,12 +165,42 @@ GONE = {
     "reason": "its words were taken out",
     "question": "The skill still said it. Pick: take it out",
 }
-# Each case: R1's ruling, what job.md says now, then the rows it lists and their rulings.
+LINE = {"goes_to": "teach", "file": "references/style.md", "line": "Be short."}
+RULES = {f"{OUT}/rules.json": '[{"id": "B1"}]'}
+STYLE = {f"{OUT}/references/style.md": "# Style\n\n  Be short.\n"}
+# Each case: the rulings, the skill's files, what job.md says now, then the rows it lists after R2 and the rulings left.
 TAKEN = {
-    "a sentence the skill still says stays, as a drop": (SAID, "Name it.\n", [KEEP], {"R1": SAID | GONE}),
-    "a sentence the skill no longer says goes, and its ruling with it": (GONE, "Name it.\n", [], {}),
-    "a sentence that was never written goes, and its ruling with it": ({"goes_to": "check"}, "Name it.\n", [], {}),
-    "a sentence that came back is ruled anew": (SAID | GONE, "Name it. Keep it short.\n", [KEEP], {}),
+    "a sentence a rule of the skill still holds stays, as a drop": (
+        {"R1": SAID},
+        RULES,
+        "Name it.\n",
+        [KEEP],
+        {"R1": SAID | GONE},
+    ),
+    "a sentence a line of the skill still says stays, as a drop": (
+        {"R1": LINE},
+        STYLE,
+        "Name it.\n",
+        [KEEP],
+        {"R1": LINE | GONE},
+    ),
+    "a sentence whose rule is gone goes": ({"R1": SAID | GONE}, STYLE, "Name it.\n", [], {}),
+    "a sentence whose line is gone goes": ({"R1": LINE | GONE}, RULES, "Name it.\n", [], {}),
+    "a sentence that was never written goes": ({"R1": {"goes_to": "check"}}, RULES, "Name it.\n", [], {}),
+    "a sentence whose rule a kept row needs goes": (
+        {"R1": SAID, "R2": SAID},
+        RULES,
+        "Name it.\n",
+        [],
+        {"R2": SAID},
+    ),
+    "a sentence that came back is ruled anew": (
+        {"R1": SAID | GONE},
+        RULES,
+        "Name it. Keep it short.\n",
+        [KEEP],
+        {},
+    ),
 }
 
 # Each case: the files, the sources folder, the skill's folder, then the line printed. `{root}` is the case's folder.
@@ -246,8 +276,17 @@ STOPPED = {
         "sources",
         OUT,
         (
-            f"{{root}}/{OUT} holds a skill {{root}}/sources neither copied nor wrote; use another folder, or delete it"
-            " if half done"
+            f"{{root}}/{OUT} holds a skill {{root}}/sources neither copied nor wrote; use another folder or, if a run"
+            f" died while writing it, delete {{root}}/{OUT}/SKILL.md and run again"
+        ),
+    ),
+    "the rows that the rulings are for are gone": (
+        {JOB: "Name it.\n", "sources/rulings.json": json.dumps({"R1": SAID})},
+        "sources",
+        OUT,
+        (
+            "{root}/sources/sentences.json, which says what each ruling is for, is gone; put it back, or delete"
+            " rulings.json too"
         ),
     ),
     "the old skill's copy is gone": (
@@ -356,13 +395,14 @@ class TestMain(unittest.TestCase):
 
     def test_main_succeeds_with_a_sentence_taken_out(self) -> None:
         """A row whose words are gone stays until the skill no longer says it."""
-        for name, (ruling, words, rows, rulings) in TAKEN.items():
+        for name, (ruled, skill, words, rows, rulings) in TAKEN.items():
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 # Arrange
                 root = Path(folder)
-                files = {JOB: words, "sources/sentences.json": json.dumps([KEEP])}
-                write(root, PLUGIN | files | {"sources/rulings.json": json.dumps({"R1": ruling})})
-                listed = [{"id": "R2", "source": "job.md", "text": "Name it."}, *rows]
+                named = {"id": "R2", "source": "job.md", "text": "Name it."}
+                files = skill | {JOB: words, "sources/sentences.json": json.dumps([KEEP, named])}
+                write(root, PLUGIN | files | {"sources/rulings.json": json.dumps(ruled)})
+                listed = [named, *rows]
                 count = f"{len(listed)} rows in {root}/sources/sentences.json, {len(rulings)} already ruled"
 
                 # Act

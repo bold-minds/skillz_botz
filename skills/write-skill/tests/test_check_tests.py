@@ -34,7 +34,7 @@ def broken(output, asks, inputs):
 if __name__ == "__main__":
     sys.exit(skill_check.main(__file__, broken))
 """
-FRONT = "---\nname: say-word\narguments: [seen]\n---\n"
+FRONT = "---\nname: say-word\narguments: [seen]\nhooks: scripts/check_word.py --hook\n---\n"
 UNTESTED = {
     f"{FOLDER}/SKILL.md": FRONT,
     f"{FOLDER}/rules.json": '[{"id": "B1", "rule": "the reply is `good`", "fix": "reply `good`"}]',
@@ -54,6 +54,7 @@ PASSES = {
     "its tests pass": WRITTEN,
     "a helper of the skill's, with tests of its own, is left alone": WRITTEN
     | {f"{FOLDER}/tests/test_list_words.py": "import not_a_package\n"},
+    "an old check script that is kept needs no tests": WRITTEN | {f"{FOLDER}/scripts/check_old.py": "print('OK')\n"},
     "a skill that only starts a workflow has nothing to test, even with a check script": {
         f"{FOLDER}/SKILL.md": FRONT.replace("arguments", "metadata: {starts: run.py}\narguments"),
         "run.py": "",

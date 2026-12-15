@@ -39,12 +39,12 @@ DONE = f"done, session s1; model {call_skill.DEFAULTS['model']}, $0.250"
 QUESTION = "Q1: Keep the cap? Pick: keep"
 FIXED = {"type": "script", "cmd": "test -f bin/fixed", "fix": "work.md"}  # passes once the stand-in was resumed
 COUNTED = {"type": "script", "cmd": "./count.sh", "fix": "work.md"}  # a check that prints a count, as count() writes it
-# a check that finds a file it can't read after the first fix, and all is well after the third
+# a check that finds a file it can't read after the first fix and the third, and all is well after the fourth
 UNCOUNTED = """#!/bin/sh
 case $(grep -o ==== bin/prompts | wc -l) in
-  0) echo FAILS: 1; exit 1 ;;
-  1) echo not JSON; exit 1 ;;
-  2) echo FAILS: 5; exit 1 ;;
+  0) echo FAILS: 5; exit 1 ;;
+  2) echo FAILS: 3; exit 1 ;;
+  [13]) echo not JSON; exit 1 ;;
 esac
 """
 PROMPT = "Rule the rows in ROOT/doc.md.\n\nInputs:\n- skill: ROOT/skill\n- doc: ROOT/doc.md\n"
@@ -115,25 +115,29 @@ RUNS = {
         ],
         [f"{PROMPT}\n{TOLD(cmd='./count.sh', lines='FAILS: 2')}", TOLD(cmd="./count.sh", lines="FAILS: 1")],
     ),
-    "a round with no count uses up one retry, and any count after it is progress": (
+    "a round with no count uses up a retry, and a new low after it gives it back": (
         skill(COUNTED | {"retry": 2}, inputs=("doc",)) | WORK | {"bin/claude": CLAUDE, "count.sh": UNCOUNTED},
         ["doc=ROOT/doc.md"],
         [
             "step 1 script: ./count.sh: fail",
-            "  FAILS: 1",
+            "  FAILS: 5",
             f"  fix: claude work.md: {DONE}",
             "step 1 script: ./count.sh: fail",
             "  not JSON",
             f"  fix: claude work.md: {DONE}",
             "step 1 script: ./count.sh: fail",
-            "  FAILS: 5",
+            "  FAILS: 3",
+            f"  fix: claude work.md: {DONE}",
+            "step 1 script: ./count.sh: fail",
+            "  not JSON",
             f"  fix: claude work.md: {DONE}",
             "step 1 script: ./count.sh: success",
         ],
         [
-            f"{PROMPT}\n{TOLD(cmd='./count.sh', lines='FAILS: 1')}",
+            f"{PROMPT}\n{TOLD(cmd='./count.sh', lines='FAILS: 5')}",
             TOLD(cmd="./count.sh", lines="not JSON"),
-            TOLD(cmd="./count.sh", lines="FAILS: 5"),
+            TOLD(cmd="./count.sh", lines="FAILS: 3"),
+            TOLD(cmd="./count.sh", lines="not JSON"),
         ],
     ),
     "a fix gets the first hundred lines and the count": (
@@ -254,6 +258,26 @@ STOPS = {
             f"  fix: claude work.md: {DONE}",
             "step 1 script: ./count.sh: fail",
             "  FAILS: 1",
+        ],
+        1,
+    ),
+    "the count goes up and down with no new low: the retries run out": (
+        skill(COUNTED | {"retry": 2})
+        | WORK
+        | {"bin/claude": CLAUDE, "bin/prompts": "", "count.sh": count("1 + told % 2")},
+        [],
+        [
+            "step 1 script: ./count.sh: fail",
+            "  FAILS: 1",
+            f"  fix: claude work.md: {DONE}",
+            "step 1 script: ./count.sh: fail",
+            "  FAILS: 2",
+            f"  fix: claude work.md: {DONE}",
+            "step 1 script: ./count.sh: fail",
+            "  FAILS: 1",
+            f"  fix: claude work.md: {DONE}",
+            "step 1 script: ./count.sh: fail",
+            "  FAILS: 2",
         ],
         1,
     ),

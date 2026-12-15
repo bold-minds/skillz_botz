@@ -2,11 +2,11 @@
 # Copyright 2026 Bold Minds
 # /// script
 # requires-python = "==3.14.*"
-# dependencies = ["markdown-it-py==4.3.0"]
+# dependencies = []
 # ///
 """Compare a finished run of write-skill with what was planted in its made-up old skill.
 
-Usage (the first line runs it through uv, which fetches the pinned Python and markdown-it-py):
+Usage (the first line runs it through uv, which fetches the pinned Python):
     compare_planted.py <planted.json> <sources> <out>
 
 planted.json gives, for each kind, a list of rules as `{"file", "line", "rule"}`, the file by its path in the old skill;
@@ -17,8 +17,9 @@ planted.json gives, for each kind, a list of rules as `{"file", "line", "rule"}`
 - `twice`: it was kept, and the new skill says it once.
 - `contradicts`: a rule of the pair was kept with a question.
 
-A .md file's rule is found by its words, the row's own. A .py file's is found by its line, since Claude words it anew:
-it may be listed at any line of that line's function, at a constant the function reads, or where a constant is read.
+A .md file's rule is found by its words, the row's own. A script's is found by its line, since Claude words it anew: its
+`lines` are all those it may be listed at, its own statement, the constant that holds its value and where that is used,
+and none that holds another rule.
 
 Prints a line per planted rule or pair, `ok` or `FAIL`, with the rows found for it and, for a row that is checked, the
 new rule's wording, so a person can read whether it carries the old one; then `FAILS: <n>`. Exits 0 at `FAILS: 0`, else
@@ -26,16 +27,11 @@ new rule's wording, so a person can read whether it carries the old one; then `F
 """
 
 import argparse
-import ast
 import itertools
 import json
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-
-from tools import list_rules
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -45,34 +41,12 @@ if TYPE_CHECKING:
 KEPT = ("teach", "check")
 
 
-def span(node: ast.stmt) -> range:
-    """Give a statement's lines."""
-    return range(node.lineno, node.end_lineno + 1)
-
-
-def same_rule(script: str, line: int) -> set[int]:
-    """Find the lines where a script's rule may be listed, from the one that holds it.
-
-    They are the lines of its function and the constants the function reads or, from a constant, the lines of each
-    function that reads it.
-    """
-    tree = ast.parse(script)
-    parts = [node for _, node in list_rules.functions(tree)]
-    lines = {line}.union(*(span(part) for part in parts if line in span(part)))
-    for part, value in itertools.product(parts, (node for node in tree.body if isinstance(node, ast.Assign))):
-        names = {node.id for node in ast.walk(part) if isinstance(node, ast.Name)}
-        if ast.unparse(value.targets[0]) in names and (line in span(part) or line in span(value)):
-            lines.update(span(value) if line in span(part) else span(part))
-    return lines
-
-
-def found(ruled: list[Ruled], old: Path, spot: dict[str, Any]) -> list[Ruled]:
+def found(ruled: list[Ruled], spot: dict[str, Any]) -> list[Ruled]:
     """Find the rows a planted rule gave."""
     source = f"old:{spot['file']}"
-    if spot["file"].endswith(".md"):
-        return [row for row in ruled if (row["source"], row["text"]) == (source, spot["rule"])]
-    lines = same_rule((old / spot["file"]).read_text(encoding="utf-8"), spot["line"])
-    return [row for row in ruled if row["source"].startswith(f"{source}:") and row["line"] in lines]
+    if "lines" in spot:
+        return [row for row in ruled if row["source"].startswith(f"{source}:") and row["line"] in spot["lines"]]
+    return [row for row in ruled if (row["source"], row["text"]) == (source, spot["rule"])]
 
 
 def is_dropped(rows: list[Ruled]) -> bool:
@@ -119,7 +93,7 @@ def compare(planted: dict[str, list[Any]], sources: Path, out: Path) -> list[str
     for kind, held in holds.items():
         for entry in planted[kind]:
             spots = entry if isinstance(entry, list) else [entry]
-            at = [found(ruled, sources / "old", spot) for spot in spots]
+            at = [found(ruled, spot) for spot in spots]
             shown = [
                 [f"{row['id']} {row['goes_to']}: {row['text']}{wording.get(row.get('rule'), '')}" for row in rows]
                 for rows in at

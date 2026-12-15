@@ -29,12 +29,13 @@ file has to cover is a unit, written to <sources>/old-units.json as `{"unit", "f
 and `<file>:<function>` or `<file>:<Class>.<method>` for each one a .py file holds.
 
 A row listed on an earlier run keeps its id, and <sources>/rulings.json keeps its ruling, beside its `settings` and the
-`skill` the folder is for. A row that is no longer there goes, unless its ruling has a `line` or a `rule`: the skill
-still says it, so the row stays, ruled `drop`, until they are taken out.
+`skill` the folder is for. A row that is no longer there goes, unless the skill still says it, where its ruling's
+`line` or `rule` names and no kept row's does: then it stays, ruled `drop`, until that is taken out.
 
 Stops, writing nothing, when <sources> holds a file that is neither words nor a run's, sits inside <out>, was used for
-another skill, or never saw the skill in <out>; when <out> isn't named action-object or isn't in a plugin's skills
-folder; when there is no row to list; when a file of words isn't UTF-8 text; or when a run's JSON file can't be read.
+another skill, never saw the skill in <out>, or has rulings but no rows; when <out> isn't named action-object or isn't
+in a plugin's skills folder; when there is no row to list; when a file of words isn't UTF-8 text; or when a run's JSON
+file can't be read.
 """
 
 import argparse
@@ -225,18 +226,45 @@ def unknown(sources: Path, out: Path, skill: str, before: list[dict[str, Any]], 
     """Find why a working folder isn't this skill's, from its rows and rulings: the line saying so, or nothing."""
     if ruled.get(SKILL, skill) != skill:
         return f"{sources} was used for {ruled[SKILL]}, not {skill}; give each skill a working folder of its own"
+    if not before and ruled.keys() - {SKILL, SETTINGS}:
+        return (
+            f"{sources / SENTENCES}, which says what each ruling is for, is gone; put it back, or delete {RULINGS} too"
+        )
     if not before or (sources / OLD).exists():
         return ""
     if any(row["source"].startswith(f"{OLD}:") for row in before):
         return f"{sources / OLD}, the copy of the old skill, is gone; put it back"
-    if (out / "SKILL.md").exists() and not any(map(written, ruled.values())):
-        return f"{out} holds a skill {sources} neither copied nor wrote; use another folder, or delete it if half done"
+    if (out / "SKILL.md").exists() and not any(map(places, ruled.values())):
+        return (
+            f"{out} holds a skill {sources} neither copied nor wrote; use another folder or, if a run died while"
+            f" writing it, delete {out / 'SKILL.md'} and run again"
+        )
     return ""
 
 
-def written(ruling: object) -> bool:
-    """Tell whether a ruling names what the skill says for it: a line or a rule."""
-    return isinstance(ruling, dict) and not ruling.keys().isdisjoint({"line", "rule"})
+def places(ruling: object) -> set[tuple[str, str]]:
+    """Give where a ruling has the skill say its row: a file and the line there, rules.json and the rule's id."""
+    if not isinstance(ruling, dict):
+        return set()
+    line, rule = str(ruling.get("line", "")).strip(), ruling.get("rule")
+    named = {(str(ruling.get("file", "SKILL.md")), line)} if line else set()
+    return named | ({("rules.json", json.dumps(rule))} if rule else set())
+
+
+def holds(out: Path, file: str, words: str) -> bool:
+    """Tell whether a file of the skill has some words: a whole line or, in rules.json, a quoted id."""
+    try:
+        text = (out / file).read_text(encoding="utf-8")
+    except OSError, ValueError:
+        return False
+    return words in (text if file == "rules.json" else map(str.strip, text.splitlines()))
+
+
+def still_said(out: Path, ruled: dict[str, Any]) -> set[str]:
+    """Find the dropped rows the skill still says, by their ids: where their rulings name, and no kept row's does."""
+    dropped = {row for row, ruling in ruled.items() if isinstance(ruling, dict) and ruling.get("goes_to") == "drop"}
+    kept = {place for row in ruled.keys() - dropped for place in places(ruled[row])}
+    return {row for row in dropped if any(holds(out, *place) for place in places(ruled[row]) - kept)}
 
 
 def load(path: Path, kind: type) -> Any:  # ruff: ignore[any-type]: a list of rows or the rulings by id
@@ -265,7 +293,7 @@ def save(path: Path, value: object) -> None:
 
 
 def carried(
-    rows: list[dict[str, Any]], before: list[dict[str, Any]], ruled: dict[str, Any]
+    out: Path, rows: list[dict[str, Any]], before: list[dict[str, Any]], ruled: dict[str, Any]
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Add to the rows each one that is gone though the skill still says it, ruled `drop`; gives them and the rulings.
 
@@ -273,10 +301,16 @@ def carried(
     """
     ids = {row["id"] for row in rows}
     drop = {"goes_to": "drop", "reason": GONE, "question": "The skill still said it. Pick: take it out"}
-    gone = [row for row in before if row["id"] not in ids and written(ruled.get(row["id"]))]
     back = {row for row, ruling in ruled.items() if isinstance(ruling, dict) and ruling.get("reason") == GONE}
     stand = {row: ruling for row, ruling in ruled.items() if row in ids - back}
-    return [*rows, *gone], stand | {row["id"]: ruled[row["id"]] | drop for row in gone}
+    gone = {
+        row["id"]: ruled[row["id"]] | drop for row in before if row["id"] not in ids and places(ruled.get(row["id"]))
+    }
+    said = still_said(out, stand | gone)
+    return (
+        [*rows, *(row for row in before if row["id"] in gone.keys() & said)],
+        stand | {row: ruling for row, ruling in gone.items() if row in said},
+    )
 
 
 def list_all(sources: Path, out: Path) -> list[str]:
@@ -311,7 +345,7 @@ def list_all(sources: Path, out: Path) -> list[str]:
             copy.rename(sources / OLD)
     finally:
         shutil.rmtree(copy, ignore_errors=True)
-    rows, rulings = carried(rows, before, ruled)
+    rows, rulings = carried(out, rows, before, ruled)
     settings = {SETTINGS: ruled[SETTINGS]} if SETTINGS in ruled else {}
     sources.mkdir(parents=True, exist_ok=True)
     save(sources / UNITS, parts)

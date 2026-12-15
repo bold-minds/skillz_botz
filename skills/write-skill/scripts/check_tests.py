@@ -40,10 +40,11 @@ def run(script: Path, tests: Path) -> tuple[bool, str]:
 
 def check(out: Path) -> tuple[list[str], int]:
     """Hold a written skill's tests to the rules; gives a line for the one that broke, and how many tests failed."""
-    fields, _ = split((out / "SKILL.md").read_text(encoding="utf-8"))
-    if starts(out, fields):
+    skill_md = (out / "SKILL.md").read_text(encoding="utf-8")
+    if starts(out, split(skill_md)[0]):
         return [], 0
-    script = next((out / "scripts").glob("check_*.py"))
+    # the one the hook runs, since a skill may keep an old check script too
+    script = next(script for script in (out / "scripts").glob("check_*.py") if f"/{script.name} --hook" in skill_md)
     tests = out / "tests" / f"test_{script.name}"
     if not tests.is_file():
         return [fail("T1", tests)], 0

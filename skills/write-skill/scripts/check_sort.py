@@ -24,6 +24,7 @@ read. Exits 0 at `FAILS: 0`, else 1.
 """
 
 import argparse
+import filecmp
 import json
 import os
 import re
@@ -33,6 +34,10 @@ from typing import Any
 
 import yaml
 from markdown_it import MarkdownIt
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))  # the plugin's root, where tools/ is
+
+from tools import list_rules
 
 RULES = {
     rule["id"]: rule
@@ -116,15 +121,17 @@ def starts(out: Path, fields: dict[str, Any]) -> bool:
     return bool(workflow) and (out.parents[1] / str(workflow)).is_file()
 
 
-def misfit(out: Path, fields: dict[str, Any], act: list[str], settings: dict[str, Any]) -> dict[str, bool]:
+def misfit(
+    out: Path, fields: dict[str, Any], act: list[str], settings: dict[str, Any], kept: set[str]
+) -> dict[str, bool]:
     """Hold what lets a skill be started by name and verify itself: its inputs, model, effort, check and hook.
 
-    A skill that only starts a workflow is held to none of it. A skill without its one check isn't also told what is
-    wrong with the check, its hook and its last step.
+    A skill that only starts a workflow is held to none of it. A skill without its one check, beside any old one among
+    the files it `kept`, isn't also told what is wrong with the check, its hook and its last step.
     """
     if starts(out, fields):
         return {}
-    checks = list((out / "scripts").glob("check_*.py"))
+    checks = [check for check in (out / "scripts").glob("check_*.py") if f"scripts/{check.name}" not in kept]
     check = checks[0] if len(checks) == 1 else None
     code = check.read_text(encoding="utf-8") if check else ""
     command = f'"${{CLAUDE_PLUGIN_ROOT}}"/skills/{out.name}/scripts/{check.name if check else ""} --hook'
@@ -140,7 +147,7 @@ def misfit(out: Path, fields: dict[str, Any], act: list[str], settings: dict[str
     }
 
 
-def misshapen(out: Path, settings: dict[str, Any]) -> list[str]:
+def misshapen(out: Path, settings: dict[str, Any], kept: set[str]) -> list[str]:
     """Hold a SKILL.md that can be read to the shape every skill has, a line per rule it breaks."""
     fields, body = split((out / "SKILL.md").read_text(encoding="utf-8"))
     if not fields:
@@ -159,7 +166,7 @@ def misshapen(out: Path, settings: dict[str, Any]) -> list[str]:
         "W9": "## In" not in "".join(act[:1]),
         "W13": table[:1] != [INPUTS] or [row[0] for row in table[2:]] != [f"`{name}`" for name in names],
         "W15": filled.search(body) is not None,
-    } | misfit(out, fields, act, settings)
+    } | misfit(out, fields, act, settings, kept)
     return [fail(rule, out / "SKILL.md") for rule, is_broken in broken.items() if is_broken]
 
 
@@ -186,33 +193,41 @@ def named(row: dict[str, str]) -> str:
     return f"{row['id']} {json.dumps(row['text'], ensure_ascii=False)}"
 
 
-def unwritten(out: Path, ruled: list[tuple[dict[str, str], dict[str, Any]]], settings: dict[str, Any]) -> list[str]:
+def is_same(old: Path, new: Path) -> bool:
+    """Tell whether two files are there and hold the same."""
+    return old.is_file() and new.is_file() and filecmp.cmp(old, new, shallow=False)
+
+
+def unwritten(
+    sources: Path, out: Path, ruled: list[tuple[dict[str, str], dict[str, Any]]], settings: dict[str, Any]
+) -> list[str]:
     """Hold the written skill to the rulings, each paired with its row.
 
     Gives a line when SKILL.md can't be read; else a line per teach row whose file doesn't hold its line, per check
-    row whose rule rules.json doesn't hold, per old file kept but not there, per dropped row still written, per
-    reference file SKILL.md doesn't name, and for SKILL.md's shape.
+    row whose rule rules.json doesn't hold, per old file kept but not there as it was, per dropped row still written,
+    per reference file SKILL.md doesn't name, and for SKILL.md's shape.
     """
     skill_md = lines_of(out / "SKILL.md")
     if skill_md is None:
         return [fail("W1", out / "SKILL.md")]
     rules = load(out / "rules.json")
     ids = {rule.get("id") for rule in rules if isinstance(rule, dict)} if isinstance(rules, list) else set()
-    fails, references = [], set()
+    said = list_rules.still_said(out, {row["id"]: ruling for row, ruling in ruled})
+    fails, references, kept = [], set(), set()
     for row, ruling in ruled:
         file, line, old = str(ruling.get("file", "SKILL.md")), ruling.get("line"), row["source"].removeprefix("old:")
-        broken = {}
+        broken = {"W18": row["id"] in said}
         if ruling.get("goes_to") == "teach":
             references.add(file)
             broken["W2"] = not (isinstance(line, str) and line.strip() in (lines_of(out / file) or ()))
-            broken["W17"] = row["text"] == f"The file {old}" and not (out / old).is_file()
+            if row["text"] == f"The file {old}":
+                kept.add(old)
+                broken["W17"] = not is_same(sources / "old" / old, out / old)
         elif ruling.get("goes_to") == "check":
             broken["W3"] = ruling.get("rule") not in ids
-        elif ruling.get("goes_to") == "drop":
-            broken["W18"] = "line" in ruling or "rule" in ruling
         fails += [fail(rule, named(row)) for rule, is_broken in broken.items() if is_broken]
     unnamed = [file for file in sorted(references - {"SKILL.md"}) if not any(file in line for line in skill_md)]
-    return fails + [fail("W4", file) for file in unnamed] + misshapen(out, settings)
+    return fails + [fail("W4", file) for file in unnamed] + misshapen(out, settings, kept)
 
 
 def tell(sources: Path, ruled: list[tuple[dict[str, str], dict[str, Any]]], settings: dict[str, Any]) -> list[str]:
@@ -253,7 +268,7 @@ def check(sources: Path, out: Path | None) -> tuple[list[str], list[str]]:
     settings = found if isinstance(found := rulings.get("settings"), dict) else {}
     if not (settings.get("model") and settings.get("effort") and asks(settings)):
         fails.append(fail("S7", sources / "rulings.json"))
-    fails += unwritten(out, ruled, settings) if out else []
+    fails += unwritten(sources, out, ruled, settings) if out else []
     return fails, [] if fails else tell(sources, ruled, settings)
 
 

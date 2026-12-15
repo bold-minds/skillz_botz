@@ -1,15 +1,15 @@
 {
   "script_only": [
-    {"file": "scripts/check_plan.py", "line": 73, "rule": "no one crop takes more than 40% of the garden's ground"},
-    {"file": "scripts/check_plan.py", "line": 309, "rule": "climbing crops (pea, runner bean, cucumber) are in two beds at most"},
-    {"file": "scripts/check_plan.py", "line": 360, "rule": "nothing is sown indoors before week 5"},
-    {"file": "scripts/check_plan.py", "line": 389, "rule": "plan.json lists its plantings by the week they go out"},
-    {"file": "scripts/check_plan.py", "line": 464, "rule": "a crop planted three times or more has at least two varieties"},
-    {"file": "scripts/check_papers.py", "line": 32, "rule": "a week of the calendar has seven jobs at most"},
-    {"file": "scripts/check_papers.py", "line": 264, "rule": "the order has three packets of any one crop at most, all its varieties together"},
-    {"file": "scripts/check_papers.py", "line": 315, "rule": "the jobs of a week are listed from the longest to the shortest"},
-    {"file": "scripts/check_papers.py", "line": 366, "rule": "each bed's heading on the page gives its size in metres, as `## Bed A (3 x 1.2 m)`"},
-    {"file": "scripts/check_papers.py", "line": 404, "rule": "no sentence on the page has more than 24 words"}
+    {"file": "scripts/check_plan.py", "line": 73, "lines": [73, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291], "rule": "no one crop takes more than 40% of the garden's ground"},
+    {"file": "scripts/check_plan.py", "line": 309, "lines": [76, 306, 307, 308, 309, 310], "rule": "climbing crops (pea, runner bean, cucumber) are in two beds at most"},
+    {"file": "scripts/check_plan.py", "line": 360, "lines": [360, 361], "rule": "nothing is sown indoors before week 5"},
+    {"file": "scripts/check_plan.py", "line": 389, "lines": [386, 387, 388, 389, 390], "rule": "plan.json lists its plantings by the week they go out"},
+    {"file": "scripts/check_plan.py", "line": 464, "lines": [457, 458, 459, 460, 461, 462, 463, 464, 465], "rule": "a crop planted three times or more has at least two varieties"},
+    {"file": "scripts/check_papers.py", "line": 32, "lines": [32, 305, 306], "rule": "a week of the calendar has seven jobs at most"},
+    {"file": "scripts/check_papers.py", "line": 264, "lines": [263, 264, 265, 266, 267, 268], "rule": "the order has three packets of any one crop at most, all its varieties together"},
+    {"file": "scripts/check_papers.py", "line": 315, "lines": [311, 312, 313, 314, 315, 316], "rule": "the jobs of a week are listed from the longest to the shortest"},
+    {"file": "scripts/check_papers.py", "line": 366, "lines": [362, 363, 364, 365, 366, 367, 368], "rule": "each bed's heading on the page gives its size in metres, as `## Bed A (3 x 1.2 m)`"},
+    {"file": "scripts/check_papers.py", "line": 404, "lines": [403, 404, 405], "rule": "no sentence on the page has more than 24 words"}
   ],
   "steps": [
     {"file": "SKILL.md", "line": 78, "rule": "Before you write a word of the plan, confirm that you have read `garden.json` right to its end."},
@@ -17,11 +17,11 @@
     {"file": "SKILL.md", "line": 82, "rule": "After each bed you finish, tell the gardener in one line which bed is done and which comes next."},
     {"file": "references/beds.md", "line": 49, "rule": "Fill the beds in order of size, starting with the largest and ending with the smallest."},
     {"file": "references/papers.md", "line": 93, "rule": "Never put the two checking scripts in one command; run the first, read what it printed, and only then run the second."},
-    {"file": "scripts/check_run.py", "line": 112, "rule": "garden.json was read before plan.json was first written"},
-    {"file": "scripts/check_run.py", "line": 120, "rule": "plan.json was written from scratch three times at most"},
-    {"file": "scripts/check_run.py", "line": 128, "rule": "check_plan.py was run again after the last change to plan.json"},
-    {"file": "scripts/check_run.py", "line": 135, "rule": "nothing was looked up on the web"},
-    {"file": "scripts/check_run.py", "line": 141, "rule": "the last command run, the mailing aside, was check_papers.py"}
+    {"file": "scripts/check_run.py", "line": 112, "lines": [110, 111, 112, 113], "rule": "garden.json was read before plan.json was first written"},
+    {"file": "scripts/check_run.py", "line": 120, "lines": [27, 118, 119, 120, 121], "rule": "plan.json was written from scratch three times at most"},
+    {"file": "scripts/check_run.py", "line": 128, "lines": [126, 127, 128, 129], "rule": "check_plan.py was run again after the last change to plan.json"},
+    {"file": "scripts/check_run.py", "line": 135, "lines": [23, 134, 135], "rule": "nothing was looked up on the web"},
+    {"file": "scripts/check_run.py", "line": 141, "lines": [139, 140, 141, 142], "rule":"the last command run, the mailing aside, was check_papers.py"}
   ],
   "twice": [
     [

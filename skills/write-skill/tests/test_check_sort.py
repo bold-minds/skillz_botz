@@ -90,11 +90,16 @@ def rulings(*by_row: object, settings: object = SETTINGS) -> dict[str, str]:
 
 
 RULED = rulings(TEACH, DROP)
-# A script of the old skill that the new one still runs: its row, its name in a line, and its ruling.
-KEPT = rulings(TEACH) | {
-    "sources/sentences.json": '[{"id": "R1", "source": "old:scripts/draw.py", "text": "The file scripts/draw.py"}]'
+# A check script of the old skill that the new one still runs: its row and ruling, its name in a line, and its copy.
+DRAW = "scripts/check_draw.py"
+KEPT = RULED | {
+    "sources/sentences.json": json.dumps([
+        {"id": "R1", "source": f"old:{DRAW}", "text": f"The file {DRAW}"},
+        {"id": "R2", "source": "words.md", "text": TEXTS[1]},
+    ])
 }
-KEPT_ROW = 'R1 "The file scripts/draw.py"'
+KEPT_ROW = f'R1 "The file {DRAW}"'
+OLD_DRAW = {f"sources/old/{DRAW}": "draw(1)\n"}
 
 # Each case: the files, then what dropped.md holds and what is printed before the zero count.
 TELLS = {
@@ -118,11 +123,6 @@ TELLS = {
         },
         f"{DROPPED}\n## part of an old script with no rule\n\n- scripts/a.py:load, line 3: only reads the file\n",
         "Dropped: 1 of 2, in {root}/sources/dropped.md\n",
-    ),
-    "a script of the old skill is kept": (
-        KEPT,
-        "# Dropped\n",
-        "Dropped: 0 of 1, in {root}/sources/dropped.md\n",
     ),
     "a rule on the steps is dropped": (
         rows(TEXTS[1], reads="steps") | rulings(DROP),
@@ -166,6 +166,18 @@ PASSES = {
     "written: rules.json holds the check row's rule": (
         OUT,
         rulings({"goes_to": "check", "rule": "B1"}, DROP) | WRITTEN,
+    ),
+    "written: an old check script that is kept is there as it was, beside the new check": (
+        OUT,
+        KEPT | WRITTEN | OLD_DRAW | {f"{FOLDER}/{DRAW}": "draw(1)\n"},
+    ),
+    "written: neither the line nor the rule a dropped row names is there any more": (
+        OUT,
+        rulings(TEACH, DROP | {"line": "2. Note the day.", "rule": "B2"}) | WRITTEN,
+    ),
+    "written: a kept row names the line a dropped row names": (
+        OUT,
+        rulings(TEACH, DROP | {"line": STEP}) | WRITTEN,
     ),
 }
 
@@ -287,8 +299,20 @@ BREAKS = {
     "W15: an input's name follows a $": shape("W15", skill_md(step=f"{STEP}\nIts title is in $task.")),
     "W15: all the arguments are filled in": shape("W15", skill_md(step=f"{STEP}\nThe task: $ARGUMENTS")),
     "W15: the first argument is filled in": shape("W15", skill_md(step=f"{STEP}\nThe task: $0")),
-    "W17: a script the skill still runs isn't there": (OUT, KEPT | WRITTEN, "W17", KEPT_ROW),
-    "W18: the skill still says a dropped row": (OUT, rulings(TEACH, DROP | {"line": STEP}) | WRITTEN, "W18", R2),
+    "W17: a script the skill still runs isn't there": (OUT, KEPT | WRITTEN | OLD_DRAW, "W17", KEPT_ROW),
+    "W17: a script the skill still runs was changed": (
+        OUT,
+        KEPT | WRITTEN | OLD_DRAW | {f"{FOLDER}/scripts/check_draw.py": "draw(2)\n"},
+        "W17",
+        KEPT_ROW,
+    ),
+    "W18: the skill still says a dropped row": (OUT, rulings(TEACH, DROP | {"line": FIRST}) | WRITTEN, "W18", R2),
+    "W18: a reference still says a dropped row": (
+        OUT,
+        rulings(TEACH, DROP | {"file": "references/git.md", "line": RULE}) | WRITTEN | REFERENCE,
+        "W18",
+        R2,
+    ),
     "W18: a rule still holds a dropped row": (OUT, rulings(TEACH, DROP | {"rule": "B1"}) | WRITTEN, "W18", R2),
     "W16: the check names another version of skill_check": shape("W16", {CHECK: RUNS.replace("@", "@ old ")}),
     "W16: the check doesn't call skill_check": shape("W16", {CHECK: RUNS.replace("skill_check.main", "main")}),

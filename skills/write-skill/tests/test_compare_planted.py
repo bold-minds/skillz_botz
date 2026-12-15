@@ -10,25 +10,8 @@ from pathlib import Path
 
 import compare_planted
 
-SCRIPT = """MOST = 9  # beds
-FEWEST = 2
-
-
-def count(beds):
-    if len(beds) < FEWEST:
-        return "too few"
-    if len(beds) > MOST:
-        return "too many"
-    return ""
-
-
-def names(beds):
-    for bed in beds:
-        if len(bed) > 12:
-            return "too long"
-    return ""
-"""
-BEDS = {"file": "check.py", "line": 8, "rule": "most beds"}
+# a script's rule: at most so many beds, the number on line 1, and the code that compares it on lines 8 and 9
+BEDS = {"file": "check.py", "line": 8, "lines": [1, 8, 9], "rule": "most beds"}
 
 
 def words(text: str) -> dict[str, object]:
@@ -89,27 +72,20 @@ BREAKS = {
     ),
     "the push is kept": ({"R6": TEACH}, "push"),
 }
-# Each case: the planted line, then the line Claude listed the rule at.
-FOUND = {
-    "at its own line": (8, 8),
-    "at its function's first line": (8, 5),
-    "at its function's last line": (8, 10),
-    "at a constant its function reads": (8, 1),
-    "in the function that reads its constant": (1, 8),
-}
+# Each case: what differs in the row Claude listed.
+FOUND = {"where the statement goes on": {"line": 9}, "at the constant that holds its value": {"line": 1}}
 LOST = {
-    "the constant beside its own is listed": (1, 2),
-    "a rule of another function is listed": (8, 16),
-    "a constant its function doesn't read is listed": (16, 1),
+    "another rule of the function is listed": {"line": 6},
+    "the constant beside its own is listed": {"line": 2},
+    "a rule of another script is listed at that line": {"source": "old:check_all.py:count"},
 }
 
 
-def run(root: Path, rulings: dict[str, dict[str, str]], planted: int = 8, listed: int = 8) -> tuple[int, str]:
-    """Write a run's files, its script's rule planted and listed at two lines; gives the exit code and the print."""
+def run(root: Path, rulings: dict[str, dict[str, str]], rule: dict[str, object] = RULE) -> tuple[int, str]:
+    """Write a run's files, with the row its script gave, and compare them; gives the exit code and the print."""
     files = {
-        "planted.json": json.dumps(PLANTED | {"script_only": [BEDS | {"line": planted}]}),
-        "sources/old/check.py": SCRIPT,
-        "sources/sentences.json": json.dumps([*ROWS, RULE | {"line": listed}]),
+        "planted.json": json.dumps(PLANTED),
+        "sources/sentences.json": json.dumps([*ROWS, rule]),
         "sources/rulings.json": json.dumps(rulings),
         "out/rules.json": '[{"id": "B1", "rule": "nine beds at most"}]',
     }
@@ -151,16 +127,16 @@ class TestMain(unittest.TestCase):
 
     def test_main_succeeds_with_a_rule_listed_elsewhere(self) -> None:
         """A script's rule is found wherever the script holds it."""
-        for name, (planted, listed) in FOUND.items():
+        for name, listed in FOUND.items():
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 # Arrange
-                lines = told(RULINGS).replace("check.py:8", f"check.py:{planted}")
+                rule = RULE | listed
 
                 # Act
-                result = run(Path(folder), RULINGS, planted, listed)
+                result = run(Path(folder), RULINGS, rule)
 
                 # Assert
-                self.assertEqual(result, (0, f"{lines}FAILS: 0\n"))
+                self.assertEqual(result, (0, f"{told(RULINGS)}FAILS: 0\n"))
 
     def test_main_fails(self) -> None:
         """A planted rule that went elsewhere prints FAIL."""
@@ -177,14 +153,13 @@ class TestMain(unittest.TestCase):
 
     def test_main_fails_with_a_lost_rule(self) -> None:
         """A script's rule that was never listed isn't taken for the one beside it."""
-        for name, (planted, listed) in LOST.items():
+        for name, listed in LOST.items():
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 # Arrange
                 lines = told(RULINGS, "script_only").replace("R7 check: at most 9 beds => nine beds at most", "no row")
-                lines = lines.replace("check.py:8", f"check.py:{planted}")
 
                 # Act
-                result = run(Path(folder), RULINGS, planted, listed)
+                result = run(Path(folder), RULINGS, RULE | listed)
 
                 # Assert
                 self.assertEqual(result, (1, f"{lines}FAILS: 1\n"))

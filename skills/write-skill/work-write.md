@@ -7,10 +7,10 @@ When no ruling has a `line` or a `rule`, nothing is written yet: write every fil
 When some have one, `{out}` holds what they say. Leave that as it is, and write only what has changed:
 
 - A `teach` or `check` ruling without its `line` or `rule` is new: write its row, in place of what it replaces. When the skill says it already, only note where, as step 6 says.
-- A `drop` ruling with a `line` or a `rule` was kept before: take that out of the skill, unless another row still needs it, then out of the ruling.
+- A `drop` ruling with a `line` or a `rule` was kept before: take that line or rule out of the skill, unless a kept row's ruling names the same one. Leave the ruling as it is.
 
 1. Run `cat {skill}/references/skill.md` and follow every rule it prints in all you write.
-2. Unless the skill only starts a workflow, write `{out}/rules.json` and `{out}/scripts/check_<output>.py`, named for what the skill makes:
+2. Unless the skill only starts a workflow, write `{out}/rules.json` and `{out}/scripts/check_<output>.py`, named for what the skill makes, and unlike any old file it keeps:
    - `rules.json` gives each rule an id, its wording and its fix, as `{skill}/rules.json` does: a rule for each `check` row, for each check of an old `rules.json` whose row is `check`, for the part of a `teach` row that a script can decide, and one that the reply is the output as `## Out` gives it. A skill that writes files gets two more: each file the reply names is there and can be read; and `open-<output>.json` holds exactly the reply's questions, in its form, and isn't there when it has none.
    - The script holds only what its own rules decide. The library it runs on, `skill_check`, reads the rules, the inputs, the reply and the hook, and prints; its source is `{skill}/../../skill_check/src/skill_check/check.py`. It has this form, with any more packages it needs, `chmod +x`, and the copyright line the repo's other scripts have, when they have one:
 

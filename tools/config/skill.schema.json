@@ -47,7 +47,7 @@
           "pattern": "\\.md$"
         },
         "retry": {
-          "description": "How many rounds of fixing may leave the script's `FAILS: <n>` no lower before the run stops; one without it",
+          "description": "How many rounds of fixing may leave the script's `FAILS: <n>` no lower before the run stops, counted anew at each new low; one without it",
           "type": "integer",
           "minimum": 1
         }

@@ -17,13 +17,15 @@ Skills for writing skills.
 - `sources`: `job.md`, what the skill does and when it is used, and the owner's words about it in any other `.md` file. It sits outside the skill's folder.
 - `out`: the skill's folder in its plugin, `<plugin>/skills/<name>`, where its hook finds its check. To revise a skill, give the folder that holds it. The skill is rewritten in place, even when the run then fails, so keep it in git.
 
-`tools/call_skill.py` runs the steps of `skills/write-skill/skill.json` in order, printing each line as it happens. Scripts decide what is done; Claude does only the two judgment steps.
+`tools/call_skill.py` runs the steps of `skills/write-skill/skill.json` in order, printing each line as it happens. Scripts decide what is done; Claude does only the three judgment steps.
 
 1. `tools/list_rules.py` lists every sentence of the sources and the old skill as a row.
 2. Claude rules each row `teach`, `check` or `drop`; a dropped row, or a dropped action in a kept one, gets a question with a pick (`work-sort.md`). It also settles the skill's model and effort, and asks when no words give them.
 3. `scripts/check_sort.py` fails a row with no ruling, a drop with no question, or no model and effort. Claude fixes what it prints.
 4. Claude writes the skill by the rules in `references/skill.md`, what makes a good skill: `SKILL.md`, a reference file for each area of the work, and a check script with its `rules.json` (`work-write.md`). The script starts as a copy of `scripts/blank.py`, which already reads the reply and the hook and prints what breaks; Claude writes only what its rules decide.
 5. `scripts/check_sort.py --written` holds the written skill to the rulings and to its shape. `skills/write-skill/rules.json` lists every rule it fails, with its fix. Claude fixes what it prints.
+6. Claude writes the check's unit tests (`work-tests.md`): a copy of `scripts/blank_tests.py`, which already runs each case as a reply and as the hook, with replies that must pass and, for every rule, replies that must fail. Where a test shows the check doesn't do what its rule says, Claude fixes the check.
+7. `scripts/check_tests.py` runs those tests, and fails a check with no tests, tests that fail, and a rule no case breaks. Claude fixes what it prints. Then `scripts/check_sort.py --written` runs once more, since the check may have changed.
 
 The run ends with the questions, then `call-skill: success` or the step it failed at. To overturn a ruling, change it in `sources/rulings.json`, or say so in the owner's words, and run again.
 

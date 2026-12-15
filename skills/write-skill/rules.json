@@ -18,5 +18,9 @@
   {"id": "W13", "rule": "`## In` is a table headed `Input` and `What it must hold`, with a row for each of `arguments`, in order, its name in backticks, and no other", "fix": "write the table with those two heads and one row an input"},
   {"id": "W14", "rule": "the last step of `## Act` runs the skill's check", "fix": "end `## Act` with the step that runs the check on the reply"},
   {"id": "W15", "rule": "SKILL.md holds no `$ARGUMENTS`, `$` with a number, or `$` with an input's name, which Claude Code would fill in", "fix": "say the input's name in backticks, without the `$`; write a price as `\\$5`"},
-  {"id": "W16", "rule": "the skill's check ends with `blank.py`'s shared part, word for word, and its own part is filled in", "fix": "start again from a copy of `scripts/blank.py`, write what is above its marker, and leave all from the marker down as it is"}
+  {"id": "W16", "rule": "the skill's check ends with `blank.py`'s shared part, word for word, and its own part is filled in", "fix": "start again from a copy of `scripts/blank.py`, write what is above its marker, and leave all from the marker down as it is"},
+  {"id": "T1", "rule": "the skill's check has its unit tests in `tests/test_check_<output>.py`", "fix": "copy `scripts/blank_tests.py` there and fill in its tables"},
+  {"id": "T2", "rule": "a case in the tests' `FAILS` expects this rule of the skill's rules.json", "fix": "add a case that breaks the rule, for each way its wording can be broken"},
+  {"id": "T3", "rule": "the skill's tests pass, run with the packages its check pins", "fix": "go by each rule's wording: fix the check where it doesn't do what the rule says, and the case where it expects what no rule says"},
+  {"id": "T4", "rule": "the tests end with `blank_tests.py`'s shared part, word for word, and `SUCCEEDS` has cases", "fix": "start again from a copy of `scripts/blank_tests.py`, fill in both tables, and leave all from the marker down as it is"}
 ]

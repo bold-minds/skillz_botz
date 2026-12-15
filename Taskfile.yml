@@ -44,6 +44,7 @@ tasks:
 
   coverage:
     desc: "Line and branch coverage of the tools and the skills' scripts by their unit tests, at least COVERAGE_MIN percent"
+    # blank_tests.py is left out: its tests run it as a copy, in a process of its own, where coverage can't see it
     cmds:
       - |
         rm -f .coverage
@@ -53,7 +54,7 @@ tasks:
         for d in skills/*/; do
           [ -d "${d}tests" ] || continue
           uv run --no-project --python {{.PYTHON}} --with coverage=={{.COVERAGE_VERSION}} {{.TOOLS_WITH}} \
-            python -m coverage run --append --branch --source "${d}scripts" -m unittest discover -s "${d}tests" -q || exit 1
+            python -m coverage run --append --branch --source "${d}scripts" --omit "*/blank_tests.py" -m unittest discover -s "${d}tests" -q || exit 1
         done
         uv run --no-project --python {{.PYTHON}} --with coverage=={{.COVERAGE_VERSION}} \
           python -m coverage report --show-missing --fail-under {{.COVERAGE_MIN}}

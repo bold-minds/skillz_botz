@@ -2,7 +2,7 @@
 # Copyright 2026 Bold Minds
 # /// script
 # requires-python = "==3.14.*"
-# dependencies = []
+# dependencies = ["pyyaml==6.0.3"]
 # ///
 """Check WHAT THE SKILL MAKES, as the skill's `## Out` says it.
 
@@ -21,13 +21,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-RULES = {
-    rule["id"]: rule
-    for rule in json.loads((Path(__file__).resolve().parents[1] / "rules.json").read_text(encoding="utf-8"))
-}
-
-
-INPUTS: tuple[str, ...] = ()  # the names in the skill's `arguments`
+import yaml
 
 
 def broken(output: list[str], asks: list[str], inputs: dict[str, str]) -> list[tuple[str, object]]:
@@ -43,6 +37,9 @@ def broken(output: list[str], asks: list[str], inputs: dict[str, str]) -> list[t
 
 # ---- The same in every skill's check. ----
 
+SKILL = Path(__file__).resolve().parents[1]
+RULES = {rule["id"]: rule for rule in json.loads((SKILL / "rules.json").read_text(encoding="utf-8"))}
+INPUTS = yaml.safe_load((SKILL / "SKILL.md").read_text(encoding="utf-8").split("---\n", 2)[1])["arguments"]
 ASK = re.compile(r"Missing: [^:]+: \S.*|Q\d+: .+ Pick: \S.*")
 TOOK = re.compile(r"Took: .+ Why: \S.*")  # a default the skill took, beside its output
 
@@ -81,7 +78,8 @@ def main(argv: list[str]) -> int:
     if argv == ["--hook"]:
         return hook(json.load(sys.stdin))
     given = dict(pair.partition("=")[::2] for pair in argv[1:])
-    if not argv or not Path(argv[0]).is_file() or not given.keys() <= set(INPUTS):
+    unusable = [pair for pair in argv[1:] if "=" not in pair or pair.partition("=")[0] not in INPUTS]
+    if not argv or not Path(argv[0]).is_file() or unusable:
         sys.stdout.write(f"give a reply file, then <input>=<value> for any of: {', '.join(INPUTS) or 'none'}\n")
         return 1
     inputs = {name: value for name, value in given.items() if value}

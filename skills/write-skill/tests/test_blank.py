@@ -59,7 +59,7 @@ MISTYPED = {
     "no reply file": [],
     "a reply file that isn't there": ["gone.md"],
     "an input the skill doesn't take": [__file__, "tsk=gone.md"],
-    "an input with no =": [__file__, "task gone.md"],
+    "an input with no =": [__file__, "task"],
 }
 
 BROKEN = {"last_assistant_message": "bad"}

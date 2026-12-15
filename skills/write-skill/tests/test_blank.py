@@ -22,7 +22,7 @@ RULES = {
 }
 BAD = "B1 the reply: the reply is `good`. Fix: reply `good`"
 GONE = "B2 gone.md: `sources` is there. Fix: name a file that is there"
-AGAIN = "Reply again as `## Out` says."
+AGAIN = "Reply again as `## Out` says, and with nothing else."
 ASKS = "Q1: Which type? Pick: feat"
 
 

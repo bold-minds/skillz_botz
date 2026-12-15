@@ -68,7 +68,7 @@ def hook(given: dict[str, Any]) -> int:
     lines = check(given.get("last_assistant_message") or "", {})
     if not lines:
         return 0
-    told = "\n".join([*lines, f"FAILS: {len(lines)}", "Reply again as `## Out` says."]) + "\n"
+    told = "\n".join([*lines, f"FAILS: {len(lines)}", "Reply again as `## Out` says, and with nothing else."]) + "\n"
     sys.stdout.write(told)  # with nothing on stdout, some words on stderr read as a missing script
     sys.stderr.write(told)
     return 2

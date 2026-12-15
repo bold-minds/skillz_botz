@@ -25,6 +25,7 @@ Prints each line as it happens: a line per step and per fix, with each script's 
 
 import argparse
 import json
+import os
 import re
 import shlex
 import shutil
@@ -146,7 +147,15 @@ def run_claude(run: Run, work: str, fix: str = "") -> tuple[bool, str]:
     args += ["--permission-mode", DEFAULTS["permission_mode"], "--allowedTools", *DEFAULTS["allowed_tools"]]
     # claude is the resolved binary; the arguments are built here from skill.json and run.json
     proc = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true]
-        args, input=prompt, capture_output=True, text=True, errors="replace", cwd=run.cwd, check=False
+        args,
+        input=prompt,
+        capture_output=True,
+        text=True,
+        errors="replace",
+        cwd=run.cwd,
+        check=False,
+        # a command that times out ends there; sent to the background, it would hold the finished step up for minutes
+        env=os.environ | {"CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1"},
     )
     try:
         reply = json.loads(proc.stdout)

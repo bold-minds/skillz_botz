@@ -1,0 +1,3 @@
+{
+  "skill_check": "skill-check @ git+https://github.com/bold-minds/skillz_botz@fd8eb7eb60f6a263e39c7fb449512266c0c15de9#subdirectory=skill_check"
+}

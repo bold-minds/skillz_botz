@@ -12,9 +12,12 @@ from pathlib import Path
 
 from tools import call_skill
 
-# A stand-in claude. It logs the prompt, marks a resumed call as a fix, and replies with the settings it was given.
+# A stand-in claude. It stops unless background commands are off, logs the prompt, marks a resumed call as a fix, and
+# replies with the settings it was given.
 CLAUDE = f"""#!{sys.executable}
-import json, pathlib, sys
+import json, os, pathlib, sys
+if os.environ.get("CLAUDE_CODE_DISABLE_BACKGROUND_TASKS") != "1":
+    sys.exit("background commands are on")
 args, here = sys.argv[1:], pathlib.Path(__file__).parent
 value = lambda flag: args[args.index(flag) + 1] if flag in args else ""
 with (here / "prompts").open("a") as log:

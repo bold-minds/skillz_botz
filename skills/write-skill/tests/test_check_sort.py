@@ -58,10 +58,15 @@ def skill_md(front: str = FRONT, headings: tuple[str, ...] = HEADINGS, **parts: 
     return {f"{FOLDER}/SKILL.md": "\n".join(["---", front, "---", "", *body, *steps, ""])}
 
 
-BLANK = (SKILL / "scripts" / "blank.py").read_text(encoding="utf-8")
-FILLED = BLANK.replace("raise NotImplementedError", "return []")  # a check whose own part is written
+LIBRARY = json.loads((SKILL / "library.json").read_text(encoding="utf-8"))["skill_check"]
+RUNS = f"""#!/usr/bin/env -S uv run --script
+# /// script
+# dependencies = ["{LIBRARY}"]
+# ///
+sys.exit(skill_check.main(__file__, broken))
+"""  # a check, as far as check_sort.py reads one
 UNCHECKED = skill_md() | {f"{FOLDER}/rules.json": '[{"id": "B1"}]'}  # a written skill with no check
-WRITTEN = UNCHECKED | {CHECK: FILLED}
+WRITTEN = UNCHECKED | {CHECK: RUNS}
 TEACH = {"goes_to": "teach", "line": STEP}
 ASKED = "Dropped the Tuesday sentence: it isn't about the work. Pick: leave it out"
 DROP = {"goes_to": "drop", "question": ASKED}
@@ -221,7 +226,7 @@ BREAKS = {
     ),
     "W11: the hook runs more than once": shape("W11", skill_md(FRONT.replace("\n          once: true", ""))),
     "W11: there is a second hook": shape("W11", skill_md(f"{FRONT}\n  PreToolUse: []")),
-    "W11: the check can't be run": shape("W11", {CHECK: FILLED.partition("\n")[2]}),
+    "W11: the check can't be run": shape("W11", {CHECK: RUNS.partition("\n")[2]}),
     "W12: there is no check": shape("W12", base=UNCHECKED),
     "W12: there are two checks": shape("W12", {f"{FOLDER}/scripts/check_slug.py": "#!/bin/sh\n"}),
     "W12: the workflow it starts isn't there": shape(
@@ -238,8 +243,8 @@ BREAKS = {
     "W15: an input's name follows a $": shape("W15", skill_md(step=f"{STEP}\nIts title is in $task.")),
     "W15: all the arguments are filled in": shape("W15", skill_md(step=f"{STEP}\nThe task: $ARGUMENTS")),
     "W15: the first argument is filled in": shape("W15", skill_md(step=f"{STEP}\nThe task: $0")),
-    "W16: the check's own part isn't filled in": shape("W16", {CHECK: BLANK}),
-    "W16: the shared part is changed": shape("W16", {CHECK: FILLED.replace("return 2", "return 1")}),
+    "W16: the check names another version of skill_check": shape("W16", {CHECK: RUNS.replace("@", "@ old ")}),
+    "W16: the check doesn't call skill_check": shape("W16", {CHECK: RUNS.replace("skill_check.main", "main")}),
     "W16: an old check was kept": shape("W16", {CHECK: "#!/usr/bin/env python3\nprint('OK')\n"}),
 }
 

@@ -1,5 +1,5 @@
 # Copyright 2026 Bold Minds
-"""Unit tests for scripts/blank.py, the part every written skill's check shares, with two rules filled in."""
+"""Unit tests for skill_check: a made-up skill's check with two rules, on a reply file and as a hook."""
 
 import contextlib
 import io
@@ -11,91 +11,94 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-SKILL = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(SKILL / "scripts"))
+import skill_check
 
-import blank  # ruff: ignore[module-import-not-at-top-of-file]: needs the path set above
-
-RULES = {
-    "B1": {"id": "B1", "rule": "the reply is `good`", "fix": "reply `good`"},
-    "B2": {"id": "B2", "rule": "`sources` is there", "fix": "name a file that is there"},
-}
+RULES = [
+    {"id": "B1", "rule": "the reply is `good`", "fix": "reply `good`"},
+    {"id": "B2", "rule": "`seen` is there", "fix": "name a file that is there"},
+]
 BAD = "B1 the reply: the reply is `good`. Fix: reply `good`"
-GONE = "B2 gone.md: `sources` is there. Fix: name a file that is there"
+GONE = "B2 gone.md: `seen` is there. Fix: name a file that is there"
 AGAIN = "Reply again as `## Out` says, and with nothing else."
 ASKS = "Q1: Which type? Pick: feat"
 
 
 def broken(output: list[str], asks: list[str], inputs: dict[str, str]) -> list[tuple[str, object]]:
-    """Stand in for a skill's own rules: the reply is `good`, unless it only asks, and the input `sources` is a file."""
-    found: list[tuple[str, object]] = []
+    """Find what a made-up skill's reply breaks: it is `good`, unless it only asks, and the input `seen` is a file.
+
+    On `crash` it gives a rule that rules.json doesn't hold.
+    """
+    found: list[tuple[str, object]] = [("B9", "the reply")] if output == ["crash"] else []
     if output != ["good"] and not (asks and not output):
         found.append(("B1", "the reply"))
-    if "sources" in inputs and not Path(inputs["sources"]).is_file():
-        found.append(("B2", inputs["sources"]))
+    if "seen" in inputs and not Path(inputs["seen"]).is_file():
+        found.append(("B2", inputs["seen"]))
     return found
 
 
-# Each case: the reply, then the inputs given. blank.py sits in write-skill, so the inputs it takes are write-skill's.
+# Each case: the reply, then the inputs given.
 PASSES = {
     "the output": ("good\n", []),
     "the output with a default it took": ("good\nTook: feat. Why: it is new.\n", []),
     "the output with a question": (f"good\n{ASKS}\n", []),
     "only a question": (f"{ASKS}\n", []),
     "only what is missing": ("Missing: task: a title\n", []),
-    "an input given as none is as if it weren't given": ("good\n", ["sources="]),
+    "an input given as none is as if it weren't given": ("good\n", ["seen="]),
 }
 # Each case: the reply, the inputs given, then the lines.
 BREAKS = {
     "a wrong output": ("bad\n", [], [BAD]),
     "an empty reply": ("", [], [BAD]),
     "a question with no pick counts as output": ("Q1: Which type?\n", [], [BAD]),
-    "a rule that needs an input": ("good\n", ["sources=gone.md"], [GONE]),
-    "two rules at once, a line each": ("bad\n", ["sources=gone.md"], [BAD, GONE]),
+    "a rule that needs an input": ("good\n", ["seen=gone.md"], [GONE]),
+    "two rules at once, a line each": ("bad\n", ["seen=gone.md"], [BAD, GONE]),
 }
-USAGE = "give a reply file, then <input>=<value> for any of: sources, out\n"
 # Each case: the command line.
 MISTYPED = {
     "no reply file": [],
     "a reply file that isn't there": ["gone.md"],
-    "an input the skill doesn't take": [__file__, "source=gone.md"],
-    "an input with no =": [__file__, "sources"],
+    "an input the skill doesn't take": [__file__, "saw=gone.md"],
+    "an input with no =": [__file__, "seen"],
 }
 
 BROKEN = {"last_assistant_message": "bad"}
-# Each case: the hook's input, then the exit code. Nothing is printed.
+# Each case: the hook's input.
 LETS_STOP = {
-    "a reply that passes": ({"last_assistant_message": "good"}, 0),
-    "a reply that only asks": ({"last_assistant_message": ASKS}, 0),
-    "a broken reply it sent back once already": (BROKEN | {"stop_hook_active": True}, 0),
-    "a broken reply while a subagent runs, keeping the hook": (
-        BROKEN | {"background_tasks": [{"type": "subagent"}]},
-        1,
-    ),
-    "a broken reply while its own check runs, keeping the hook": (
-        BROKEN | {"background_tasks": [{"type": "shell", "command": "scripts/blank.py reply.md"}]},
-        1,
-    ),
+    "a reply that passes": {"last_assistant_message": "good"},
+    "a reply that only asks": {"last_assistant_message": ASKS},
+    "a broken reply it sent back once already": BROKEN | {"stop_hook_active": True},
 }
-# Each case: the hook's input. It prints the lines and exits 2.
+STILL_RUNNING = {
+    "a subagent": BROKEN | {"background_tasks": [{"type": "subagent"}]},
+    "its own check": BROKEN | {"background_tasks": [{"type": "shell", "command": "scripts/check_word.py reply.md"}]},
+}
+# Each case: the hook's input, then the line it prints.
 SENDS_BACK = {
-    "a broken reply": BROKEN,
-    "a broken reply while some other command runs": BROKEN
-    | {"background_tasks": [{"type": "shell", "command": "npm run dev"}]},
+    "a broken reply": (BROKEN, BAD),
+    "a broken reply while some other command runs": (
+        BROKEN | {"background_tasks": [{"type": "shell", "command": "npm run dev"}]},
+        BAD,
+    ),
+    "a reply the skill's own rules crash on": (
+        {"last_assistant_message": "crash"},
+        "check_word.py stopped on this reply: KeyError('B9')",
+    ),
 }
 
 
 def run(argv: list[str], given: dict[str, Any] | None = None) -> tuple[int, str, str]:
-    """Run main() with the stand-in rules; gives the exit code and what it printed on each stream."""
+    """Run main() for the made-up skill; gives the exit code and what it printed on each stream."""
     out, err = io.StringIO(), io.StringIO()
     with (
-        mock.patch.object(blank, "broken", broken),
-        mock.patch.object(blank, "RULES", RULES),
+        tempfile.TemporaryDirectory() as folder,
+        mock.patch.object(sys, "argv", ["check_word.py", *argv]),
         mock.patch.object(sys, "stdin", io.StringIO(json.dumps(given))),
         contextlib.redirect_stdout(out),
         contextlib.redirect_stderr(err),
     ):
-        code = blank.main(argv)
+        (Path(folder) / "SKILL.md").write_text("---\nname: say-word\narguments: [task, seen]\n---\n", encoding="utf-8")
+        (Path(folder) / "rules.json").write_text(json.dumps(RULES), encoding="utf-8")
+        code = skill_check.main(f"{folder}/scripts/check_word.py", broken)
     return code, out.getvalue(), err.getvalue()
 
 
@@ -136,17 +139,17 @@ class TestMain(unittest.TestCase):
         for name, argv in MISTYPED.items():
             with self.subTest(name):
                 # Arrange
-                given = None
+                usage = "give a reply file, then <input>=<value> for any of: task, seen\n"
 
                 # Act
-                result = run(argv, given)
+                result = run(argv)
 
                 # Assert
-                self.assertEqual(result, (1, USAGE, ""))
+                self.assertEqual(result, (1, usage, ""))
 
     def test_main_succeeds_with_hook(self) -> None:
-        """A turn that may end prints nothing; the exit code says whether the hook stays."""
-        for name, (given, code) in LETS_STOP.items():
+        """A turn that may end prints nothing."""
+        for name, given in LETS_STOP.items():
             with self.subTest(name):
                 # Arrange
                 argv = ["--hook"]
@@ -155,14 +158,27 @@ class TestMain(unittest.TestCase):
                 result = run(argv, given)
 
                 # Assert
-                self.assertEqual(result, (code, "", ""))
+                self.assertEqual(result, (0, "", ""))
+
+    def test_main_fails_with_work_still_running(self) -> None:
+        """A turn that started work may end, and the exit code keeps the hook for the next one."""
+        for name, given in STILL_RUNNING.items():
+            with self.subTest(name):
+                # Arrange
+                argv = ["--hook"]
+
+                # Act
+                result = run(argv, given)
+
+                # Assert
+                self.assertEqual(result, (1, "", ""))
 
     def test_main_fails_with_hook(self) -> None:
         """A broken reply is sent back: the lines and what to do, on both streams."""
-        for name, given in SENDS_BACK.items():
+        for name, (given, line) in SENDS_BACK.items():
             with self.subTest(name):
                 # Arrange
-                told = f"{BAD}\nFAILS: 1\n{AGAIN}\n"
+                told = f"{line}\nFAILS: 1\n{AGAIN}\n"
 
                 # Act
                 result = run(["--hook"], given)

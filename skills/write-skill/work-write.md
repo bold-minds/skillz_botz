@@ -5,9 +5,32 @@ Write the skill in `{out}` from the rulings in `{sources}/rulings.json`; `{sourc
 1. Run `cat {skill}/references/skill.md` and follow every rule it prints in all you write.
 2. Unless the skill only starts a workflow, write `{out}/rules.json` and `{out}/scripts/check_<output>.py`, named for what the skill makes:
    - `rules.json` gives each rule an id, its wording and its fix, as `{skill}/rules.json` does: a rule for each `check` row, for each check of an old script whose row is `check`, for the part of a `teach` row that a script can decide, and one that the reply is the output as `## Out` gives it. A skill that writes files gets two more: each file the reply names is there and can be read; and `open-<output>.json` holds exactly the reply's questions, in its form, and isn't there when it has none.
-   - The script starts as a copy of `{skill}/scripts/blank.py`, made with `cp`, so it can be run. Write what stands above its marker: the first docstring, any more dependencies, and what `broken` decides, with the functions that needs; `SKILL` stays. Leave all from the marker down as it is: it reads the rules, the inputs' names, the reply and the hook, and prints. An old check is replaced by this one, never edited.
+   - The script holds only what its own rules decide. The library it runs on, `skill_check`, reads the rules, the inputs, the reply and the hook, and prints; its source is `{skill}/../../skill_check/src/skill_check/check.py`. An old check is replaced by this one, never edited. It has this form, with any more packages it needs, `chmod +x`, and the copyright line the repo's other scripts have, when they have one:
+
+     ```python
+     #!/usr/bin/env -S uv run --script
+     # /// script
+     # requires-python = "==3.14.*"
+     # dependencies = ["<skill_check, as {skill}/library.json gives it>"]
+     # ///
+     """Check <what the skill makes>, as the skill's `## Out` says it."""
+
+     import sys
+
+     import skill_check
+
+
+     def broken(output: list[str], asks: list[str], inputs: dict[str, str]) -> list[tuple[str, object]]:
+         """Find each rule the reply breaks: its id, and where."""
+
+
+     if __name__ == "__main__":
+         sys.exit(skill_check.main(__file__, broken))
+     ```
+
+   - In `broken`, `asks` is the reply's `Missing: <input>: <what>` and `Q<n>: <question> Pick: <pick>` lines, and `output` its other lines, a question with no pick among them, without blank lines, the spaces that end a line, and `Took: <what>. Why: <why>` lines. With no output and something in `asks`, the skill stopped to ask, so only a rule about what it asks can break. A rule that needs an input is left out when `inputs` doesn't give it, as in the hook. A file that isn't there or can't be read is a broken rule, never an exception.
    - A skill that writes JSON gets `{out}/<output>.schema.json`, and `broken` holds the file to it with `jsonschema`, so its own code decides only what a schema can't.
-   - Where a linter for the output already decides a rule, the script runs that linter for it, and a rule of its own says the linter is there, its fix what to install. Write your own code only for what no linter decides.
+   - Where a linter for the output already decides a rule, the script runs that linter for it, its output captured, and a rule of its own says the linter is there, its fix what to install. Write your own code only for what no linter decides.
 3. Write each `{out}/references/<area>.md` a `teach` ruling names as its `file`, from those rows, and the `check` rows of its area, and only what they say: a title, then the rules. A rule gets an example only when its rows give one.
 4. Write `{out}/SKILL.md`. It says every `teach` row that names no `file`; beyond those rows it holds only what `references/skill.md` and this step ask for:
    - Frontmatter, its `model` and `effort` as `settings` in `{sources}/rulings.json` gives them, a title, then `## In`, `## Out`, `## Think` when there is something to ask, and `## Act`, in that order, and no other section.

@@ -23,6 +23,8 @@ from typing import Any
 
 import yaml
 
+SKILL = Path(__file__).resolve().parents[1]  # the skill's folder, where its other files are
+
 
 def broken(output: list[str], asks: list[str], inputs: dict[str, str]) -> list[tuple[str, object]]:
     """Find each rule the reply breaks: its id, and where.
@@ -37,7 +39,6 @@ def broken(output: list[str], asks: list[str], inputs: dict[str, str]) -> list[t
 
 # ---- The same in every skill's check. ----
 
-SKILL = Path(__file__).resolve().parents[1]
 RULES = {rule["id"]: rule for rule in json.loads((SKILL / "rules.json").read_text(encoding="utf-8"))}
 INPUTS = yaml.safe_load((SKILL / "SKILL.md").read_text(encoding="utf-8").split("---\n", 2)[1])["arguments"]
 ASK = re.compile(r"Missing: [^:]+: \S.*|Q\d+: .+ Pick: \S.*")

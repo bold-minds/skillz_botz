@@ -18,48 +18,48 @@ import blank  # ruff: ignore[module-import-not-at-top-of-file]: needs the path s
 
 RULES = {
     "B1": {"id": "B1", "rule": "the reply is `good`", "fix": "reply `good`"},
-    "B2": {"id": "B2", "rule": "the task's file is there", "fix": "name a file that is there"},
+    "B2": {"id": "B2", "rule": "`sources` is there", "fix": "name a file that is there"},
 }
 BAD = "B1 the reply: the reply is `good`. Fix: reply `good`"
-GONE = "B2 gone.md: the task's file is there. Fix: name a file that is there"
+GONE = "B2 gone.md: `sources` is there. Fix: name a file that is there"
 AGAIN = "Reply again as `## Out` says."
 ASKS = "Q1: Which type? Pick: feat"
 
 
 def broken(output: list[str], asks: list[str], inputs: dict[str, str]) -> list[tuple[str, object]]:
-    """Stand in for a skill's own rules: the reply is `good`, unless it only asks, and the input `task` is a file."""
+    """Stand in for a skill's own rules: the reply is `good`, unless it only asks, and the input `sources` is a file."""
     found: list[tuple[str, object]] = []
     if output != ["good"] and not (asks and not output):
         found.append(("B1", "the reply"))
-    if "task" in inputs and not Path(inputs["task"]).is_file():
-        found.append(("B2", inputs["task"]))
+    if "sources" in inputs and not Path(inputs["sources"]).is_file():
+        found.append(("B2", inputs["sources"]))
     return found
 
 
-# Each case: the reply, then the inputs given.
+# Each case: the reply, then the inputs given. blank.py sits in write-skill, so the inputs it takes are write-skill's.
 PASSES = {
     "the output": ("good\n", []),
     "the output with a default it took": ("good\nTook: feat. Why: it is new.\n", []),
     "the output with a question": (f"good\n{ASKS}\n", []),
     "only a question": (f"{ASKS}\n", []),
     "only what is missing": ("Missing: task: a title\n", []),
-    "an input given as none is as if it weren't given": ("good\n", ["task="]),
+    "an input given as none is as if it weren't given": ("good\n", ["sources="]),
 }
 # Each case: the reply, the inputs given, then the lines.
 BREAKS = {
     "a wrong output": ("bad\n", [], [BAD]),
     "an empty reply": ("", [], [BAD]),
     "a question with no pick counts as output": ("Q1: Which type?\n", [], [BAD]),
-    "a rule that needs an input": ("good\n", ["task=gone.md"], [GONE]),
-    "two rules at once, a line each": ("bad\n", ["task=gone.md"], [BAD, GONE]),
+    "a rule that needs an input": ("good\n", ["sources=gone.md"], [GONE]),
+    "two rules at once, a line each": ("bad\n", ["sources=gone.md"], [BAD, GONE]),
 }
-USAGE = "give a reply file, then <input>=<value> for any of: task, out\n"
+USAGE = "give a reply file, then <input>=<value> for any of: sources, out\n"
 # Each case: the command line.
 MISTYPED = {
     "no reply file": [],
     "a reply file that isn't there": ["gone.md"],
-    "an input the skill doesn't take": [__file__, "tsk=gone.md"],
-    "an input with no =": [__file__, "task"],
+    "an input the skill doesn't take": [__file__, "source=gone.md"],
+    "an input with no =": [__file__, "sources"],
 }
 
 BROKEN = {"last_assistant_message": "bad"}
@@ -91,7 +91,6 @@ def run(argv: list[str], given: dict[str, Any] | None = None) -> tuple[int, str,
     with (
         mock.patch.object(blank, "broken", broken),
         mock.patch.object(blank, "RULES", RULES),
-        mock.patch.object(blank, "INPUTS", ("task", "out")),
         mock.patch.object(sys, "stdin", io.StringIO(json.dumps(given))),
         contextlib.redirect_stdout(out),
         contextlib.redirect_stderr(err),

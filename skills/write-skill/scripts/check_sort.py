@@ -2,31 +2,33 @@
 # Copyright 2026 Bold Minds
 # /// script
 # requires-python = "==3.14.*"
-# dependencies = ["markdown-it-py==4.3.0"]
+# dependencies = ["markdown-it-py==4.3.0", "pyyaml==6.0.3"]
 # ///
 """Check write-skill's rulings and, with --written, the skill written from them.
 
-Usage (the first line runs it through uv, which fetches the pinned Python and markdown-it-py):
-    check_sort.py <sources>                    every row has a ruling
+Usage (the first line runs it through uv, which fetches the pinned Python and packages):
+    check_sort.py <sources>                    every row has a ruling, and the settings are there
     check_sort.py <sources> --written <out>    that, and the written skill holds what the rulings point at:
                                                a teach row's line in the file its ruling names, else SKILL.md,
                                                a check row's rule in rules.json, each reference named in SKILL.md,
-                                               and SKILL.md's name, description, title, sections, Think
-                                               questions and first step
+                                               and SKILL.md's frontmatter, hook, title and sections
 
 <sources>/sentences.json holds the rows, as tools/list_rules.py listed them, and <sources>/rulings.json a ruling for
-each row's id; <out> is the skill's folder. Prints a line per broken rule, `<rule> <where>: <what the rule says>.
-Fix: <its fix>`, both from rules.json. With none broken, prints each ruling's question as `Q<n>: <question>`.
-Then prints `FAILS: <n>`. Exits 0 at `FAILS: 0`, else 1.
+each row's id and, under `settings`, the skill's model and effort; <out> is the skill's folder, in its plugin. Prints
+a line per broken rule, `<rule> <where>: <what the rule says>. Fix: <its fix>`, both from rules.json. With none
+broken, prints each ruling's question as `Q<n>: <question>`, the settings' last. Then prints `FAILS: <n>`. Exits 0 at
+`FAILS: 0`, else 1.
 """
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
 from typing import Any
 
+import yaml
 from markdown_it import MarkdownIt
 
 RULES = {
@@ -37,10 +39,14 @@ GOES_TO = ("teach", "check", "drop")
 QUESTION = re.compile(r".+ Pick: \S.*")  # as tools/call_skill.py reads a question; one line, `.` stops at its end
 MARKDOWN = MarkdownIt("commonmark")
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---(?:\n|\Z)", re.DOTALL)
-QUOTES = " \"'"  # what may wrap a frontmatter value
 TOP = ("h1", "h2")  # the headings that shape a SKILL.md: its title and its sections
 # a SKILL.md's headings, with a Think section and without: its title, then its sections
 SHAPES = (["#", "## In", "## Out", "## Think", "## Act"], ["#", "## In", "## Out", "## Act"])
+INPUTS = ["Input", "What it must hold"]  # the heads of the table under `## In`
+STEP = re.compile(r"\d+\. ")
+# what every skill's check shares, from blank.py's marker down, and what stands where its own rules go
+MARKER, UNFILLED = "# ---- The same in every skill's check. ----", "raise NotImplementedError"
+SHARED = "".join((Path(__file__).with_name("blank.py")).read_text(encoding="utf-8").partition(MARKER)[1:])
 
 
 def fail(rule: str, where: object) -> str:
@@ -64,42 +70,94 @@ def lines_of(path: Path) -> set[str] | None:
         return None
 
 
-def misshapen(out: Path) -> list[str]:
-    """Hold a SKILL.md that can be read to the shape every skill has, a line per rule it breaks.
-
-    Those are a name that isn't the folder's, headings that aren't a title then the sections, no description, a Think
-    section that holds no question or a line that isn't one, and a first step of Act that doesn't name `## In`.
-    """
-    text = (out / "SKILL.md").read_text(encoding="utf-8")
+def split(text: str) -> tuple[dict[str, Any], str]:
+    """Split a SKILL.md into its frontmatter's fields, none when it isn't YAML, and what follows it."""
     front = FRONTMATTER.match(text)
-    fields = dict(line.split(":", 1) for line in front[1].splitlines() if ":" in line) if front else {}
-    lines = text[front.end() :].splitlines() if front else text.splitlines()
+    try:
+        fields = yaml.safe_load(front[1]) if front else {}
+    except yaml.YAMLError:
+        fields = {}
+    return fields if isinstance(fields, dict) else {}, text[front.end() :] if front else text
+
+
+def sections(body: str) -> tuple[list[str], dict[str, list[str]]]:
+    """Give a SKILL.md's title and section headings in order, the title as `#`, and the lines under each."""
+    lines = body.splitlines()
     heads = [head for head in MARKDOWN.parse("\n".join(lines)) if head.type == "heading_open" and head.tag in TOP]
     marks = ["#" if head.tag == "h1" else lines[head.map[0]].strip() for head in heads]
     ends = [*(head.map[0] for head in heads[1:]), len(lines)]
-    under = {  # each heading's lines that hold something
-        mark: [line.rstrip() for line in lines[head.map[1] : end] if line.strip()]
-        for mark, head, end in zip(marks, heads, ends, strict=True)
+    return (
+        marks,
+        {  # only the lines that hold something
+            mark: [line.rstrip() for line in lines[head.map[1] : end] if line.strip()]
+            for mark, head, end in zip(marks, heads, ends, strict=True)
+        },
+    )
+
+
+def misfit(out: Path, fields: dict[str, Any], act: list[str], settings: dict[str, Any]) -> dict[str, bool]:
+    """Hold what lets a skill be started by name and verify itself: its inputs, model, effort, check and hook.
+
+    A skill whose `metadata` names the workflow file it `starts`, there in its plugin, is held to none of it. A skill
+    without its one check isn't also told what is wrong with the check, its hook and its last step.
+    """
+    metadata = fields.get("metadata")
+    starts = metadata.get("starts") if isinstance(metadata, dict) else None
+    if starts and (out.parents[1] / str(starts)).is_file():
+        return {}
+    checks = list((out / "scripts").glob("check_*.py"))
+    check = checks[0] if len(checks) == 1 else None
+    code = check.read_text(encoding="utf-8") if check else ""
+    command = f'"${{CLAUDE_PLUGIN_ROOT}}"/skills/{out.name}/scripts/{check.name if check else ""} --hook'
+    hooks = {"Stop": [{"hooks": [{"type": "command", "command": command, "once": True}]}]}
+    last = "\n".join(act[max((number for number, line in enumerate(act) if STEP.match(line)), default=0) :])
+    return {
+        "W10": not isinstance(fields.get("arguments"), list)
+        or any(fields.get(name) != settings.get(name) for name in ("model", "effort")),
+        "W11": check is not None and not (fields.get("hooks") == hooks and os.access(check, os.X_OK)),
+        "W12": check is None,
+        "W14": check is not None and f"scripts/{check.name}" not in last,
+        "W16": check is not None and (not code.endswith(SHARED) or UNFILLED in code),
     }
-    think = under.get("## Think")
+
+
+def misshapen(out: Path, settings: dict[str, Any]) -> list[str]:
+    """Hold a SKILL.md that can be read to the shape every skill has, a line per rule it breaks."""
+    fields, body = split((out / "SKILL.md").read_text(encoding="utf-8"))
+    if not fields:
+        return [fail("W7", out / "SKILL.md")]  # every other rule on the frontmatter would break too
+    marks, under = sections(body)
+    think, act = under.get("## Think"), under.get("## Act", [])
+    arguments = fields.get("arguments")
+    names = [str(name) for name in arguments] if isinstance(arguments, list) else []
+    table = [[cell.strip() for cell in line.strip("|").split("|")] for line in under.get("## In", []) if line[0] == "|"]
+    filled = re.compile(rf"(?<!\\)\$(?:{'|'.join(['ARGUMENTS', r'\d+', *map(re.escape, names)])})\b")
     broken = {
-        "W5": fields.get("name", "").strip(QUOTES) != out.resolve().name,
+        "W5": fields.get("name") != out.name,
         "W6": marks not in SHAPES,
-        "W7": not fields.get("description", "").strip(QUOTES),
+        "W7": not fields.get("description"),
         "W8": think is not None and not (think and all(line.endswith("?") for line in think)),
-        "W9": "## In" not in "".join(under.get("## Act", [])[:1]),
-    }
+        "W9": "## In" not in "".join(act[:1]),
+        "W13": table[:1] != [INPUTS] or [row[0] for row in table[2:]] != [f"`{name}`" for name in names],
+        "W15": filled.search(body) is not None,
+    } | misfit(out, fields, act, settings)
     return [fail(rule, out / "SKILL.md") for rule, is_broken in broken.items() if is_broken]
 
 
 def unsorted(text: str, ruling: dict[str, Any]) -> str:
     """Find the sorting rule a row's ruling breaks: its id, or nothing when the ruling breaks none."""
-    goes_to, question = ruling.get("goes_to"), ruling.get("question")
-    if goes_to not in GOES_TO:
+    if ruling.get("goes_to") not in GOES_TO:
         return "S2"
-    needed = "question" in ruling or (goes_to == "drop" and not text.startswith("#"))
-    asked = isinstance(question, str) and QUESTION.fullmatch(question)
-    return "S3" if needed and not asked else ""
+    needed = ruling["goes_to"] == "drop" and not text.startswith("#")
+    return "S3" if not asks(ruling, needed=needed) else ""
+
+
+def asks(ruling: dict[str, Any], *, needed: bool = False) -> bool:
+    """Tell whether a ruling's question is one line that ends in a pick; with none, whether it needs none."""
+    question = ruling.get("question")
+    return (
+        isinstance(question, str) and QUESTION.fullmatch(question) is not None if "question" in ruling else not needed
+    )
 
 
 def named(row: dict[str, str]) -> str:
@@ -107,7 +165,7 @@ def named(row: dict[str, str]) -> str:
     return f"{row['id']} {json.dumps(row['text'], ensure_ascii=False)}"
 
 
-def unwritten(out: Path, ruled: list[tuple[dict[str, str], dict[str, Any]]]) -> list[str]:
+def unwritten(out: Path, ruled: list[tuple[dict[str, str], dict[str, Any]]], settings: dict[str, Any]) -> list[str]:
     """Hold the written skill to the rulings, each paired with its row.
 
     Gives a line when SKILL.md can't be read; else a line per teach row whose file doesn't hold its line, per check
@@ -128,7 +186,7 @@ def unwritten(out: Path, ruled: list[tuple[dict[str, str], dict[str, Any]]]) -> 
         elif ruling.get("goes_to") == "check" and ruling.get("rule") not in ids:
             fails.append(fail("W3", named(row)))
     unnamed = [file for file in sorted(references - {"SKILL.md"}) if not any(file in line for line in skill_md)]
-    return fails + [fail("W4", file) for file in unnamed] + misshapen(out)
+    return fails + [fail("W4", file) for file in unnamed] + misshapen(out, settings)
 
 
 def check(sources: Path, out: Path | None) -> tuple[list[str], list[str]]:
@@ -142,8 +200,11 @@ def check(sources: Path, out: Path | None) -> tuple[list[str], list[str]]:
             return [fail("S1", sources / name)], []
     ruled = [(row, ruling if isinstance(ruling := rulings.get(row["id"]), dict) else {}) for row in rows]
     fails = [fail(rule, named(row)) for row, ruling in ruled if (rule := unsorted(row["text"], ruling))]
-    fails += unwritten(out, ruled) if out else []
-    asked = [ruling["question"] for _, ruling in ruled if "question" in ruling]
+    settings = found if isinstance(found := rulings.get("settings"), dict) else {}
+    if not (settings.get("model") and settings.get("effort") and asks(settings)):
+        fails.append(fail("S7", sources / "rulings.json"))
+    fails += unwritten(out, ruled, settings) if out else []
+    asked = [ruling["question"] for ruling in [*(ruling for _, ruling in ruled), settings] if "question" in ruling]
     return fails, [f"Q{number}: {question}" for number, question in enumerate(asked, 1)]
 
 
@@ -153,7 +214,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("sources", type=Path, help="the folder holding sentences.json and rulings.json")
     parser.add_argument("--written", type=Path, metavar="OUT", help="the skill's folder, to check what was written too")
     args = parser.parse_args(argv)
-    fails, questions = check(args.sources, args.written)
+    fails, questions = check(args.sources, args.written.resolve() if args.written else None)
     sys.stdout.write("".join(f"{line}\n" for line in fails or questions) + f"FAILS: {len(fails)}\n")
     return int(bool(fails))
 

@@ -7,20 +7,22 @@ Skills for writing skills.
 - A skill's `SKILL.md` teaches how to do the work: the method, the judgment calls, which tool to use, and examples.
 - A rule that a script or linter can decide from the output is a check, and never a sentence in `SKILL.md`, except what the check holds the output to: `## Out` states it once, so the output comes out right the first time, and no step repeats it. Each check has a unit test, with a broken output for every rule that it must fail.
 - A skill makes one thing. An action that can't be undone, such as a push, a post or a merge, is a step of the workflow that calls the skill, after the skill's check passes.
+- A skill verifies itself. Its frontmatter names its inputs, model and effort, and a `Stop` hook runs its check when Claude says it is finished, so a check that was skipped still runs: a broken reply goes back to be fixed, once. The skill is started by name, as `/<plugin>:<skill> <input>=<value> ...`.
+- A skill replies in one of three ways: the output, `Missing:` lines for inputs it can't work without, or `Q<n>:` questions, each with a pick.
 
 ## write-skill
 
 `/write-skill` writes a skill, or revises one. It needs [uv](https://docs.astral.sh/uv/), and takes two folders:
 
 - `sources`: `job.md`, what the skill does and when it is used, and the owner's words about it in any other `.md` file. It sits outside the skill's folder.
-- `out`: the skill's folder. To revise a skill, give the folder that holds it. The skill is rewritten in place, even when the run then fails, so keep it in git.
+- `out`: the skill's folder in its plugin, `<plugin>/skills/<name>`, where its hook finds its check. To revise a skill, give the folder that holds it. The skill is rewritten in place, even when the run then fails, so keep it in git.
 
 `tools/call_skill.py` runs the steps of `skills/write-skill/skill.json` in order, printing each line as it happens. Scripts decide what is done; Claude does only the two judgment steps.
 
 1. `tools/list_rules.py` lists every sentence of the sources and the old skill as a row.
-2. Claude rules each row `teach`, `check` or `drop`; a dropped row, or a dropped action in a kept one, gets a question with a pick (`work-sort.md`).
-3. `scripts/check_sort.py` fails a row with no ruling, or a drop with no question. Claude fixes what it prints.
-4. Claude writes the skill by the rules in `references/skill.md`, what makes a good skill: `SKILL.md`, a reference file for each area of the work, and a check script with its `rules.json` (`work-write.md`).
+2. Claude rules each row `teach`, `check` or `drop`; a dropped row, or a dropped action in a kept one, gets a question with a pick (`work-sort.md`). It also settles the skill's model and effort, and asks when no words give them.
+3. `scripts/check_sort.py` fails a row with no ruling, a drop with no question, or no model and effort. Claude fixes what it prints.
+4. Claude writes the skill by the rules in `references/skill.md`, what makes a good skill: `SKILL.md`, a reference file for each area of the work, and a check script with its `rules.json` (`work-write.md`). The script starts as a copy of `scripts/blank.py`, which already reads the reply and the hook and prints what breaks; Claude writes only what its rules decide.
 5. `scripts/check_sort.py --written` holds the written skill to the rulings and to its shape. `skills/write-skill/rules.json` lists every rule it fails, with its fix. Claude fixes what it prints.
 
 The run ends with the questions, then `call-skill: success` or the step it failed at. To overturn a ruling, change it in `sources/rulings.json`, or say so in the owner's words, and run again.

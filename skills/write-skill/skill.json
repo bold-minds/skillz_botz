@@ -1,7 +1,7 @@
 {
   "inputs": [
     {"name": "sources", "must": "a folder holding job.md, what the skill does and when it is used, and the owner's words about it in any other .md file"},
-    {"name": "out", "must": "the skill's folder; to revise a skill, the folder that holds it"}
+    {"name": "out", "must": "the skill's folder in its plugin, <plugin>/skills/<name>; to revise a skill, the folder that holds it"}
   ],
   "steps": [
     {"type": "script", "cmd": "{skill}/../../tools/list_rules.py {sources} {out}"},

@@ -8,9 +8,9 @@ vars:
   RUFF_VERSION: 0.17.7      # ruff.toml's required-version
   COVERAGE_VERSION: 7.16.2
   COVERAGE_MIN: 80          # override on the command line: task validate COVERAGE_MIN=90
-  # the scripts' pinned dependencies, for their tests: tools/list_rules.py's and check_sort.py's, then
+  # the scripts' pinned dependencies, for their tests: tools/list_rules.py's and check_sort.py's, check_sort.py's own, then
   # tools/call_skill.py's
-  TOOLS_WITH: --with markdown-it-py==4.3.0 --with jsonschema==4.26.0
+  TOOLS_WITH: --with markdown-it-py==4.3.0 --with pyyaml==6.0.3 --with jsonschema==4.26.0
 
 tasks:
   validate:
@@ -59,16 +59,17 @@ tasks:
           python -m coverage report --show-missing --fail-under {{.COVERAGE_MIN}}
 
   e2e:
-    desc: "write-skill on each made-up case in its tests/e2e, with the real claude; the skills it writes land in .e2e/"
+    desc: "write-skill on each made-up case in its tests/e2e, with the real claude; each lands in a plugin of its own in .e2e/"
     cmds:
       - |
         rm -rf .e2e
         failed=0
         for c in skills/write-skill/tests/e2e/*/; do
           name=$(basename "$c")
-          mkdir -p ".e2e/$name"
+          mkdir -p ".e2e/$name/.claude-plugin"
           cp -r "$c". ".e2e/$name"
+          echo '{"name": "made"}' > ".e2e/$name/.claude-plugin/plugin.json"
           echo "e2e: $name"
-          tools/call_skill.py skills/write-skill "sources=.e2e/$name/sources" "out=.e2e/$name/$name" || failed=1
+          tools/call_skill.py skills/write-skill "sources=.e2e/$name/sources" "out=.e2e/$name/skills/$name" || failed=1
         done
         exit $failed

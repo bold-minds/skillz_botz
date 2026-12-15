@@ -20,6 +20,6 @@
   {"id": "W15", "rule": "SKILL.md holds no `$ARGUMENTS`, `$` with a number, or `$` with an input's name, which Claude Code would fill in", "fix": "say the input's name in backticks, without the `$`; write a price as `\\$5`"},
   {"id": "W16", "rule": "the skill's check runs on `skill_check`, at the version write-skill's library.json gives", "fix": "name `skill_check` in the check's `dependencies` as library.json does, and end the check with `sys.exit(skill_check.main(__file__, broken))`"},
   {"id": "T1", "rule": "the skill's check has its unit tests in `tests/test_check_<output>.py`", "fix": "write them there"},
-  {"id": "T2", "rule": "the tests run on `skill_check`, as a `testing.CheckTests`", "fix": "give the cases in a class that starts `class TestCheck(testing.CheckTests):`, as its `SUCCEEDS` and `FAILS`"},
+  {"id": "T2", "rule": "the tests run on `skill_check`, as a `testing.CheckTests`", "fix": "give the cases in a class that starts `class TestCheck(testing.CheckTests):`, as its `SUCCEEDS` and `FAILS`, as `work-tests.md` gives it"},
   {"id": "T3", "rule": "the skill's tests pass, run with the packages its check pins", "fix": "add the case that is missing; then go by each rule's wording: fix the check where it doesn't do what the rule says, and the case where it expects what no rule says"}
 ]

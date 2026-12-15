@@ -14,9 +14,10 @@ vars:
 
 tasks:
   validate:
-    desc: "Every check in order: lint, unit, coverage"
+    desc: "Every check in order: lint, library, unit, coverage"
     cmds:
       - task: lint
+      - task: library
       - task: unit
       - task: coverage
 
@@ -26,10 +27,20 @@ tasks:
       - uvx ruff@{{.RUFF_VERSION}} check .
       - uvx ruff@{{.RUFF_VERSION}} format --check .
 
+  library:
+    desc: "Written skills get skill_check as it is now: library.json's commit holds the same files"
+    cmds:
+      - |
+        pin=$(grep -oE '[0-9a-f]{40}' skills/write-skill/library.json)
+        git diff --exit-code --stat "$pin" -- skill_check/src skill_check/pyproject.toml \
+          || { echo "FAIL library: skill_check isn't as it was at $pin; commit it, then put that commit in library.json"; exit 1; }
+
   unit:
     desc: "The unit tests of skill_check, the tools, then each skill, skills/<name>/tests/test_*.py; a check script with no tests fails"
+    env:
+      PYTHONPATH: skill_check/src # the library as it is now, for every test, not the one a check's header names
     cmds:
-      - PYTHONPATH=skill_check/src uv run --no-project --python {{.PYTHON}} {{.TOOLS_WITH}} python -m unittest discover -s skill_check/tests
+      - uv run --no-project --python {{.PYTHON}} {{.TOOLS_WITH}} python -m unittest discover -s skill_check/tests
       - uv run --no-project --python {{.PYTHON}} {{.TOOLS_WITH}} python -m unittest discover -s tools/tests -t .
       - |
         missing=0
@@ -45,10 +56,12 @@ tasks:
 
   coverage:
     desc: "Line and branch coverage of skill_check, the tools and the skills' scripts by their unit tests, at least COVERAGE_MIN percent"
+    env:
+      PYTHONPATH: skill_check/src
     cmds:
       - |
         rm -f .coverage
-        PYTHONPATH=skill_check/src uv run --no-project --python {{.PYTHON}} --with coverage=={{.COVERAGE_VERSION}} {{.TOOLS_WITH}} \
+        uv run --no-project --python {{.PYTHON}} --with coverage=={{.COVERAGE_VERSION}} {{.TOOLS_WITH}} \
           python -m coverage run --append --branch --source skill_check/src -m unittest discover -s skill_check/tests -q || exit 1
         uv run --no-project --python {{.PYTHON}} --with coverage=={{.COVERAGE_VERSION}} {{.TOOLS_WITH}} \
           python -m coverage run --append --branch --source tools --omit "tools/tests/*" \

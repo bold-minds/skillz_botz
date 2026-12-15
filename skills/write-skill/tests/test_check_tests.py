@@ -74,7 +74,7 @@ UNPROVEN = {
     ),
     "a rule has no case": (
         UNTESTED | {TESTS: CASES.replace('"bad": Case("bad", breaks=[("B1", "reply")])', "")},
-        "a rule of rules.json has no case in FAILS",
+        "no case in FAILS breaks B1",
     ),
     "the tests aren't Python": (UNTESTED | {TESTS: f"{CASES}}}"}, "SyntaxError"),
 }
@@ -132,7 +132,7 @@ class TestMain(unittest.TestCase):
                 # Act
                 code, printed = run(root, files)
 
-                # Assert
+                # Assert: what unittest prints between the two holds timings and temporary paths
                 self.assertEqual((code, printed[: len(line)], printed[-9:]), (1, line, "FAILS: 1\n"))
                 self.assertIn(words, printed)
 

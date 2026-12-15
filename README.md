@@ -35,13 +35,14 @@ Each script's first lines say what it does and how to run it. The settings are i
 
 `skill_check/` is the Python library every written skill's check runs on. It holds what is the same in every skill: reading the reply, the inputs and the hook, printing what broke, and running the check's unit tests. What is about one skill's output, its rules and its examples, stays in the skill.
 
-A check names the library in its own first lines, at one commit of this repo, and uv fetches it from GitHub the first time it runs. A skill keeps its version until its check names another. To give written skills a change to the library, push it, then put its commit in `skills/write-skill/library.json`.
+A check names the library in its own first lines, at one commit of this repo, and uv fetches it from GitHub the first time it runs on a machine; after that it needs no network. Until it has been fetched, a hook with no network, or no git, can't check the reply. A skill keeps its version until its check names another. To change the library, commit the change, then put that commit in `skills/write-skill/library.json`; merge with a merge commit, so it stays in the history.
 
 ## Checks
 
 `task validate` runs the same checks as CI. You need [Task](https://taskfile.dev) and [uv](https://docs.astral.sh/uv/); uv fetches the pinned Python, ruff and coverage. Each step also runs alone:
 
 - `task lint`: ruff with every rule on, preview rules included (`ruff.toml`). The only rules off clash with another rule or with unittest, or cost more than they give, each with its reason beside it.
+- `task library`: the commit in `library.json` holds `skill_check` as it is now.
 - `task unit`: the unit tests of `skill_check`, the tools, `tools/tests/test_*.py`, then each skill, `skills/<name>/tests/test_*.py`. A skill with a check script and no tests fails.
 - `task coverage`: `skill_check`, the tools and the skills' scripts covered by their unit tests, lines and branches, at least 80%.
 

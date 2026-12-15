@@ -178,9 +178,10 @@ def unsorted(row: dict[str, Any], ruling: dict[str, Any]) -> str:
         return "S2"
     if row.get("reads") == "steps" and ruling["goes_to"] != "drop":
         return "S6"
-    if ruling.get("reason") == OLD_RULE and not row["source"].startswith("old:"):
+    dropped = ruling["goes_to"] == "drop"
+    if dropped and ruling.get("reason") == OLD_RULE and not row["source"].startswith("old:"):
         return "S9"
-    needed = ruling["goes_to"] == "drop" and not row["text"].startswith("#")
+    needed = dropped and not row["text"].startswith("#")
     return "S3" if not asks(ruling, needed=needed) or (needed and not ruling.get("reason")) else ""
 
 

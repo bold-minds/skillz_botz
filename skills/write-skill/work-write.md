@@ -1,6 +1,6 @@
 # Write the skill
 
-Write the skill in `{out}` from the rulings in `{sources}/rulings.json`; `{sources}/sentences.json` holds each row's text. Where a row of the old skill and the owner's words disagree, write what the owner's words say. Leave out any action a row's `question` says was dropped. A row whose ruling has `same_as` is said where the row it names is, in one line that holds what either adds.
+Write the skill in `{out}` from the rulings in `{sources}/rulings.json`; `{sources}/sentences.json` holds each row's text. Where a row of the old skill and the owner's words disagree, write what the owner's words say. Leave out any action a row's `question` says was dropped. A row whose ruling has `same_as` is said where the row it names is, in one line that holds every detail either gives.
 
 When no ruling has a `line` or a `rule`, nothing is written yet: write every file anew, from the rulings. What `{out}` holds then is the old skill, or a new one left half done; never edit it into the new one.
 

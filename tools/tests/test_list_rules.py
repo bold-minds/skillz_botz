@@ -194,6 +194,13 @@ TAKEN = {
         [KEEP],
         {"R2": {"goes_to": "check"}, "R1": SAID | GONE},
     ),
+    "a sentence that shared its rule goes once the rule is written again": (
+        {"R1": SAID | GONE, "R2": SAID},
+        RULES,
+        "Name it.\n",
+        [],
+        {"R2": SAID},
+    ),
     "a sentence that shares its line stays, and the line is written again for the other": (
         {"R1": LINE, "R2": LINE},
         STYLE,

@@ -17,5 +17,6 @@
   {"id": "W12", "rule": "the skill has exactly one `scripts/check_*.py`", "fix": "write the check, named for what the skill makes, and put every rule in it"},
   {"id": "W13", "rule": "`## In` is a table headed `Input` and `What it must hold`, with a row for each of `arguments`, in order, its name in backticks, and no other", "fix": "write the table with those two heads and one row an input"},
   {"id": "W14", "rule": "the last step of `## Act` runs the skill's check", "fix": "end `## Act` with the step that runs the check on the reply"},
-  {"id": "W15", "rule": "SKILL.md holds no `$ARGUMENTS`, `$` with a number, or `$` with an input's name, which Claude Code would fill in", "fix": "say the input's name in backticks, without the `$`"}
+  {"id": "W15", "rule": "SKILL.md holds no `$ARGUMENTS`, `$` with a number, or `$` with an input's name, which Claude Code would fill in", "fix": "say the input's name in backticks, without the `$`; write a price as `\\$5`"},
+  {"id": "W16", "rule": "the skill's check ends with `blank.py`'s shared part, word for word, and its own part is filled in", "fix": "start again from a copy of `scripts/blank.py`, write what is above its marker, and leave all from the marker down as it is"}
 ]

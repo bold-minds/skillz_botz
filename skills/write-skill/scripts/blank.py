@@ -27,12 +27,16 @@ RULES = {
 }
 
 
+INPUTS: tuple[str, ...] = ()  # the names in the skill's `arguments`
+
+
 def broken(output: list[str], asks: list[str], inputs: dict[str, str]) -> list[tuple[str, object]]:
     """Find each rule the reply breaks: its id, and where.
 
     `output` is the reply's lines that give the output, and `asks` its `Missing:` and `Q<n>:` lines. With no output and
     something in `asks`, the skill stopped to ask, so only a rule about what it asks can break. A rule that needs an
-    input is left out when `inputs` doesn't give it, as in a hook.
+    input is left out when `inputs` doesn't give it, as in a hook. A file that isn't there or can't be read is a broken
+    rule, never an exception: a hook that crashes lets the reply through.
     """
     raise NotImplementedError
 
@@ -76,7 +80,11 @@ def main(argv: list[str]) -> int:
     """Check a reply file, or with --hook the hook's input; gives the exit code."""
     if argv == ["--hook"]:
         return hook(json.load(sys.stdin))
-    inputs = {name: value for name, _, value in (pair.partition("=") for pair in argv[1:]) if value}
+    given = dict(pair.partition("=")[::2] for pair in argv[1:])
+    if not argv or not Path(argv[0]).is_file() or not given.keys() <= set(INPUTS):
+        sys.stdout.write(f"give a reply file, then <input>=<value> for any of: {', '.join(INPUTS) or 'none'}\n")
+        return 1
+    inputs = {name: value for name, value in given.items() if value}
     lines = check(Path(argv[0]).read_text(encoding="utf-8"), inputs)
     sys.stdout.write("".join(f"{line}\n" for line in lines) + f"FAILS: {len(lines)}\n")
     return int(bool(lines))

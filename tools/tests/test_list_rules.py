@@ -67,7 +67,7 @@ LISTED = {
         },
         [("R8", "job.md", "Name it."), ("R7", "job.md", "Keep it short.")],
     ),
-    "the settings are kept, and aren't counted as a ruling": (
+    "the settings are kept beside the rulings": (
         {JOB: "Name it.\n", "sources/rulings.json": '{"settings": {"model": "haiku", "effort": "low"}}'},
         [("R1", "job.md", "Name it.")],
     ),

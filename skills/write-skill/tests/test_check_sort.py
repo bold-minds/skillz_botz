@@ -58,8 +58,10 @@ def skill_md(front: str = FRONT, headings: tuple[str, ...] = HEADINGS, **parts: 
     return {f"{FOLDER}/SKILL.md": "\n".join(["---", front, "---", "", *body, *steps, ""])}
 
 
+BLANK = (SKILL / "scripts" / "blank.py").read_text(encoding="utf-8")
+FILLED = BLANK.replace("raise NotImplementedError", "return []")  # a check whose own part is written
 UNCHECKED = skill_md() | {f"{FOLDER}/rules.json": '[{"id": "B1"}]'}  # a written skill with no check
-WRITTEN = UNCHECKED | {CHECK: "#!/bin/sh\n"}
+WRITTEN = UNCHECKED | {CHECK: FILLED}
 TEACH = {"goes_to": "teach", "line": STEP}
 ASKED = "Dropped the Tuesday sentence: it isn't about the work. Pick: leave it out"
 DROP = {"goes_to": "drop", "question": ASKED}
@@ -102,6 +104,10 @@ PASSES = {
     "written: a SKILL.md may have no Think section": (
         OUT,
         RULED | WRITTEN | skill_md(headings=("# Name branch", "## In", "## Out", "## Act")),
+    ),
+    "written: a $ after a backslash is only a $": (
+        OUT,
+        RULED | WRITTEN | skill_md(step=f"{STEP}\nA price is \\$100."),
     ),
     "written: a skill may take no inputs": (
         OUT,
@@ -214,27 +220,36 @@ BREAKS = {
         "W11", skill_md(FRONT.replace('"${CLAUDE_PLUGIN_ROOT}"/skills/name-branch', "${CLAUDE_SKILL_DIR}"))
     ),
     "W11: the hook runs more than once": shape("W11", skill_md(FRONT.replace("\n          once: true", ""))),
+    "W11: there is a second hook": shape("W11", skill_md(f"{FRONT}\n  PreToolUse: []")),
+    "W11: the check can't be run": shape("W11", {CHECK: FILLED.partition("\n")[2]}),
     "W12: there is no check": shape("W12", base=UNCHECKED),
     "W12: there are two checks": shape("W12", {f"{FOLDER}/scripts/check_slug.py": "#!/bin/sh\n"}),
     "W12: the workflow it starts isn't there": shape(
         "W12", skill_md(f"{FRONT}\nmetadata: {{starts: workflows/name.py}}"), base=UNCHECKED
     ),
     "W13: In is a list": shape("W13", skill_md(table="- `task`: a title and a few lines.")),
+    "W13: the table has other heads": shape("W13", skill_md(table=TABLE.replace("What it must hold", "What"))),
+    "W13: the rows are in another order": shape(
+        "W13", skill_md(FRONT.replace("[task]", "[out, task]"), table=f"{TABLE}\n| `out` | A folder |")
+    ),
     "W13: an input has no row": shape("W13", skill_md(FRONT.replace("[task]", "[task, out]"))),
     "W13: a row isn't an input": shape("W13", skill_md(table=f"{TABLE}\n| `repo` | The repository |")),
     "W14: the last step doesn't run the check": shape("W14", skill_md(last=f"{LAST}\n4. Reply with the name.")),
     "W15: an input's name follows a $": shape("W15", skill_md(step=f"{STEP}\nIts title is in $task.")),
     "W15: all the arguments are filled in": shape("W15", skill_md(step=f"{STEP}\nThe task: $ARGUMENTS")),
     "W15: the first argument is filled in": shape("W15", skill_md(step=f"{STEP}\nThe task: $0")),
+    "W16: the check's own part isn't filled in": shape("W16", {CHECK: BLANK}),
+    "W16: the shared part is changed": shape("W16", {CHECK: FILLED.replace("return 2", "return 1")}),
+    "W16: an old check was kept": shape("W16", {CHECK: "#!/usr/bin/env python3\nprint('OK')\n"}),
 }
 
 
 def write(root: Path, files: dict[str, str]) -> None:
-    """Write a case's files under its folder, the check as a script that can be run."""
+    """Write a case's files under its folder; one that starts `#!` can be run."""
     for name, text in files.items():
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_text(text, encoding="utf-8")
-        (root / name).chmod(0o755)
+        (root / name).chmod(0o755 if text.startswith("#!") else 0o644)
 
 
 class TestMain(unittest.TestCase):
@@ -272,23 +287,6 @@ class TestMain(unittest.TestCase):
 
                 # Assert
                 self.assertEqual((code, printed.getvalue()), (1, f"{line}FAILS: 1\n"))
-
-    def test_main_fails_with_a_check_that_cannot_be_run(self) -> None:
-        """A check without its run bit breaks W11, since the hook runs it as a command."""
-        with tempfile.TemporaryDirectory() as folder:
-            # Arrange
-            root = Path(folder)
-            write(root, ROWS | RULED | WRITTEN)
-            (root / CHECK).chmod(0o644)
-            line = f"W11 {SKILL_MD.format(root=root)}: {RULES['W11']['rule']}. Fix: {RULES['W11']['fix']}\n"
-            printed = io.StringIO()
-
-            # Act
-            with contextlib.redirect_stdout(printed):
-                code = check_sort.main([str(root / "sources"), *(flag.format(root=root) for flag in OUT)])
-
-            # Assert
-            self.assertEqual((code, printed.getvalue()), (1, f"{line}FAILS: 1\n"))
 
 
 if __name__ == "__main__":

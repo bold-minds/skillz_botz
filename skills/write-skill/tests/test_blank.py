@@ -53,6 +53,14 @@ BREAKS = {
     "a rule that needs an input": ("good\n", ["task=gone.md"], [GONE]),
     "two rules at once, a line each": ("bad\n", ["task=gone.md"], [BAD, GONE]),
 }
+USAGE = "give a reply file, then <input>=<value> for any of: task, out\n"
+# Each case: the command line.
+MISTYPED = {
+    "no reply file": [],
+    "a reply file that isn't there": ["gone.md"],
+    "an input the skill doesn't take": [__file__, "tsk=gone.md"],
+    "an input with no =": [__file__, "task gone.md"],
+}
 
 BROKEN = {"last_assistant_message": "bad"}
 # Each case: the hook's input, then the exit code. Nothing is printed.
@@ -83,6 +91,7 @@ def run(argv: list[str], given: dict[str, Any] | None = None) -> tuple[int, str,
     with (
         mock.patch.object(blank, "broken", broken),
         mock.patch.object(blank, "RULES", RULES),
+        mock.patch.object(blank, "INPUTS", ("task", "out")),
         mock.patch.object(sys, "stdin", io.StringIO(json.dumps(given))),
         contextlib.redirect_stdout(out),
         contextlib.redirect_stderr(err),
@@ -122,6 +131,19 @@ class TestMain(unittest.TestCase):
 
                 # Assert
                 self.assertEqual(result, (1, printed, ""))
+
+    def test_main_fails_with_mistyped_arguments(self) -> None:
+        """A command line it can't use says what to give, and checks nothing."""
+        for name, argv in MISTYPED.items():
+            with self.subTest(name):
+                # Arrange
+                given = None
+
+                # Act
+                result = run(argv, given)
+
+                # Assert
+                self.assertEqual(result, (1, USAGE, ""))
 
     def test_main_succeeds_with_hook(self) -> None:
         """A turn that may end prints nothing; the exit code says whether the hook stays."""

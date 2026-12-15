@@ -21,11 +21,11 @@
             once: true
   ```
 
-- `arguments` names the inputs, each a path or a short value, in order; `[]` when it takes none. `out` is the folder the skill writes in, and it writes nowhere else unless `## In` names the place; no other input is that folder. A skill that only replies has no `out`.
-- The caller gives inputs as `<input>=<value>`, on one line or a line each; `<input>=` is none. Never write `$` before an input's name, a number or `ARGUMENTS`: Claude Code fills those in, and what the caller gave no longer arrives whole.
+- `arguments` names the inputs, each a path or a short value, in order; `[]` when it takes none. `out` is the folder the skill writes in, and it writes nowhere else unless `## In` names the place, but for the temporary file its check reads; no other input is that folder. A skill that only replies has no `out`.
+- The caller gives inputs as `<input>=<value>`, on one line when no value holds a space, else a line each; `<input>=` is none. Never write `$` before an input's name, a number or `ARGUMENTS`: Claude Code fills those in, and what the caller gave no longer arrives whole.
 - `## In`: a table, `Input` and `What it must hold`, one row an input, its name in backticks: what it must contain, not where it comes from. For another skill's output, name that skill and output. Name only skills it uses, never a caller.
 - `## Out`: the skill replies in one of three ways, and with nothing else:
-  - The output, in its exact form. Where it writes files, a line for each, `Wrote: <path>`. With it, a line for each choice it made that nobody gave: `Took: <what it chose>. Why: <why>`. When there is rightly nothing to do, one fixed line that says so.
+  - The output, in its exact form. Where it writes files, a line for each, `Wrote: <path>`, or `Page: <path>` for a page to look at. With it, a line for each choice it made that nobody gave: `Took: <what it chose>. Why: <why>`. When there is rightly nothing to do, one fixed line that says so.
   - `Missing: <input>: <what it must hold>`, a line for each input that is missing or short, and nothing written.
   - `Q<n>: <question> Pick: <pick>`, a line for each thing it can't settle or that needs approval, alone or under the output. The caller answers as `Q<n>: <answer>`, and the skill goes on and replies again. Where it writes files, the questions are also in `open-<output>.json` beside them until all are answered: `{"title": "<the work>: <the output>", "questions": [{"id": "Q1", "question": "<question>", "pick": "<pick>", "why": "<why>"}]}`.
 - In a workflow, `## In` takes the step before's `## Out` as written.

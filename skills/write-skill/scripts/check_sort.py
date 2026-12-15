@@ -44,6 +44,9 @@ TOP = ("h1", "h2")  # the headings that shape a SKILL.md: its title and its sect
 SHAPES = (["#", "## In", "## Out", "## Think", "## Act"], ["#", "## In", "## Out", "## Act"])
 INPUTS = ["Input", "What it must hold"]  # the heads of the table under `## In`
 STEP = re.compile(r"\d+\. ")
+# what every skill's check shares, from blank.py's marker down, and what stands where its own rules go
+MARKER, UNFILLED = "# ---- The same in every skill's check. ----", "raise NotImplementedError"
+SHARED = "".join((Path(__file__).with_name("blank.py")).read_text(encoding="utf-8").partition(MARKER)[1:])
 
 
 def fail(rule: str, where: object) -> str:
@@ -96,7 +99,7 @@ def misfit(out: Path, fields: dict[str, Any], act: list[str], settings: dict[str
     """Hold what lets a skill be started by name and verify itself: its inputs, model, effort, check and hook.
 
     A skill whose `metadata` names the workflow file it `starts`, there in its plugin, is held to none of it. A skill
-    without its one check isn't also told that its hook and its last step don't run it.
+    without its one check isn't also told what is wrong with the check, its hook and its last step.
     """
     metadata = fields.get("metadata")
     starts = metadata.get("starts") if isinstance(metadata, dict) else None
@@ -104,6 +107,7 @@ def misfit(out: Path, fields: dict[str, Any], act: list[str], settings: dict[str
         return {}
     checks = list((out / "scripts").glob("check_*.py"))
     check = checks[0] if len(checks) == 1 else None
+    code = check.read_text(encoding="utf-8") if check else ""
     command = f'"${{CLAUDE_PLUGIN_ROOT}}"/skills/{out.name}/scripts/{check.name if check else ""} --hook'
     hooks = {"Stop": [{"hooks": [{"type": "command", "command": command, "once": True}]}]}
     last = "\n".join(act[max((number for number, line in enumerate(act) if STEP.match(line)), default=0) :])
@@ -113,23 +117,25 @@ def misfit(out: Path, fields: dict[str, Any], act: list[str], settings: dict[str
         "W11": check is not None and not (fields.get("hooks") == hooks and os.access(check, os.X_OK)),
         "W12": check is None,
         "W14": check is not None and f"scripts/{check.name}" not in last,
+        "W16": check is not None and (not code.endswith(SHARED) or UNFILLED in code),
     }
 
 
 def misshapen(out: Path, settings: dict[str, Any]) -> list[str]:
     """Hold a SKILL.md that can be read to the shape every skill has, a line per rule it breaks."""
     fields, body = split((out / "SKILL.md").read_text(encoding="utf-8"))
-    if not fields.get("description"):
-        return [fail("W7", out / "SKILL.md")]  # when it isn't YAML, every other rule on it would break too
+    if not fields:
+        return [fail("W7", out / "SKILL.md")]  # every other rule on the frontmatter would break too
     marks, under = sections(body)
     think, act = under.get("## Think"), under.get("## Act", [])
     arguments = fields.get("arguments")
     names = [str(name) for name in arguments] if isinstance(arguments, list) else []
     table = [[cell.strip() for cell in line.strip("|").split("|")] for line in under.get("## In", []) if line[0] == "|"]
-    filled = re.compile(rf"\$(?:{'|'.join(['ARGUMENTS', r'\d+', *map(re.escape, names)])})\b")
+    filled = re.compile(rf"(?<!\\)\$(?:{'|'.join(['ARGUMENTS', r'\d+', *map(re.escape, names)])})\b")
     broken = {
         "W5": fields.get("name") != out.name,
         "W6": marks not in SHAPES,
+        "W7": not fields.get("description"),
         "W8": think is not None and not (think and all(line.endswith("?") for line in think)),
         "W9": "## In" not in "".join(act[:1]),
         "W13": table[:1] != [INPUTS] or [row[0] for row in table[2:]] != [f"`{name}`" for name in names],

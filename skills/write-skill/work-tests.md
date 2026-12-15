@@ -2,7 +2,7 @@
 
 Write the unit tests of the check in `{out}/scripts`, so every rule in `{out}/rules.json` is proven to catch what it says. When the frontmatter of `{out}/SKILL.md` has `metadata` with `starts`, the skill only starts a workflow: stop here.
 
-1. Read `{out}/rules.json`, `{out}/SKILL.md` and the check. When `{out}/tests` holds tests of an old check, read them too, take over each case whose rule still stands, and delete them.
+1. Read `{out}/rules.json`, `{out}/SKILL.md` and the check. When `{out}/tests` holds the check's tests already, read them too, and in the steps below change only the cases of a rule that is new, changed or gone.
 2. Write `{out}/tests/test_check_<output>.py`. It holds only the cases; the library the check runs on, `skill_check`, runs them; its source is `{skill}/../../skill_check/src/skill_check/testing.py`. It has this form, and the check's copyright line, when it has one:
 
    ```python

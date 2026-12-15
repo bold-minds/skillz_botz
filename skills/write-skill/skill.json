@@ -1,9 +1,11 @@
 {
   "inputs": [
-    {"name": "sources", "must": "a folder holding job.md, what the skill does and when it is used, and the owner's words about it in any other .md file"},
-    {"name": "out", "must": "the skill's folder in its plugin, <plugin>/skills/<name>; to revise a skill, the folder that holds it"}
+    {"name": "out", "must": "the skill's folder in its plugin, <plugin>/skills/<name>; to rewrite a skill, the folder that holds it"},
+    {"name": "sources", "must": "the working folder, with the owner's words in any .md or .txt file; it may be empty when out holds a skill", "default": "{out.parent.parent}/.sources/{out.name}"}
   ],
   "steps": [
+    {"type": "script", "cmd": "{skill}/../../tools/list_rules.py {sources} {out}"},
+    {"type": "script", "cmd": "{skill}/scripts/check_scripts.py {sources}", "fix": "work-scripts.md", "retry": 2},
     {"type": "script", "cmd": "{skill}/../../tools/list_rules.py {sources} {out}"},
     {"type": "claude", "cmd": "work-sort.md"},
     {"type": "script", "cmd": "{skill}/scripts/check_sort.py {sources}", "fix": "work-sort.md", "retry": 2},

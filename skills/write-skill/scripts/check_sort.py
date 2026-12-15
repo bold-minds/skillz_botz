@@ -16,8 +16,9 @@ Usage (the first line runs it through uv, which fetches the pinned Python and pa
 <sources>/sentences.json holds the rows, as tools/list_rules.py listed them, and <sources>/rulings.json a ruling for
 each row's id and, under `settings`, the skill's model and effort; <out> is the skill's folder, in its plugin. Prints
 a line per broken rule, `<rule> <where>: <what the rule says>. Fix: <its fix>`, both from rules.json. With none
-broken, prints each ruling's question as `Q<n>: <question>`, the settings' last. Then prints `FAILS: <n>`. Exits 0 at
-`FAILS: 0`, else 1.
+broken, writes every dropped row to <sources>/dropped.md, with its question, under the reason it was dropped for, and
+prints `Dropped: <n> of <m>, in <the file>`, then each other ruling's question as `Q<n>: <question>`, the settings'
+last. Then prints `FAILS: <n>`. Exits 0 at `FAILS: 0`, else 1.
 """
 
 import argparse
@@ -148,12 +149,14 @@ def misshapen(out: Path, settings: dict[str, Any]) -> list[str]:
     return [fail(rule, out / "SKILL.md") for rule, is_broken in broken.items() if is_broken]
 
 
-def unsorted(text: str, ruling: dict[str, Any]) -> str:
+def unsorted(row: dict[str, Any], ruling: dict[str, Any]) -> str:
     """Find the sorting rule a row's ruling breaks: its id, or nothing when the ruling breaks none."""
     if ruling.get("goes_to") not in GOES_TO:
         return "S2"
-    needed = ruling["goes_to"] == "drop" and not text.startswith("#")
-    return "S3" if not asks(ruling, needed=needed) else ""
+    if row.get("reads") == "steps" and ruling["goes_to"] != "drop":
+        return "S6"
+    needed = ruling["goes_to"] == "drop" and not row["text"].startswith("#")
+    return "S3" if not asks(ruling, needed=needed) or (needed and not ruling.get("reason")) else ""
 
 
 def asks(ruling: dict[str, Any], *, needed: bool = False) -> bool:
@@ -193,23 +196,41 @@ def unwritten(out: Path, ruled: list[tuple[dict[str, str], dict[str, Any]]], set
     return fails + [fail("W4", file) for file in unnamed] + misshapen(out, settings)
 
 
+def tell(sources: Path, ruled: list[tuple[dict[str, str], dict[str, Any]]], settings: dict[str, Any]) -> list[str]:
+    """Write the dropped rows to dropped.md; gives the line that counts them, then the other rulings' questions."""
+    path, asking, reasons = sources / "dropped.md", [settings], {}
+    for row, ruling in ruled:
+        if ruling["goes_to"] == "drop":
+            question = (
+                f": {ruling['question']}" if "question" in ruling else ""
+            )  # a heading may have none, nor a reason
+            line = f"- {named(row)}, in {row['source']}{question}\n"
+            reasons.setdefault(str(ruling.get("reason", "a heading")), []).append(line)
+        else:
+            asking.insert(-1, ruling)
+    listed = "".join(f"\n## {reason}\n\n{''.join(lines)}" for reason, lines in reasons.items())
+    path.write_text(f"# Dropped\n{listed}", encoding="utf-8")
+    asked = [ruling["question"] for ruling in asking if "question" in ruling]
+    count = f"Dropped: {sum(map(len, reasons.values()))} of {len(ruled)}, in {path}"
+    return [count, *(f"Q{number}: {question}" for number, question in enumerate(asked, 1))]
+
+
 def check(sources: Path, out: Path | None) -> tuple[list[str], list[str]]:
     """Hold the rulings to the rows and, given the skill's folder, the written skill to the rulings.
 
-    Gives a line per broken rule, and the rulings' questions.
+    Gives a line per broken rule, or, with none broken, what the rulings have to tell.
     """
     rows, rulings = load(sources / "sentences.json"), load(sources / "rulings.json")
     for found, kind, name in ((rows, list, "sentences.json"), (rulings, dict, "rulings.json")):
         if not isinstance(found, kind):
             return [fail("S1", sources / name)], []
     ruled = [(row, ruling if isinstance(ruling := rulings.get(row["id"]), dict) else {}) for row in rows]
-    fails = [fail(rule, named(row)) for row, ruling in ruled if (rule := unsorted(row["text"], ruling))]
+    fails = [fail(rule, named(row)) for row, ruling in ruled if (rule := unsorted(row, ruling))]
     settings = found if isinstance(found := rulings.get("settings"), dict) else {}
     if not (settings.get("model") and settings.get("effort") and asks(settings)):
         fails.append(fail("S7", sources / "rulings.json"))
     fails += unwritten(out, ruled, settings) if out else []
-    asked = [ruling["question"] for ruling in [*(ruling for _, ruling in ruled), settings] if "question" in ruling]
-    return fails, [f"Q{number}: {question}" for number, question in enumerate(asked, 1)]
+    return fails, [] if fails else tell(sources, ruled, settings)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -218,8 +239,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("sources", type=Path, help="the folder holding sentences.json and rulings.json")
     parser.add_argument("--written", type=Path, metavar="OUT", help="the skill's folder, to check what was written too")
     args = parser.parse_args(argv)
-    fails, questions = check(args.sources, args.written.resolve() if args.written else None)
-    sys.stdout.write("".join(f"{line}\n" for line in fails or questions) + f"FAILS: {len(fails)}\n")
+    fails, told = check(args.sources, args.written.resolve() if args.written else None)
+    sys.stdout.write("".join(f"{line}\n" for line in fails or told) + f"FAILS: {len(fails)}\n")
     return int(bool(fails))
 
 

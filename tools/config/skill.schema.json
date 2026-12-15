@@ -16,7 +16,12 @@
         "additionalProperties": false,
         "properties": {
           "name": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "not": {"const": "skill"}},
-          "must": {"description": "what the input must be or contain, in one line", "type": "string", "minLength": 1}
+          "must": {"description": "what the input must be or contain, in one line", "type": "string", "minLength": 1},
+          "default": {
+            "description": "The path used when the input isn't given, which makes it optional; it may be made from the other inputs' full paths, as Python formats a Path: {out}, {out.parent}, {out.name}",
+            "type": "string",
+            "minLength": 1
+          }
         }
       }
     },
@@ -41,7 +46,11 @@
           "type": "string",
           "pattern": "\\.md$"
         },
-        "retry": {"description": "How many times to fix and run again; once without it", "type": "integer", "minimum": 1}
+        "retry": {
+          "description": "How many rounds of fixing may leave the script's `FAILS: <n>` no lower before the run stops; one without it",
+          "type": "integer",
+          "minimum": 1
+        }
       }
     },
     "claude": {

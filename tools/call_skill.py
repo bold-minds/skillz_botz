@@ -9,13 +9,14 @@
 Usage (the first line runs it through uv, which fetches the pinned Python and jsonschema):
     call_skill.py <skill folder> [<input>=<path> ...]
 
-skill.json must match config/skill.schema.json beside this script; config/run.json holds the defaults. A step's `cmd`
-may name `{skill}` (the skill's folder) and `{<input>}` for each input, and so may a work file. Steps run in the folder
-this is run from.
+skill.json must match config/skill.schema.json beside this script; config/run.json holds the settings. An input with a
+`default` may be left out. A step's `cmd` may name `{skill}` (the skill's folder) and `{<input>}` for each input, and
+so may a work file. Steps run in the folder this is run from.
 
 - A script step runs its command: exit 0 is success; anything else is fail. With `fix`, a fail hands the script's
   lines to Claude with that work file, in the session the work file already ran in when there is one, and the script
-  runs again, up to `retry` times.
+  runs again. It goes back for as long as the count it prints, `FAILS: <n>`, falls, and `retry` times more. Claude
+  gets the first lines, as many as run.json's `fix_lines`, and the count.
 - A Claude step runs `claude -p` with the work file, on run.json's model.
 
 Prints each line as it happens: a line per step and per fix, with each script's lines under it; then every
@@ -25,6 +26,7 @@ Prints each line as it happens: a line per step and per fix, with each script's 
 
 import argparse
 import json
+import math
 import os
 import re
 import shlex
@@ -45,6 +47,7 @@ SCHEMA = json.loads((HERE / "config" / "skill.schema.json").read_text(encoding="
 DEFAULTS: dict[str, Any] = json.loads((HERE / "config" / "run.json").read_text(encoding="utf-8"))
 PLACEHOLDER = re.compile(r"\{([a-z][a-z0-9_]*)\}")
 QUESTION = re.compile(r"Q\d+: .+ Pick: \S.*")  # a line a script prints for the owner to answer
+COUNT = re.compile(r"FAILS: (\d+)")  # the line a check prints to say how many rules are broken
 
 
 @dataclass
@@ -92,12 +95,12 @@ def load(skill: Path) -> tuple[dict[str, Any], list[str]]:
 def values(skill: Path, workflow: dict[str, Any], given: list[str]) -> tuple[dict[str, str], list[str]]:
     """Match the command line's `<input>=<path>` pairs to skill.json's inputs, and check every step can run.
 
-    Gives the placeholder values, and the lines that stop the run: a work file not in the skill, a cmd that names a
-    placeholder that isn't an input, a pair that isn't `<input>=<path>`, names no input or comes twice, and a
-    `Missing:` line for each input not given.
+    Gives the placeholder values, an input's default when it isn't given, and the lines that stop the run: a work file
+    not in the skill, a cmd that names a placeholder that isn't an input, a pair that isn't `<input>=<path>`, names no
+    input or comes twice, and a `Missing:` line for each input with neither a value nor a default.
     """
     steps = workflow["steps"]
-    inputs = {entry["name"]: entry["must"] for entry in workflow["inputs"]}
+    inputs = {entry["name"]: entry for entry in workflow["inputs"]}
     scripts = [step["cmd"] for step in steps if step["type"] == "script"]
     works = [step["cmd"] for step in steps if step["type"] == "claude"]
     works += [step["fix"] for step in steps if "fix" in step]
@@ -115,7 +118,11 @@ def values(skill: Path, workflow: dict[str, Any], given: list[str]) -> tuple[dic
             found[name] = value
     named = {name for cmd in scripts for name in PLACEHOLDER.findall(cmd)} - {"skill", *inputs}
     problems += [f"call-skill: skill.json names {{{name}}}, which isn't an input" for name in sorted(named)]
-    problems += [f"Missing: {name}: {must}" for name, must in inputs.items() if name not in found]
+    left = [entry for name, entry in inputs.items() if name not in found]
+    problems += [f"Missing: {entry['name']}: {entry['must']}" for entry in left if "default" not in entry]
+    if not problems:
+        paths = {name: Path(value).resolve() for name, value in found.items()}
+        found |= {entry["name"]: entry["default"].format_map(paths) for entry in left}
     return found, problems
 
 
@@ -184,23 +191,32 @@ def check(run: Run, cmd: str, number: int) -> tuple[bool, list[str]]:
     return ok, lines
 
 
+def failures(lines: list[str]) -> float:
+    """Read how many rules a check says are broken; no end of them when it printed no count."""
+    return next((int(found[1]) for line in lines if (found := COUNT.fullmatch(line))), math.inf)
+
+
 def step_runs(run: Run, step: dict[str, Any], number: int) -> bool:
-    """Run one step: Claude on its work file, or a script and, while it fails, its fix; true when the run goes on."""
+    """Run one step: Claude on its work file, or a script and, while it fails, its fix; true when the run goes on.
+
+    A round after which the script's count is lower doesn't use up a retry.
+    """
     if step["type"] == "claude":
         ok, how = run_claude(run, step["cmd"])
         run.say(f"step {number} claude: {step['cmd']}: {how}")
         return ok
     ok, lines = check(run, step["cmd"], number)
-    fixes = step.get("retry", 1) if "fix" in step else 0
-    while fixes and not ok:
-        fixes -= 1
-        told = "\n".join(lines) or "(no output)"
+    retries = step.get("retry", 1) if "fix" in step else 0
+    while retries and not ok:
+        before, most = failures(lines), DEFAULTS["fix_lines"]
+        told = "\n".join([*lines[:most], *filter(COUNT.fullmatch, lines[most:])]) or "(no output)"
         fix = DEFAULTS["fix_prompt"].format(cmd=run.fill(step["cmd"], quote=False), lines=told)
         fixed, how = run_claude(run, step["fix"], fix)
         run.say(f"  fix: claude {step['fix']}: {how}")
         if not fixed:
             return False
         ok, lines = check(run, step["cmd"], number)
+        retries -= failures(lines) >= before
     return ok
 
 

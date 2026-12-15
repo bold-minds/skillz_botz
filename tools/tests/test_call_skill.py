@@ -38,19 +38,27 @@ CLAUDE_STEP = {"type": "claude", "cmd": "work.md"}
 DONE = f"done, session s1; model {call_skill.DEFAULTS['model']}, $0.250"
 QUESTION = "Q1: Keep the cap? Pick: keep"
 FIXED = {"type": "script", "cmd": "test -f bin/fixed", "fix": "work.md"}  # passes once the stand-in was resumed
+COUNTED = {"type": "script", "cmd": "./count.sh", "fix": "work.md"}  # a check that prints a count, as count() writes it
 PROMPT = "Rule the rows in ROOT/doc.md.\n\nInputs:\n- skill: ROOT/skill\n- doc: ROOT/doc.md\n"
 TOLD = call_skill.DEFAULTS["fix_prompt"].format  # the fix Claude is told, from a failed cmd and its lines
 
 
-def skill(*steps: dict[str, object], inputs: tuple[str, ...] = ()) -> dict[str, str]:
-    """Build a skill.json, by its path in a case's folder, from its steps and its inputs' names."""
+def skill(*steps: dict[str, object], inputs: tuple[str, ...] = (), **optional: str) -> dict[str, str]:
+    """Build a skill.json, by its path in a case's folder, from its steps, its inputs' names, and the optional ones."""
     named = [{"name": name, "must": f"the {name}"} for name in inputs]
+    named += [{"name": name, "must": f"the {name}", "default": default} for name, default in optional.items()]
     return {"skill/skill.json": json.dumps({"inputs": named, "steps": steps})}
 
 
 def script(cmd: str) -> dict[str, object]:
     """Build a script step."""
     return {"type": "script", "cmd": cmd}
+
+
+def count(left: str, lines: int = 0) -> str:
+    """Build a check that prints some lines, then what is left broken, given how many prompts `told` claude so far."""
+    told = "told=$(grep -o ==== bin/prompts | wc -l)"
+    return f'#!/bin/sh\nseq {lines}\n{told}\nleft=$(({left}))\necho "FAILS: $left"\ntest "$left" -eq 0\n'
 
 
 # Each case: the files, the pairs given, the lines printed and the prompts claude got. ROOT is the case's folder.
@@ -83,6 +91,47 @@ RUNS = {
             "step 2 script: test -f bin/fixed: success",
         ],
         [PROMPT, TOLD(cmd="test -f bin/fixed", lines="(no output)")],
+    ),
+    "a script goes back for as long as its count falls": (
+        skill(COUNTED, inputs=("doc",)) | WORK | {"bin/claude": CLAUDE, "count.sh": count("2 - told")},
+        ["doc=ROOT/doc.md"],
+        [
+            "step 1 script: ./count.sh: fail",
+            "  FAILS: 2",
+            f"  fix: claude work.md: {DONE}",
+            "step 1 script: ./count.sh: fail",
+            "  FAILS: 1",
+            f"  fix: claude work.md: {DONE}",
+            "step 1 script: ./count.sh: success",
+            "  FAILS: 0",
+        ],
+        [f"{PROMPT}\n{TOLD(cmd='./count.sh', lines='FAILS: 2')}", TOLD(cmd="./count.sh", lines="FAILS: 1")],
+    ),
+    "a fix gets the first hundred lines and the count": (
+        skill(COUNTED, inputs=("doc",)) | WORK | {"bin/claude": CLAUDE, "count.sh": count("told ? 0 : 101", lines=101)},
+        ["doc=ROOT/doc.md"],
+        [
+            "step 1 script: ./count.sh: fail",
+            *(f"  {number}" for number in range(1, 102)),
+            "  FAILS: 101",
+            f"  fix: claude work.md: {DONE}",
+            "step 1 script: ./count.sh: success",
+            *(f"  {number}" for number in range(1, 102)),
+            "  FAILS: 0",
+        ],
+        [f"{PROMPT}\n{TOLD(cmd='./count.sh', lines='\n'.join([*map(str, range(1, 101)), 'FAILS: 101']))}"],
+    ),
+    "an optional input that isn't given takes its default, made from the others' full paths": (
+        skill(script("echo {log}"), inputs=("doc",), log="{doc.parent.parent}/logs/{doc.stem}.log"),
+        ["doc=ROOT/docs/doc.md"],
+        ["step 1 script: echo ROOT/logs/doc.log: success", "  ROOT/logs/doc.log"],
+        [],
+    ),
+    "an optional input that is given keeps its value": (
+        skill(script("echo {log}"), log="other.log"),
+        ["log=ROOT/doc.log"],
+        ["step 1 script: echo ROOT/doc.log: success", "  ROOT/doc.log"],
+        [],
     ),
     "a script's question prints once, at the end": (
         skill(script(f"echo '{QUESTION}'"), script(f"echo '{QUESTION}'"), script("true")),
@@ -162,6 +211,21 @@ STOPS = {
         skill(script("false") | {"fix": "work.md"}) | WORK | {"bin/claude": CLAUDE},
         [],
         ["step 1 script: false: fail", f"  fix: claude work.md: {DONE}", "step 1 script: false: fail"],
+        1,
+    ),
+    "the count falls once, then stays: only the round it stayed in uses up the one retry": (
+        skill(COUNTED) | WORK | {"bin/claude": CLAUDE, "bin/prompts": "", "count.sh": count("told ? 1 : 2")},
+        [],
+        [
+            "step 1 script: ./count.sh: fail",
+            "  FAILS: 2",
+            f"  fix: claude work.md: {DONE}",
+            "step 1 script: ./count.sh: fail",
+            "  FAILS: 1",
+            f"  fix: claude work.md: {DONE}",
+            "step 1 script: ./count.sh: fail",
+            "  FAILS: 1",
+        ],
         1,
     ),
     "a fix that fails stops the run": (

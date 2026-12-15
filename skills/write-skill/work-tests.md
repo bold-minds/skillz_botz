@@ -2,12 +2,26 @@
 
 Write the unit tests of the check in `{out}/scripts`, so every rule in `{out}/rules.json` is proven to catch what it says. When the frontmatter of `{out}/SKILL.md` has `metadata` with `starts`, the skill only starts a workflow: stop here.
 
-1. Read `{out}/rules.json`, `{out}/SKILL.md` and the part of the check above its marker.
-2. When `{out}/tests` holds tests of a check, read them, to take over each case whose rule still stands, then delete them. Copy `{skill}/scripts/blank_tests.py` to `{out}/tests/test_check_<output>.py` with `cp`.
-3. Fill in the tables above its marker, each where it stands, and leave all from the marker down as it is. It runs every `SUCCEEDS` case, and every `FAILS` case that gives no inputs, twice: as a reply and as the hook. It adds the replies of only `Missing:` itself. What passes and what breaks comes from a rule or `## Out`, never from what the check happens to do; only where a rule broke, and the order, come from the check.
-   - `SUCCEEDS`: each other form of reply `## Out` allows, one of only questions among them, with the files it names. Where a rule has a limit, the last value that still passes.
-   - `FAILS`: for every rule, a case for each way its wording can be broken. Where it has a limit, the first value past it; where a file must be readable, one that isn't text. Give a case inputs only when its rule reads them. Change one thing at a time, so most cases break one rule, and list every rule a case breaks.
-   - `FAILS_BARE`: for a rule that a linter is there. Leave it empty when the check runs none.
-   - Name each case in plain words for its one behavior, no two the same. Make up small values; copy nothing from a real case. A value several cases share is a constant above the tables.
-4. Run the tests: `uv run --no-project --python 3.14 --with-requirements {out}/scripts/check_<output>.py python -B {out}/tests/test_check_<output>.py`.
-5. For each test that fails, go by the rule's wording: when the check doesn't do what the rule says, fix the check, above its marker only; when the case expects what no rule says, fix the case. Never change a rule, or a right case, so a test passes. Run them again until they pass. When they fail only because the linter the check runs isn't installed here, change nothing and stop: the run then ends with the line that says what to install.
+1. Read `{out}/rules.json`, `{out}/SKILL.md` and the check. When `{out}/tests` holds tests of an old check, read them too, take over each case whose rule still stands, and delete them.
+2. Write `{out}/tests/test_check_<output>.py`. It holds only the cases; the library the check runs on, `skill_check`, runs them. It has this form:
+
+   ```python
+   """The replies check_<output>.py must pass, and those it must fail."""
+
+   from skill_check import testing
+   from skill_check.testing import Case
+
+
+   class TestCheck(testing.CheckTests):
+       SUCCEEDS = {"<name>": Case("<reply>")}
+       FAILS = {"<name>": Case("<reply>", breaks=[("<rule's id>", "<where>")])}
+   ```
+
+   - A `Case` takes the reply, then what it needs of: `inputs={"<input>": "<value>"}`; `files={"<path>": "<text>"}`; `breaks`, every rule the reply breaks, in the order the check finds them; `env={"PATH": ""}`, for a rule that a linter is there. In every text, `<root>` is the folder the case's files are in, and `"\udcff"` is a byte that isn't text.
+   - What passes and what breaks comes from a rule or `## Out`, never from what the check happens to do. Only `<where>`, and the order, come from the check.
+   - `SUCCEEDS`: each form of reply `## Out` allows, one of only questions among them, with the files it names. Where a rule has a limit, the last value that still passes. Replies of only `Missing:` are tested already.
+   - `FAILS`: for every rule, a case for each way its wording can be broken. Where it has a limit, the first value past it; where a file must be readable, one that isn't text. Change one thing at a time, so most cases break one rule.
+   - Every passing case also runs as the hook, and so does each broken one with no inputs. Give a case inputs only when its rule reads them.
+   - Name each case in plain words for its one behavior, no two the same. Make up small values; copy nothing from a real case. A value several cases share is a constant above the class.
+3. Run the tests: `uv run --no-project --python 3.14 --with-requirements {out}/scripts/check_<output>.py python -B -m unittest discover -s {out}/tests -p test_check_<output>.py`.
+4. For each test that fails, go by the rule's wording: when the check doesn't do what the rule says, fix the check; when the case expects what no rule says, fix the case. Never change a rule, or a right case, so a test passes. Run them again until they pass. When they fail only because the linter the check runs isn't installed here, change nothing and stop: the run then ends with the line that says what to install.

@@ -23,9 +23,5 @@ ignore = [
   "missing-docstring-returns-section",
 ]
 
-[lint.per-file-ignores]
-# never imported where it stands: it is copied into a written skill's tests folder
-"skills/write-skill/scripts/blank_tests.py" = ["implicit-namespace-package"]
-
 [lint.flake8-copyright]
 author = "Bold Minds" # the LICENSE's holder; every file starts with its copyright line

@@ -8,8 +8,8 @@ vars:
   RUFF_VERSION: 0.17.7      # ruff.toml's required-version
   COVERAGE_VERSION: 7.16.2
   COVERAGE_MIN: 80          # override on the command line: task validate COVERAGE_MIN=90
-  # the scripts' pinned dependencies, for their tests: tools/list_rules.py's and check_sort.py's, check_sort.py's own, then
-  # tools/call_skill.py's
+  # the scripts' pinned dependencies, for their tests: tools/list_rules.py's and check_sort.py's, check_sort.py's and
+  # skill_check's, then tools/call_skill.py's
   TOOLS_WITH: --with markdown-it-py==4.3.0 --with pyyaml==6.0.3 --with jsonschema==4.26.0
 
 tasks:
@@ -27,8 +27,9 @@ tasks:
       - uvx ruff@{{.RUFF_VERSION}} format --check .
 
   unit:
-    desc: "The tools' unit tests, then each skill's, skills/<name>/tests/test_*.py; a check script with no tests fails"
+    desc: "The unit tests of skill_check, the tools, then each skill, skills/<name>/tests/test_*.py; a check script with no tests fails"
     cmds:
+      - PYTHONPATH=skill_check/src uv run --no-project --python {{.PYTHON}} {{.TOOLS_WITH}} python -m unittest discover -s skill_check/tests
       - uv run --no-project --python {{.PYTHON}} {{.TOOLS_WITH}} python -m unittest discover -s tools/tests -t .
       - |
         missing=0
@@ -43,18 +44,19 @@ tasks:
         done
 
   coverage:
-    desc: "Line and branch coverage of the tools and the skills' scripts by their unit tests, at least COVERAGE_MIN percent"
-    # blank_tests.py is left out: its tests run it as a copy, in a process of its own, where coverage can't see it
+    desc: "Line and branch coverage of skill_check, the tools and the skills' scripts by their unit tests, at least COVERAGE_MIN percent"
     cmds:
       - |
         rm -f .coverage
+        PYTHONPATH=skill_check/src uv run --no-project --python {{.PYTHON}} --with coverage=={{.COVERAGE_VERSION}} {{.TOOLS_WITH}} \
+          python -m coverage run --append --branch --source skill_check/src -m unittest discover -s skill_check/tests -q || exit 1
         uv run --no-project --python {{.PYTHON}} --with coverage=={{.COVERAGE_VERSION}} {{.TOOLS_WITH}} \
           python -m coverage run --append --branch --source tools --omit "tools/tests/*" \
           -m unittest discover -s tools/tests -t . -q || exit 1
         for d in skills/*/; do
           [ -d "${d}tests" ] || continue
           uv run --no-project --python {{.PYTHON}} --with coverage=={{.COVERAGE_VERSION}} {{.TOOLS_WITH}} \
-            python -m coverage run --append --branch --source "${d}scripts" --omit "*/blank_tests.py" -m unittest discover -s "${d}tests" -q || exit 1
+            python -m coverage run --append --branch --source "${d}scripts" -m unittest discover -s "${d}tests" -q || exit 1
         done
         uv run --no-project --python {{.PYTHON}} --with coverage=={{.COVERAGE_VERSION}} \
           python -m coverage report --show-missing --fail-under {{.COVERAGE_MIN}}

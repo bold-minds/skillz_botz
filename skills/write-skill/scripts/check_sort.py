@@ -44,9 +44,8 @@ TOP = ("h1", "h2")  # the headings that shape a SKILL.md: its title and its sect
 SHAPES = (["#", "## In", "## Out", "## Think", "## Act"], ["#", "## In", "## Out", "## Act"])
 INPUTS = ["Input", "What it must hold"]  # the heads of the table under `## In`
 STEP = re.compile(r"\d+\. ")
-# what every skill's check shares, from blank.py's marker down, and what stands where its own rules go
-MARKER, UNFILLED = "# ---- The same in every skill's check. ----", "raise NotImplementedError"
-SHARED = "".join((Path(__file__).with_name("blank.py")).read_text(encoding="utf-8").partition(MARKER)[1:])
+# the library every skill's check runs on, at its pinned version, as a check's header names it
+LIBRARY = json.loads((Path(__file__).resolve().parents[1] / "library.json").read_text(encoding="utf-8"))["skill_check"]
 
 
 def fail(rule: str, where: object) -> str:
@@ -122,7 +121,7 @@ def misfit(out: Path, fields: dict[str, Any], act: list[str], settings: dict[str
         "W11": check is not None and not (fields.get("hooks") == hooks and os.access(check, os.X_OK)),
         "W12": check is None,
         "W14": check is not None and f"scripts/{check.name}" not in last,
-        "W16": check is not None and (not code.endswith(SHARED) or UNFILLED in code),
+        "W16": check is not None and not (f'"{LIBRARY}"' in code and "skill_check.main(__file__, broken)" in code),
     }
 
 

@@ -5,7 +5,7 @@
 1. Read the owner's words, every `.md` and `.txt` file in `{sources}` but `dropped.md`, and the `.md` files of the old skill, in `{sources}/old`, when there is one. A row whose `source` starts `old:` is the old skill's; one with `reads` is a rule of its script.
 2. Rule each row:
    - `teach`: it says what the skill does, when it is used, or how to do the work: a method, a judgment call, which tool to use, an example; or what it takes as input, or the model or effort it runs on, which its frontmatter says. The new skill will say it.
-   - `check`: a script can decide it from the skill's output alone. The new check script will enforce it, and the new skill's `## Out` will say it. An old script's rule that is kept goes here.
+   - `check`: a script can decide it from the skill's output alone. The new check script will enforce it, and the new skill's `## Out` will say it. An old script's rule that is kept goes here, or to `teach` when its `reads` is `inputs`.
    - `drop`: the new skill leaves it out, for one of these reasons:
      - `the owner's words say otherwise`: they replace the whole row.
      - `another old rule says otherwise`: step 4.

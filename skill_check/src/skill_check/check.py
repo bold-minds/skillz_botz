@@ -11,11 +11,10 @@ rules.json, then `FAILS: <n>`. It exits 0 at `FAILS: 0`, else 1. As a hook it ex
 Claude back to fix them, once; 1 while work the turn started is still running, so the hook stays for the next turn;
 else 0.
 
-`broken(output, asks, inputs)` is the skill's own: it gives each rule the reply breaks, its id and where. `output` is
-the reply's lines that give the output, and `asks` its `Missing:` and `Q<n>:` lines. With no output and something in
-`asks`, the skill stopped to ask, so only a rule about what it asks can break. A rule that needs an input is left out
-when `inputs` doesn't give it, as in a hook. A file that isn't there or can't be read is a broken rule, never an
-exception: a hook that crashes lets the reply through.
+`broken(output, asks, inputs)` is the skill's own: it gives each rule the reply breaks, its id and where. `asks` is the
+reply's `Missing:` and `Q<n>:` lines, and `output` its other lines, without blank lines, the spaces that end a line, and
+`Took:` lines. With no output and something in `asks`, the skill stopped to ask, so only a rule about what it asks can
+break. A rule that needs an input is left out when `inputs` doesn't give it, as in a hook.
 """
 
 import json
@@ -78,7 +77,10 @@ def hook(skill: Skill, broken: Broken, given: dict[str, Any]) -> int:
         for task in given.get("background_tasks", [])
     ):
         return 1
-    lines = check(skill, broken, given.get("last_assistant_message") or "", {})
+    try:
+        lines = check(skill, broken, given.get("last_assistant_message") or "", {})
+    except Exception as error:  # ruff: ignore[catch-exception-or-base-exception]: Claude Code lets a reply through when its hook crashes
+        lines = [f"{skill.script.name} stopped on this reply: {error!r}"]
     if not lines:
         return 0
     told = "\n".join([*lines, f"FAILS: {len(lines)}", "Reply again as `## Out` says, and with nothing else."]) + "\n"

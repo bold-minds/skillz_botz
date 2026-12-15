@@ -42,10 +42,15 @@ BOTH = '"both": Case("bad", {"seen": "<root>/a.md"}, breaks=[("B1", "reply"), ("
 FAILS = f"{{{BAD}, {GONE}, {BINARY}, {BARE}}}"
 SUCCEEDS = f'{{"good": {GOOD}, "asks": Case("Q1: Which? Pick: a")}}'
 
-EVERY_RULE = "test_cases_prove_every_rule"
+EVERY_RULE = "test_unproven_succeeds"
 PASS, BREAK = "test_check_succeeds", "test_check_fails"
 HOOK_PASS, HOOK_BREAK = f"{PASS}_with_hook", f"{BREAK}_with_hook"
 UNSEEN = "only that seen is missing"
+
+
+# The same check, its reply's word in a file beside it, and one whose rules hold a `Missing:` line to more.
+BESIDE = CHECK.replace("import skill_check", "import skill_check\nimport words").replace('["good"]', "[words.GOOD]")
+STRICT = CHECK.replace("(asks and not output)", '(asks and not output and "a value" not in asks[0])')
 
 
 def build(check: str = CHECK, succeeds: str = SUCCEEDS, fails: str = FAILS) -> dict[str, str]:
@@ -59,6 +64,18 @@ def build(check: str = CHECK, succeeds: str = SUCCEEDS, fails: str = FAILS) -> d
     }
 
 
+# Each case: the skill's files.
+PROVEN = {
+    "a right check with a case for every rule": build(),
+    "a check that imports a file beside it": build(BESIDE) | {"scripts/words.py": 'GOOD = "good"\n'},
+    "a case that replaces the one every skill gets": build(
+        STRICT, succeeds=f'{SUCCEEDS[:-1]}, "{UNSEEN}": Case("Missing: seen: a path")}}'
+    ),
+    "a case whose environment names its folder": build(
+        CHECK.replace('["good"]', '[os.environ.get("WORD", "good")]').replace("import sys", "import os\nimport sys"),
+        succeeds=f'{SUCCEEDS[:-1]}, "named": Case("<root>", env={{"WORD": "<root>"}})}}',
+    ),
+}
 # Each case: the skill's files, then each test that fails, with the case it fails on.
 UNPROVEN = {
     "a rule has no case": (build(fails=f"{{{BAD}, {GONE}}}"), {(EVERY_RULE, "")}),
@@ -121,15 +138,16 @@ class TestCheckTests(unittest.TestCase):
 
     def test_check_tests_succeeds(self) -> None:
         """A right check with a case for every rule passes."""
-        with tempfile.TemporaryDirectory() as folder:
-            # Arrange
-            files = build()
+        for name, files in PROVEN.items():
+            with self.subTest(name), tempfile.TemporaryDirectory() as folder:
+                # Arrange
+                root = Path(folder)
 
-            # Act
-            failed = run(Path(folder), files)
+                # Act
+                failed = run(root, files)
 
-            # Assert
-            self.assertEqual(failed, set())
+                # Assert
+                self.assertEqual(failed, set())
 
     def test_check_tests_fails(self) -> None:
         """A wrong check, or a rule not proven, fails the tests that show it, and no other."""

@@ -3,17 +3,19 @@ r"""Run the unit tests of a skill's check. The test file gives only its cases; t
 
 The test file, `tests/test_check_<output>.py` in the skill's folder, is this, with more cases:
 
+    from typing import ClassVar
+
     from skill_check import testing
     from skill_check.testing import Case
 
 
     class TestCheck(testing.CheckTests):
-        SUCCEEDS = {"a name": Case("fix/late-bus")}
-        FAILS = {"another type": Case("bug/late-bus", breaks=[("B2", "bug")])}
+        SUCCEEDS: ClassVar = {"a name": Case("fix/late-bus")}
+        FAILS: ClassVar = {"another type": Case("bug/late-bus", breaks=[("B2", "bug")])}
 
-Each case runs the check as its caller does, and all it prints is held to what the case says. A case that gives no
-inputs runs as the hook too, since a hook gives none; so does every passing one, without its inputs. A reply that only
-says an input is missing is tested for every skill.
+Each case runs the check as its caller does, and all the check prints is held to what the case says. A case that gives
+no inputs runs as the hook too, since a hook gives none; so does every passing one, without its inputs. Every skill is
+tested on a reply that only says an input is missing, `only that <input> is missing`; a case of that name replaces it.
 """
 
 import contextlib
@@ -39,9 +41,9 @@ AGAIN = "Reply again as `## Out` says, and with nothing else.\n"
 class Case:
     r"""A reply, and what stands around it. In every text, `<root>` is the folder the case's files are in.
 
-    `inputs` are the inputs given. `files` are each file's text, by its path in the folder; "\udcff" is a byte that
-    isn't text. `breaks` are the rules the reply breaks, in the order the check finds them: each one's id, and where.
-    `env` sets environment variables: `{"PATH": ""}` is a machine where the linter the check runs isn't installed.
+    `inputs` are the inputs given. `files` are each file's text, by its path in the folder; in a file, "\udcff" is a
+    byte that isn't text. `breaks` are the rules the reply breaks, in the order the check finds them: each one's id, and
+    where. `env` sets environment variables: `{"PATH": ""}` is a machine where the linter the check runs isn't installed.
     """
 
     reply: str
@@ -64,8 +66,16 @@ class CheckTests(unittest.TestCase):
         tests = Path(inspect.getfile(cls)).resolve()
         cls.skill = Skill(tests.parents[1] / "scripts" / tests.name.removeprefix("test_"))
         missing = {f"only that {name} is missing": Case(f"Missing: {name}: a value") for name in cls.skill.inputs}
-        cls.passing = cls.SUCCEEDS | missing
+        cls.passing = missing | cls.SUCCEEDS
         cls.hooked = {name: case for name, case in cls.FAILS.items() if not case.inputs}
+
+    def unproven(self) -> list[str]:
+        """Give what the cases leave unproven: each rule with no broken reply, replies that pass, the hook."""
+        proven = {rule for case in self.FAILS.values() for rule, _ in case.breaks}
+        gaps = {f"no case in FAILS breaks {rule}": rule in proven for rule in self.skill.rules}
+        gaps["SUCCEEDS has no case"] = bool(self.SUCCEEDS)
+        gaps["every case in FAILS gives inputs, so none can run as the hook"] = bool(self.hooked)
+        return [gap for gap, is_proven in gaps.items() if not is_proven]
 
     def run_check(self, case: Case, root: Path, *, hook: bool = False) -> tuple[object, str, str]:
         """Write a case's files and run the check on its reply; gives the exit code and what each stream got."""
@@ -81,8 +91,9 @@ class CheckTests(unittest.TestCase):
             argv = [str(self.skill.script), *(["--hook"] if hook else [file.name, *given])]
             with (
                 mock.patch.object(sys, "argv", argv),
+                mock.patch.object(sys, "path", [str(self.skill.script.parent), *sys.path]),
                 mock.patch.object(sys, "stdin", io.StringIO(json.dumps({"last_assistant_message": reply}))),
-                mock.patch.dict(os.environ, case.env),
+                mock.patch.dict(os.environ, {key: text.replace("<root>", str(root)) for key, text in case.env.items()}),
                 contextlib.redirect_stdout(out),
                 contextlib.redirect_stderr(err),
             ):
@@ -97,18 +108,16 @@ class CheckTests(unittest.TestCase):
         lines = [self.skill.line(rule, where.replace("<root>", str(root))) for rule, where in case.breaks]
         return "".join(f"{line}\n" for line in lines) + f"FAILS: {len(lines)}\n"
 
-    def test_cases_prove_every_rule(self) -> None:
-        """There are replies that pass, broken ones a hook can meet, and a broken one for every rule."""
+    def test_unproven_succeeds(self) -> None:
+        """The cases leave nothing unproven."""
         # Arrange
-        rules = set(self.skill.rules)
+        nothing: list[str] = []
 
         # Act
-        proven = {rule for case in self.FAILS.values() for rule, _ in case.breaks}
+        gaps = self.unproven()
 
         # Assert
-        self.assertEqual(proven, rules, "a rule of rules.json has no case in FAILS")
-        self.assertTrue(self.SUCCEEDS, "SUCCEEDS has no case")
-        self.assertTrue(self.hooked, "FAILS has no case without inputs, as in the hook")
+        self.assertEqual(gaps, nothing)
 
     def test_check_succeeds(self) -> None:
         """A reply that breaks no rule prints the zero count."""

@@ -28,7 +28,7 @@ Write the skill in `{out}` from the rulings in `{sources}/rulings.json`; `{sourc
          sys.exit(skill_check.main(__file__, broken))
      ```
 
-   - In `broken`, `asks` is the reply's `Missing:` and `Q<n>:` lines, and `output` its other lines, without blank lines, the spaces that end a line, and `Took:` lines. With no output and something in `asks`, the skill stopped to ask, so only a rule about what it asks can break. A rule that needs an input is left out when `inputs` doesn't give it, as in the hook. A file that isn't there or can't be read is a broken rule, never an exception.
+   - In `broken`, `asks` is the reply's `Missing: <input>: <what>` and `Q<n>: <question> Pick: <pick>` lines, and `output` its other lines, a question with no pick among them, without blank lines, the spaces that end a line, and `Took: <what>. Why: <why>` lines. With no output and something in `asks`, the skill stopped to ask, so only a rule about what it asks can break. A rule that needs an input is left out when `inputs` doesn't give it, as in the hook. A file that isn't there or can't be read is a broken rule, never an exception.
    - A skill that writes JSON gets `{out}/<output>.schema.json`, and `broken` holds the file to it with `jsonschema`, so its own code decides only what a schema can't.
    - Where a linter for the output already decides a rule, the script runs that linter for it, its output captured, and a rule of its own says the linter is there, its fix what to install. Write your own code only for what no linter decides.
 3. Write each `{out}/references/<area>.md` a `teach` ruling names as its `file`, from those rows, and the `check` rows of its area, and only what they say: a title, then the rules. A rule gets an example only when its rows give one.

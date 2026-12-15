@@ -1,5 +1,5 @@
 # `task validate` before a pull request; CI runs the same. Needs Task and uv: uv fetches the pinned Python, ruff and
-# coverage. Each step runs alone too: task lint, unit, coverage. `task e2e` is apart: it runs the real claude and costs
+# coverage. Each step runs alone too: task lint, library, unit, coverage. `task e2e` is apart: it runs the real claude and costs
 # money, so neither validate nor CI runs it.
 version: "3"
 
@@ -11,6 +11,8 @@ vars:
   # the scripts' pinned dependencies, for their tests: tools/list_rules.py's and check_sort.py's, check_sort.py's and
   # skill_check's, then tools/call_skill.py's
   TOOLS_WITH: --with markdown-it-py==4.3.0 --with pyyaml==6.0.3 --with jsonschema==4.26.0
+  # the tests' Python, with skill_check as it is now, not as a check's header names it
+  RUN: PYTHONPATH=skill_check/src uv run --no-project --python {{.PYTHON}} {{.TOOLS_WITH}}
 
 tasks:
   validate:
@@ -33,15 +35,13 @@ tasks:
       - |
         pin=$(grep -oE '[0-9a-f]{40}' skills/write-skill/library.json)
         git diff --exit-code --stat "$pin" -- skill_check/src skill_check/pyproject.toml \
-          || { echo "FAIL library: skill_check isn't as it was at $pin; commit it, then put that commit in library.json"; exit 1; }
+          || { echo "FAIL library: skill_check isn't as it was at $pin, or this clone hasn't that commit; commit skill_check, then put that commit in library.json"; exit 1; }
 
   unit:
     desc: "The unit tests of skill_check, the tools, then each skill, skills/<name>/tests/test_*.py; a check script with no tests fails"
-    env:
-      PYTHONPATH: skill_check/src # the library as it is now, for every test, not the one a check's header names
     cmds:
-      - uv run --no-project --python {{.PYTHON}} {{.TOOLS_WITH}} python -m unittest discover -s skill_check/tests
-      - uv run --no-project --python {{.PYTHON}} {{.TOOLS_WITH}} python -m unittest discover -s tools/tests -t .
+      - "{{.RUN}} python -m unittest discover -s skill_check/tests"
+      - "{{.RUN}} python -m unittest discover -s tools/tests -t ."
       - |
         missing=0
         for d in skills/*/; do
@@ -51,24 +51,22 @@ tasks:
         [ "$missing" -eq 0 ] || exit 1
         for d in skills/*/; do
           [ -d "${d}tests" ] || { echo "unit: ${d%/} has no checks, so no tests"; continue; }
-          uv run --no-project --python {{.PYTHON}} {{.TOOLS_WITH}} python -m unittest discover -s "${d}tests" || exit 1
+          {{.RUN}} python -m unittest discover -s "${d}tests" || exit 1
         done
 
   coverage:
     desc: "Line and branch coverage of skill_check, the tools and the skills' scripts by their unit tests, at least COVERAGE_MIN percent"
-    env:
-      PYTHONPATH: skill_check/src
     cmds:
       - |
         rm -f .coverage
-        uv run --no-project --python {{.PYTHON}} --with coverage=={{.COVERAGE_VERSION}} {{.TOOLS_WITH}} \
+        {{.RUN}} --with coverage=={{.COVERAGE_VERSION}} \
           python -m coverage run --append --branch --source skill_check/src -m unittest discover -s skill_check/tests -q || exit 1
-        uv run --no-project --python {{.PYTHON}} --with coverage=={{.COVERAGE_VERSION}} {{.TOOLS_WITH}} \
+        {{.RUN}} --with coverage=={{.COVERAGE_VERSION}} \
           python -m coverage run --append --branch --source tools --omit "tools/tests/*" \
           -m unittest discover -s tools/tests -t . -q || exit 1
         for d in skills/*/; do
           [ -d "${d}tests" ] || continue
-          uv run --no-project --python {{.PYTHON}} --with coverage=={{.COVERAGE_VERSION}} {{.TOOLS_WITH}} \
+          {{.RUN}} --with coverage=={{.COVERAGE_VERSION}} \
             python -m coverage run --append --branch --source "${d}scripts" -m unittest discover -s "${d}tests" -q || exit 1
         done
         uv run --no-project --python {{.PYTHON}} --with coverage=={{.COVERAGE_VERSION}} \

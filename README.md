@@ -24,8 +24,8 @@ Skills for writing skills.
 3. `scripts/check_sort.py` fails a row with no ruling, a drop with no question, or no model and effort. Claude fixes what it prints.
 4. Claude writes the skill by the rules in `references/skill.md`, what makes a good skill: `SKILL.md`, a reference file for each area of the work, and a check script with its `rules.json` (`work-write.md`). The script starts as a copy of `scripts/blank.py`, which already reads the reply and the hook and prints what breaks; Claude writes only what its rules decide.
 5. `scripts/check_sort.py --written` holds the written skill to the rulings and to its shape. `skills/write-skill/rules.json` lists every rule it fails, with its fix. Claude fixes what it prints.
-6. Claude writes the check's unit tests (`work-tests.md`): a copy of `scripts/blank_tests.py`, which already runs each case as a reply and as the hook, with replies that must pass and, for every rule, replies that must fail. Where a test shows the check doesn't do what its rule says, Claude fixes the check.
-7. `scripts/check_tests.py` runs those tests, and fails a check with no tests, tests that fail, and a rule no case breaks. Claude fixes what it prints. Then `scripts/check_sort.py --written` runs once more, since the check may have changed.
+6. Claude writes the check's unit tests (`work-tests.md`): a copy of `scripts/blank_tests.py`, which already runs the check and its hook, filled in with replies that must pass and, for every rule, replies that must fail. Where a test shows the check doesn't do what its rule says, Claude fixes the check.
+7. `scripts/check_tests.py` runs those tests, and fails a check with no tests, or with tests that fail, as they do when a rule has no case. Claude fixes what it prints. Then `scripts/check_sort.py --written` runs once more, since the check may have changed.
 
 The run ends with the questions, then `call-skill: success` or the step it failed at. To overturn a ruling, change it in `sources/rulings.json`, or say so in the owner's words, and run again.
 

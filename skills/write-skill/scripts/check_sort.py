@@ -95,15 +95,20 @@ def sections(body: str) -> tuple[list[str], dict[str, list[str]]]:
     )
 
 
+def starts(out: Path, fields: dict[str, Any]) -> bool:
+    """Tell whether a skill only starts a workflow: its `metadata` names the file it `starts`, there in its plugin."""
+    metadata = fields.get("metadata")
+    workflow = metadata.get("starts") if isinstance(metadata, dict) else None
+    return bool(workflow) and (out.parents[1] / str(workflow)).is_file()
+
+
 def misfit(out: Path, fields: dict[str, Any], act: list[str], settings: dict[str, Any]) -> dict[str, bool]:
     """Hold what lets a skill be started by name and verify itself: its inputs, model, effort, check and hook.
 
-    A skill whose `metadata` names the workflow file it `starts`, there in its plugin, is held to none of it. A skill
-    without its one check isn't also told what is wrong with the check, its hook and its last step.
+    A skill that only starts a workflow is held to none of it. A skill without its one check isn't also told what is
+    wrong with the check, its hook and its last step.
     """
-    metadata = fields.get("metadata")
-    starts = metadata.get("starts") if isinstance(metadata, dict) else None
-    if starts and (out.parents[1] / str(starts)).is_file():
+    if starts(out, fields):
         return {}
     checks = list((out / "scripts").glob("check_*.py"))
     check = checks[0] if len(checks) == 1 else None

@@ -73,7 +73,7 @@ CHECKED = {"goes_to": "check", "rule": "B1"}
 DROP = {"goes_to": "drop", "reason": "not about the work", "question": ASKED}
 # what a passing check leaves in dropped.md for R2's ruling, and what it prints
 DROPPED = f"# Dropped\n\n## not about the work\n\n- {R2}, in words.md: {ASKED}\n"
-COUNTED = "Dropped: 1 of {rows}, in {root}/sources/dropped.md\nFAILS: 0\n"
+COUNTED = "Dropped: 1 of 2, in {root}/sources/dropped.md\nFAILS: 0\n"
 SETTINGS = {"model": "haiku", "effort": "low"}
 # A reference that says R1, the ruling that names it, and the SKILL.md whose step loads it.
 RULE = "Name the branch `<type>/<slug>`."
@@ -102,19 +102,47 @@ KEPT = RULED | {
 KEPT_ROW = f'R1 "The file {DRAW}"'
 OLD_DRAW = {f"sources/old/{DRAW}": "draw(1)\n"}
 
-# Each case: the files, then what dropped.md holds and what is printed before the zero count.
+# Each case: the command line's flags, the files, then what dropped.md holds and what is printed before the zero count.
 TELLS = {
+    "rows said once are listed with the one they share with, and its line or rule once it is written": (
+        OUT,
+        rows(*TEXTS, "Give it a name.", "One line.", "A single line.")
+        | rulings(
+            TEACH,
+            DROP,
+            TEACH | {"line": f"  {STEP}", "same_as": "R1"},
+            CHECKED,
+            CHECKED | {"line": "Was taught.", "same_as": "R4"},
+        )
+        | WRITTEN,
+        f"""{DROPPED}
+## kept, and said once with another row
+
+- R3 "Give it a name.", in words.md, as {R1}:   {STEP}
+- R5 "A single line.", in words.md, as R4 "One line.": B1
+""",
+        "Dropped: 1 of 5, in {root}/sources/dropped.md\n",
+    ),
+    "a row to be said with another is listed before it is written": (
+        [],
+        rulings({"goes_to": "teach"}, {"goes_to": "teach", "same_as": "R1"}),
+        f"# Dropped\n\n## kept, and said once with another row\n\n- {R2}, in words.md, as {R1}\n",
+        "Dropped: 0 of 2, in {root}/sources/dropped.md\n",
+    ),
     "dropped rows are listed under the reason they share, a heading under its own": (
+        [],
         rows(*TEXTS, "It was long.", "## Act") | rulings(TEACH, DROP, DROP, {"goes_to": "drop"}),
         f'{DROPPED}- R3 "It was long.", in words.md: {ASKED}\n\n## a heading\n\n- R4 "## Act", in words.md\n',
         "Dropped: 3 of 4, in {root}/sources/dropped.md\n",
     ),
     "a kept row's question prints, then the settings'": (
+        [],
         rulings(TEACH | {"question": "Q. Pick: a"}, TEACH, settings=SETTINGS | {"question": "S. Pick: b"}),
         "# Dropped\n",
         "Dropped: 0 of 2, in {root}/sources/dropped.md\nQ1: Q. Pick: a\nQ2: S. Pick: b\n",
     ),
     "each part of an old script that holds no rule is listed with why": (
+        [],
         RULED
         | {
             "sources/old-rules.json": json.dumps([
@@ -126,6 +154,7 @@ TELLS = {
         "Dropped: 1 of 2, in {root}/sources/dropped.md\n",
     ),
     "a rule on the steps is dropped": (
+        [],
         rows(TEXTS[1], reads="steps") | rulings(DROP),
         DROPPED.replace("R2", "R1"),
         "Dropped: 1 of 1, in {root}/sources/dropped.md\n",
@@ -136,12 +165,6 @@ TELLS = {
 PASSES = {
     "every row has a ruling": ([], RULED),
     "written: SKILL.md holds the teach row's line": (OUT, RULED | WRITTEN),
-    "written: rows that say the same share a line, or have one each in the skill and its rules": (
-        OUT,
-        rows(TEXTS[0], TEXTS[1], TEXTS[0], "One line.")
-        | rulings(TEACH, DROP, TEACH | {"same_as": "R1"}, CHECKED | {"same_as": "R1"})
-        | WRITTEN,
-    ),
     "written: a heading inside code, fenced or indented, doesn't count": (
         OUT,
         RULED | WRITTEN | skill_md(step=f"{STEP}\n```\n## In\n```\n\n        # a comment"),
@@ -230,6 +253,12 @@ BREAKS = {
         rulings(TEACH, DROP, settings=SETTINGS | {"question": "No words give the model."}),
         "S7",
         RULINGS,
+    ),
+    "S9: a row of the owner's words is dropped for an old rule": (
+        [],
+        rulings(TEACH, DROP | {"reason": "another old rule says otherwise"}),
+        "S9",
+        R2,
     ),
     "S8: a row says the same as one that is dropped": ([], rulings(TEACH | {"same_as": "R2"}, DROP), "S8", R1),
     "S8: a row says the same as one that isn't there": ([], rulings(TEACH | {"same_as": "R9"}, DROP), "S8", R1),
@@ -368,7 +397,6 @@ class TestMain(unittest.TestCase):
                 # Arrange
                 root = Path(folder)
                 write(root, ROWS | files)
-                counted = COUNTED.format(root=root, rows=len(json.loads((ROWS | files)["sources/sentences.json"])))
                 printed = io.StringIO()
 
                 # Act
@@ -377,11 +405,11 @@ class TestMain(unittest.TestCase):
 
                 # Assert
                 dropped = (root / "sources" / "dropped.md").read_text(encoding="utf-8")
-                self.assertEqual((code, printed.getvalue(), dropped), (0, counted, DROPPED))
+                self.assertEqual((code, printed.getvalue(), dropped), (0, COUNTED.format(root=root), DROPPED))
 
     def test_main_succeeds_with_something_to_tell(self) -> None:
         """The dropped rows go in dropped.md and their count prints; every other question prints."""
-        for name, (files, listed, lines) in TELLS.items():
+        for name, (flags, files, listed, lines) in TELLS.items():
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 # Arrange
                 root = Path(folder)
@@ -390,7 +418,7 @@ class TestMain(unittest.TestCase):
 
                 # Act
                 with contextlib.redirect_stdout(printed):
-                    code = check_sort.main([str(root / "sources")])
+                    code = check_sort.main([str(root / "sources"), *(flag.format(root=root) for flag in flags)])
 
                 # Assert
                 dropped = (root / "sources" / "dropped.md").read_text(encoding="utf-8")

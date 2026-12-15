@@ -45,6 +45,7 @@ RULES = {
 }
 KEPT = ("teach", "check")
 GOES_TO = (*KEPT, "drop")
+OLD_RULE = "another old rule says otherwise"  # a reason to drop a row, as work-compare.md words it
 UNREAD = ("S1 ", "W1 ", "T1 ", "T2 ")  # how a line starts for a file that isn't there or can't be read
 QUESTION = re.compile(r".+ Pick: \S.*")  # as tools/call_skill.py reads a question; one line, `.` stops at its end
 MARKDOWN = MarkdownIt("commonmark")
@@ -177,6 +178,8 @@ def unsorted(row: dict[str, Any], ruling: dict[str, Any]) -> str:
         return "S2"
     if row.get("reads") == "steps" and ruling["goes_to"] != "drop":
         return "S6"
+    if ruling.get("reason") == OLD_RULE and not row["source"].startswith("old:"):
+        return "S9"
     needed = ruling["goes_to"] == "drop" and not row["text"].startswith("#")
     return "S3" if not asks(ruling, needed=needed) or (needed and not ruling.get("reason")) else ""
 
@@ -198,9 +201,10 @@ def paired(ruled: list[tuple[dict[str, str], dict[str, Any]]]) -> tuple[list[str
     return loose, apart
 
 
-def place(ruling: dict[str, Any]) -> tuple[object, ...]:
-    """Give where the skill says a kept row: its file and line there, or its rule."""
-    return ruling.get("file", "SKILL.md"), ruling.get("line"), ruling.get("rule")
+def place(ruling: dict[str, Any]) -> set[tuple[str, str]]:
+    """Give where the skill says a kept row: its file and the line there, or its rule when it is checked."""
+    names = ("rule",) if ruling["goes_to"] == "check" else ("file", "line")
+    return list_rules.places({name: ruling[name] for name in names if name in ruling})
 
 
 def asks(ruling: dict[str, Any], *, needed: bool = False) -> bool:
@@ -256,7 +260,8 @@ def unwritten(
 def tell(sources: Path, ruled: list[tuple[dict[str, str], dict[str, Any]]], settings: dict[str, Any]) -> list[str]:
     """Write the dropped rows to dropped.md; gives the line that counts them, then the other rulings' questions.
 
-    A dropped heading may have no reason and no question. Last come the old scripts' parts that gave no row.
+    A dropped heading may have no reason and no question. Then come the kept rows that are said where another is, each
+    with that one and the line or rule that says both once it is written, and last the old scripts' parts with no row.
     """
     path = sources / "dropped.md"
     dropped = [(row, ruling) for row, ruling in ruled if ruling["goes_to"] == "drop"]
@@ -266,6 +271,12 @@ def tell(sources: Path, ruled: list[tuple[dict[str, str], dict[str, Any]]], sett
         question = f": {ruling['question']}" if "question" in ruling else ""
         line = f"- {named(row)}, in {row['source']}{question}\n"
         reasons.setdefault(str(ruling.get("reason", "a heading")), []).append(line)
+    names = {row["id"]: named(row) for row, _ in ruled}
+    for row, ruling in ruled:
+        if "same_as" in ruling and ruling["goes_to"] in KEPT:
+            said = f": {ruling.get('rule') or ruling.get('line')}" if list_rules.places(ruling) else ""
+            line = f"- {named(row)}, in {row['source']}, as {names[ruling['same_as']]}{said}\n"
+            reasons.setdefault("kept, and said once with another row", []).append(line)
     for entry in load(sources / "old-rules.json") or []:
         if "none" in entry:
             line = f"- {entry['unit']}, line {entry['line']}: {entry['none']}\n"

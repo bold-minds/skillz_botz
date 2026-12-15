@@ -70,7 +70,9 @@ def is_said_once(one: list[Ruled], other: list[Ruled]) -> bool:
 
 def place(row: Ruled) -> tuple[object, ...]:
     """Give where the new skill says a kept row: its rule, or its file and the line there."""
-    return (row.get("rule"),) if row["goes_to"] == "check" else (row.get("file", "SKILL.md"), row.get("says"))
+    return (
+        (row.get("rule"),) if row["goes_to"] == "check" else (row.get("file", "SKILL.md"), str(row.get("says")).strip())
+    )
 
 
 def compare(planted: dict[str, list[Any]], sources: Path, out: Path) -> list[str]:

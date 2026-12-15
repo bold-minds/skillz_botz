@@ -7,7 +7,7 @@ When no ruling has a `line` or a `rule`, nothing is written yet: write every fil
 When some have one, `{out}` holds what they say. Leave that as it is, and write only what has changed:
 
 - A `teach` or `check` ruling without its `line` or `rule` is new: write its row, in place of what it replaces. When the skill says it already, only note where, as step 6 says.
-- A `drop` ruling with a `line` or a `rule` was kept before: take that line or rule out of the skill, unless a kept row's ruling names the same one. Leave the ruling as it is.
+- A `drop` ruling with a `line` or a `rule` was kept before: take that line or rule out of the skill. When a kept row's ruling names the same one, write it again from the kept rows alone. Leave the dropped row's ruling as it is.
 
 1. Run `cat {skill}/references/skill.md` and follow every rule it prints in all you write.
 2. Unless the skill only starts a workflow, write `{out}/rules.json` and `{out}/scripts/check_<output>.py`, named for what the skill makes, and unlike any old file it keeps:

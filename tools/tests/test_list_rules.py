@@ -187,12 +187,19 @@ TAKEN = {
     "a sentence whose rule is gone goes": ({"R1": SAID | GONE}, STYLE, "Name it.\n", [], {}),
     "a sentence whose line is gone goes": ({"R1": LINE | GONE}, RULES, "Name it.\n", [], {}),
     "a sentence that was never written goes": ({"R1": {"goes_to": "check"}}, RULES, "Name it.\n", [], {}),
-    "a sentence whose rule a kept row needs goes": (
+    "a sentence that shares its rule stays, and the rule is written again for the other": (
         {"R1": SAID, "R2": SAID},
         RULES,
         "Name it.\n",
-        [],
-        {"R2": SAID},
+        [KEEP],
+        {"R2": {"goes_to": "check"}, "R1": SAID | GONE},
+    ),
+    "a sentence that shares its line stays, and the line is written again for the other": (
+        {"R1": LINE, "R2": LINE},
+        STYLE,
+        "Name it.\n",
+        [KEEP],
+        {"R2": {"goes_to": "teach", "file": "references/style.md"}, "R1": LINE | GONE},
     ),
     "a sentence that came back is ruled anew": (
         {"R1": SAID | GONE},

@@ -35,6 +35,7 @@ run-skill <plugin folder> <skill> --reply <file> [<input>=<value> ...]
 ```
 
 - The skill's frontmatter names its inputs (`arguments`), its `model` and its `effort`. A wrong or missing input stops the step before any session starts.
+- The session may do what your own Claude Code settings allow. Nobody is there to ask, so anything they would ask about is refused.
 - The skill's check, its one `scripts/check_*.py`, gets the reply file and the inputs. A failure goes back to the same session to fix.
 - A reply of only `Q<n>: <question>` lines stops the step for the owner. The last lines say where the answer goes; the next run hands it to the session that asked.
 - The step's state sits beside the reply file. Running the same command again goes on from there, after a crash too. A finished step isn't run again until what it was given changes.

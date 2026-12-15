@@ -18,22 +18,20 @@ from unittest import mock
 from tools import run_skill
 from tools.run_skill import Result
 
-# A stand-in claude. It logs its session, model, effort, plugin and prompt, then gives the next reply in `replies`:
-# a text, or an [error, exit code] pair.
+# A stand-in claude. It logs its arguments and prompt, then gives the next reply in `replies`: a text, or an
+# [error, exit code] pair.
 CLAUDE = f"""#!{sys.executable}
 import json, pathlib, sys
 args, here = sys.argv[1:], pathlib.Path(__file__).parent
-value = lambda flag: args[args.index(flag) + 1] if flag in args else ""
 with (here / "calls").open("a") as log:
-    flags = [value(flag) for flag in ("--resume", "--model", "--effort", "--plugin-dir")]
-    log.write(json.dumps([*flags, sys.stdin.read()]) + "\\n")
+    log.write(json.dumps([*args, sys.stdin.read()]) + "\\n")
 reply, *rest = json.loads((here / "replies").read_text())
 (here / "replies").write_text(json.dumps(rest))
 if isinstance(reply, list):
     sys.stderr.write(reply[0])
     sys.exit(reply[1])
 print(json.dumps({{
-    "session_id": value("--resume") or "new",
+    "session_id": args[args.index("--resume") + 1] if "--resume" in args else "new",
     "result": reply,
     "total_cost_usd": 0.25,
     "modelUsage": {{"haiku-5": {{}}}},
@@ -103,7 +101,9 @@ class Case:
 
     def leaves(self, root: Path) -> tuple[list[Any], dict[str, Any] | None, str | None]:
         """Give what the run leaves, as left() reads it."""
-        calls = [[session, "haiku", "low", str(root / self.plugin), prompt] for session, prompt in self.calls]
+        flags = ["-p", "--output-format", "json", "--model", "haiku", "--effort", "low"]
+        plugin = ["--plugin-dir", str(root / self.plugin)]
+        calls = [[*flags, *(["--resume", s] if s else []), *plugin, prompt] for s, prompt in self.calls]
         return calls, self.state, self.reply
 
 

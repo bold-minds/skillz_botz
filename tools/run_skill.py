@@ -11,7 +11,7 @@ Usage (bin/run-skill runs this file; the first line runs it through uv, which fe
 
 The skill is <plugin folder>/skills/<skill>/SKILL.md. Its frontmatter names its inputs (`arguments`), its `model` and
 its `effort`. Give every input; `<input>=` with no value says there is none. The skill works in the folder this is run
-from.
+from, and may do what your own Claude Code settings allow; anything they would ask about is refused.
 
 Claude's reply lands in the reply file. The skill's check, its one scripts/check_*.py, gets that file and the inputs;
 when it fails, its lines go back to the same session to fix, config/run.json's `fix_rounds` times. A skill with no
@@ -190,8 +190,7 @@ def ask(step: Step, prompt: str, session: str = "") -> tuple[str, str]:
     """
     args = [step.claude, "-p", "--output-format", "json", "--model", step.model, "--effort", step.effort]
     args += ["--resume", session] if session else []
-    args += ["--plugin-dir", str(step.plugin), "--permission-mode", SETTINGS["permission_mode"]]
-    args += ["--allowedTools", *SETTINGS["allowed_tools"]]
+    args += ["--plugin-dir", str(step.plugin)]
     # claude is the resolved binary. It holds the lock too, so a step isn't started twice when only its runner died.
     proc = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true]
         args, input=prompt, capture_output=True, text=True, errors="replace", check=False, pass_fds=[step.lock]

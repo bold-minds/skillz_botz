@@ -6,7 +6,7 @@ Skills for writing skills.
 
 - A skill's `SKILL.md` teaches how to do the work: the method, the judgment calls, which tool to use, and examples.
 - A rule that a script or linter can decide from the output is a check, and never a sentence in `SKILL.md`, except what the check holds the output to: `## Out` states it once, so the output comes out right the first time, and no step repeats it. Each check has a unit test, with a broken output for every rule that it must fail.
-- A skill makes one thing. An action that can't be undone, such as a push, a post or a merge, is a step of the workflow, after the skill's check passes.
+- A skill makes one thing. An action that can't be undone, such as a push, a post or a merge, is a step of the workflow that calls the skill, after the skill's check passes.
 
 ## write-skill
 
@@ -18,7 +18,7 @@ Skills for writing skills.
 `tools/call_skill.py` runs the steps of `skills/write-skill/skill.json` in order, printing each line as it happens. Scripts decide what is done; Claude does only the two judgment steps.
 
 1. `tools/list_rules.py` lists every sentence of the sources and the old skill as a row.
-2. Claude rules each row `teach`, `check` or `drop`; a dropped row gets a question with a pick (`work-sort.md`).
+2. Claude rules each row `teach`, `check` or `drop`; a dropped row, or a dropped action in a kept one, gets a question with a pick (`work-sort.md`).
 3. `scripts/check_sort.py` fails a row with no ruling, or a drop with no question. Claude fixes what it prints.
 4. Claude writes the skill by the rules in `references/skill.md`, what makes a good skill: `SKILL.md`, a reference file for each area of the work, and a check script with its `rules.json` (`work-write.md`).
 5. `scripts/check_sort.py --written` holds the written skill to the rulings and to its shape. `skills/write-skill/rules.json` lists every rule it fails, with its fix. Claude fixes what it prints.

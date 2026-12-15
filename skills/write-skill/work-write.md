@@ -8,7 +8,7 @@ Write the skill in `{out}` from the rulings in `{sources}/rulings.json`; `{sourc
    - The script takes the path of a file holding the output, prints a line for each rule the output breaks, then `FAILS: <n>`, and exits 0 only at `FAILS: 0`. Make it executable.
    - Where a linter for the output already decides a rule, the script runs that linter for it, and says what to install when the linter isn't there. Write your own code only for what no linter decides.
 3. Write each `{out}/references/<area>.md` a `teach` ruling names as its `file`, from those rows, and the `check` rows of its area, and only what they say: a title, then the rules. A rule gets an example only when its rows give one.
-4. Write `{out}/SKILL.md`. It says every `teach` row that names no `file`; beyond those rows it holds only what `references/skill.md` and this step ask for:
+4. Write `{out}/SKILL.md`. It says every `teach` row that names no `file`, less any action the row's `question` says was dropped; beyond those rows it holds only what `references/skill.md` and this step ask for:
    - Frontmatter, a title, then `## In`, `## Out`, `## Think` when there is something to ask, and `## Act`, in that order, and no other section.
    - `## Out` states, once, all that `rules.json` holds the output to, so the output comes out right the first time. A rule of one area goes in that area's reference instead, when it has one. How to do the work stays in `## Act`.
    - Say a thing once: a step doesn't repeat `## Out`, and no `## Think` question mirrors a step or an `## Out` line.

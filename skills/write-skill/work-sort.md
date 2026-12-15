@@ -6,8 +6,8 @@
 2. Rule each row:
    - `teach`: it says what the skill does, when it is used, or how to do the work: a method, a judgment call, which tool to use, an example. The new skill will say it.
    - `check`: a script can decide it from the skill's output alone. The new check script will enforce it.
-   - `drop`: the new skill leaves it out. A row of the old skill that the owner's words replace whole drops, and so does a row that says only what the model would do unasked. A row that has the skill take an action that can't be undone, such as a push, a post or a merge, drops too: the workflow takes it.
-3. A row that holds several rules still gets one ruling, by the parts the new skill keeps: `teach` when one of them needs teaching, else `check`.
+   - `drop`: the new skill leaves it out. A row of the old skill that the owner's words replace whole drops, and so does a row that says only what the model would do unasked. A row that only has the skill take an action that can't be undone, such as a push, a post or a merge, drops too: the workflow that calls the skill takes it.
+3. A row that holds several rules still gets one ruling, by the parts the new skill keeps: `teach` when one of them needs teaching, else `check`. When the part left out is an action that can't be undone, the ruling gets a `question` too, as step 7 says.
 4. Give a `teach` ruling a `file`, `references/<area>.md`, when its row is a rule of one area of the work, such as a language, a tool or a kind of output, that only some of the skill's tasks touch. Without `file`, SKILL.md says the row.
 5. Rule an old file's row by what the file holds: `check` for a check script or its `rules.json` when their checks carry over, `teach` for a file the new skill still uses.
 6. Write each ruling in `{sources}/rulings.json` under its row's id: `{"R1": {"goes_to": "teach"}, "R2": {"goes_to": "drop", "question": "<question>"}}`.

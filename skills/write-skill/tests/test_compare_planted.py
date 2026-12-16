@@ -12,7 +12,8 @@ from pathlib import Path
 from typing import Any
 
 import compare_planted
-from case_folder import put, run
+
+from tools.tests.case_folder import put, run
 
 CASES = json.loads(Path(__file__).with_name("compare_planted_cases.json").read_text(encoding="utf-8"))
 

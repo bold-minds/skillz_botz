@@ -101,6 +101,10 @@
       "old-units.json": [{"unit": "scripts/check_menu.py:", "from": 1, "to": 40}],
       "old-rules.json": "["
     },
+    "the rules are in an object": {
+      "old-units.json": [{"unit": "scripts/check_menu.py:", "from": 1, "to": 40}],
+      "old-rules.json": {"rules": []}
+    },
     "the rules aren't a list of objects": {
       "old-units.json": [{"unit": "scripts/check_menu.py:", "from": 1, "to": 40}],
       "old-rules.json": ["a menu has at most 14 dishes"]

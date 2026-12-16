@@ -7,7 +7,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from case_folder import SKILL, line, put, run
+from rule_line import SKILL, line
+
+from tools.tests.case_folder import put, run
 
 sys.path.insert(0, str(SKILL / "scripts"))
 

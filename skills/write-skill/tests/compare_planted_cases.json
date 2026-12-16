@@ -38,6 +38,9 @@
     "a script's rule is listed at the constant that holds its value": {
       "rows": {"R7": {"id": "R7", "source": "old:check.py:count", "text": "at most 9 beds", "line": 1}}
     },
+    "a script's rule is listed at the last line of its statement": {
+      "rows": {"R7": {"id": "R7", "source": "old:check.py:count", "text": "at most 9 beds", "line": 9}}
+    },
     "a rule said twice is taught once and checked once": {
       "rulings": {"R3": {"goes_to": "check", "rule": "B1"}},
       "prints": {"twice": "ok twice: SKILL.md:1 Be short. -> R2 teach: Be short. | SKILL.md:1 Not long. -> R3 check: Not long. => nine beds at most"}
@@ -67,6 +70,10 @@
       "rows": {"R7": {"id": "R7", "source": "old:check.py:count", "text": "at most 9 beds", "line": 6}},
       "prints": {"script_only": "FAIL script_only: check.py:8 most beds -> no row"}
     },
+    "a script's rule was never listed, only the constant beside its own": {
+      "rows": {"R7": {"id": "R7", "source": "old:check.py:count", "text": "at most 9 beds", "line": 2}},
+      "prints": {"script_only": "FAIL script_only: check.py:8 most beds -> no row"}
+    },
     "a script's rule was never listed, only another script's at that line": {
       "rows": {"R7": {"id": "R7", "source": "old:check_all.py:count", "text": "at most 9 beds", "line": 8}},
       "prints": {"script_only": "FAIL script_only: check.py:8 most beds -> no row"}
@@ -82,6 +89,12 @@
     "a rule said twice is still taught twice": {
       "rulings": {"R3": {"goes_to": "teach", "line": "Not long."}},
       "prints": {"twice": "FAIL twice: SKILL.md:1 Be short. -> R2 teach: Be short. | SKILL.md:1 Not long. -> R3 teach: Not long."}
+    },
+    "a contradiction is settled in silence": {
+      "rulings": {"R4": {"goes_to": "teach", "line": "Sow in May."}},
+      "prints": {
+        "contradicts": "FAIL contradicts: SKILL.md:1 Sow in May. -> R4 teach: Sow in May. | SKILL.md:1 Sow in June. -> R5 drop: Sow in June."
+      }
     },
     "a contradiction is asked about only where it was dropped": {
       "rulings": {"R4": {"goes_to": "teach", "line": "Sow in May."}, "R5": {"goes_to": "drop", "question": "June? Pick: no"}},

@@ -120,6 +120,10 @@ NO_STORE: dict[str, tuple[list[Step], dict[str, object]]] = {
             "count": "2 of 2 answered",
         },
     ),
+    "one question, answered in one tab and noted in another": (
+        [press("Q1", "agree"), note("Q1", "Yes!", tab=1), reload],
+        {"browser": {"Q1": {"agree": True, "notes": "Yes!"}}, "cards": ["Agree Yes!", ""], "count": "1 of 2 answered"},
+    ),
 }
 WITH_STORE: dict[str, tuple[list[Step], dict[str, object]]] = {
     "the first answer, then notes": (
@@ -192,17 +196,17 @@ WITH_STORE: dict[str, tuple[list[Step], dict[str, object]]] = {
             "saved": SAVED,
         },
     ),
-    "the store is down": (
-        [wait(), press("Q1", "agree"), wait(), store(down=True), press("Q1", "disagree"), wait()],
+    "the store is back: it is sent by itself": (
+        [wait(), store(down=True), press("Q1", "disagree"), wait(), store(down=False), wait(milliseconds=15_000)],
         {
-            "store": {"Q1": {"agree": True}},
-            "browser": {"Q1": {"agree": False}},
+            "store": {"Q1": {"agree": False}},
+            "browser": {},
             "cards": ["Disagree ", ""],
             "count": "1 of 2 answered",
-            "saved": UNSAVED,
+            "saved": SAVED,
         },
     ),
-    "the store is back": (
+    "the store is back when the page is opened again": (
         [wait(), store(down=True), press("Q1", "disagree"), wait(), store(down=False), reload, wait()],
         {
             "store": {"Q1": {"agree": False}},
@@ -264,6 +268,24 @@ class TestQuestionsPage(unittest.TestCase):
 
                 # Assert
                 self.assertEqual(result, {"store": None, "saved": UNSAVED} | expected)
+
+    def test_questions_page_fails_with_the_store_down(self) -> None:
+        """The store stays as it was, the browser keeps what was given since, and the page says so."""
+        # Arrange
+        steps = [wait(), press("Q1", "agree"), wait(), store(down=True), press("Q1", "disagree"), wait()]
+
+        # Act
+        result = self.look(STORE, steps)
+
+        # Assert
+        expected = {
+            "store": {"Q1": {"agree": True}},
+            "browser": {"Q1": {"agree": False}},
+            "cards": ["Disagree ", ""],
+            "count": "1 of 2 answered",
+            "saved": UNSAVED,
+        }
+        self.assertEqual(result, expected)
 
 
 if __name__ == "__main__":

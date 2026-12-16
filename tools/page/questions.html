@@ -35,7 +35,7 @@ const unsent = {};  // what was given and the store doesn't have yet, by questio
 let store = null;  // the page's document in claude.ai's db, once it has been read
 let sending = false;
 
-// what the browser keeps of a question, so tabs don't undo each other; some browsers refuse
+// what the browser keeps of a question, for all its tabs; some browsers refuse
 function browser(act, id, value) {
   try { return localStorage[act](`${KEY}/${id}`, value); } catch { return null; }
 }
@@ -52,7 +52,7 @@ function show(card, given) {
 }
 
 function give(card, given) {
-  unsent[card.id] = {...unsent[card.id], ...given};
+  unsent[card.id] = {...JSON.parse(browser("getItem", card.id)), ...unsent[card.id], ...given};
   browser("setItem", card.id, JSON.stringify(unsent[card.id]));
   show(card, given);
   send();
@@ -82,7 +82,10 @@ async function send() {
       }
     }
     say(SAVED);
-  } catch { say(UNSAVED); }
+  } catch (error) {
+    say(UNSAVED);
+    if (error.code === "unavailable") setTimeout(send, 10_000);
+  }
   sending = false;
 }
 

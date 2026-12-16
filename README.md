@@ -75,6 +75,23 @@ A skill brings only its template, in [Jinja2](https://jinja.palletsprojects.com/
 
 `make-page questions.html open-<output>.json <out.html>` makes the page of questions a skill asks: each with its pick to agree or disagree with, and notes either way. It all saves by itself, in the page's store (claude.ai's `db`) at `answers/<made-from>`, as `{"Q1": {"agree": true, "notes": ""}}`. With no store it stays in the browser, and the page says so.
 
+## words
+
+`words` keeps everything the owner says about a piece of work in one file, `words.json`, in their exact words, and knows whether what they approved is still what is there. Like `make-page`, any skill can run it, and it needs [uv](https://docs.astral.sh/uv/).
+
+| Command | What it does |
+|---|---|
+| `words add <words.json> <entries.json>` | Keeps each entry of a list, `{"where": "chat", "step": "write-menu", "kind": "comment", "about": "Soup", "version": "", "words": "make it hot"}`, and prints its id. `kind` is `said`, `comment` or `answer`. The same entry again is left alone |
+| `words version <words.json> <path>...` | Prints the version of those files and folders as they are now |
+| `words approve <words.json> --step <step> --where <where> --words <file> --shown <version> <path>...` | Keeps an approval in the words the file holds, and prints `Approved: W4`. When the paths are no longer at the version shown, keeps nothing: `Changed since shown` |
+| `words approved <words.json> --step <step> <path>...` | Prints `Approved: W4` while the step's last approval is of exactly these paths as they are. Else `Not approved: never`, or `Not approved: changed since W4: menu/menu.json` |
+| `words notes <words.json> --step <step> [--since <id>]` | Prints the step's comments and answers as JSON, all of them or those after an entry |
+
+- A step is any name. Work that repeats has a name for each time.
+- A version is the same however the paths are written. Inside a folder, hidden files don't count. Neither do open questions (`open-*.json`), anything with a `made-from` stamp, such as `make-page`'s pages, or `words.json` itself, so a page made again doesn't undo an approval.
+- Keep `<words.json>.versions/` beside `words.json`: it holds each approved file's hash, which is how `approved` names what changed.
+- Every command exits 0 when it did it or it is so, else 1 with one line that says why.
+
 ## skill_check
 
 `skill_check/` is the Python library every written skill's check runs on. It holds what is the same in every skill: reading the reply, the inputs and the hook, printing what broke, and running the check's unit tests. What is about one skill's output, its rules and its examples, stays in the skill.

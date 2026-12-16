@@ -207,8 +207,8 @@ def unwritten(
     """Hold the written skill, its SKILL.md there, to the rulings, each paired with its row.
 
     Gives a line per teach row whose file doesn't hold its line, per check row whose rule rules.json doesn't hold, per
-    old file kept but not there as it was, per dropped row still written, per reference file SKILL.md doesn't name,
-    and for SKILL.md's shape.
+    old file kept but not there as it was, or dropped but still there, per dropped row still written, per reference file
+    SKILL.md doesn't name, and for SKILL.md's shape.
     """
     skill_md, rules = (out / "SKILL.md").read_text(encoding="utf-8"), rules_of(out)
     said = still_said(out, {row["id"]: ruling for row, ruling in ruled})
@@ -216,13 +216,14 @@ def unwritten(
     for row, ruling in ruled:
         file, line, old = str(ruling.get("file", "SKILL.md")), ruling.get("line"), row["source"].removeprefix("old:")
         broken = {"W18": row["id"] in said}
+        if row["text"] == f"The file {old}":
+            there = (out / old).is_file() and filecmp.cmp(sources / "old" / old, out / old, shallow=False)
+            broken["W17"] = {"teach": not there, "drop": there}.get(ruling.get("goes_to"), False)
         if ruling.get("goes_to") == "teach":
             references.add(file)
             broken["W2"] = not (isinstance(line, str) and line.strip() in (lines_of(out / file) or ()))
-            if row["text"] == f"The file {old}":
+            if "W17" in broken:
                 kept.add(old)
-                copy = sources / "old" / old
-                broken["W17"] = not ((out / old).is_file() and filecmp.cmp(copy, out / old, shallow=False))
         elif ruling.get("goes_to") == "check":
             broken["W3"] = ruling.get("rule") not in rules
         fails += [fail(rule, named(row)) for rule, is_broken in broken.items() if is_broken]

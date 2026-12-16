@@ -145,6 +145,18 @@ TELLS = {
         '# Dropped\n\n## a heading\n\n- R1 "## Act", in words.md\n',
         "Dropped: 1 of 1, in {root}/sources/dropped.md\n",
     ),
+    "a new file may have the name of a dropped one": (
+        OUT,
+        rows("The file scripts/check_branch.py", source="old:scripts/check_branch.py")
+        | rulings(DROP)
+        | WRITTEN
+        | {"sources/old/scripts/check_branch.py": "print('OK')\n"},
+        (
+            '# Dropped\n\n## not about the work\n\n- R1 "The file scripts/check_branch.py",'
+            f" in old:scripts/check_branch.py: {ASKED}\n"
+        ),
+        "Dropped: 1 of 1, in {root}/sources/dropped.md\n",
+    ),
     "an old row may be dropped for what another old rule says": (
         [],
         rows(TEXTS[1], source="old:SKILL.md") | rulings(DROP | {"reason": OLD_RULE}),
@@ -417,6 +429,15 @@ BREAKS = {
         KEPT | WRITTEN | OLD_DRAW | {f"{FOLDER}/scripts/check_draw.py": "draw(2)\n"},
         "W17",
         KEPT_ROW,
+    ),
+    "W17: an old file that was dropped is still there": (
+        OUT,
+        rows("The file .gitignore", source="old:.gitignore")
+        | rulings(DROP)
+        | WRITTEN
+        | {"sources/old/.gitignore": "*.log\n", f"{FOLDER}/.gitignore": "*.log\n"},
+        "W17",
+        'R1 "The file .gitignore"',
     ),
     "W18: the skill still says a dropped row": (OUT, rulings(TEACH, DROP | {"line": FIRST}) | WRITTEN, "W18", R2),
     "W18: a reference still says a dropped row": (

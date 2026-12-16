@@ -166,11 +166,11 @@ RUNS = {
         ["step 1 script: echo ROOT/doc.log: success", "  ROOT/doc.log"],
         [],
     ),
-    "a script's question prints once, at the end": (
-        skill(script(f"echo '{QUESTION}'"), script(f"echo '{QUESTION}'"), script("true")),
+    "the last questions a script printed print at the end": (
+        skill(script("echo 'Q1: Red? Pick: no'"), script(f"echo '{QUESTION}'"), script("true")),
         [],
         [
-            f"step 1 script: echo '{QUESTION}': success",
+            "step 1 script: echo 'Q1: Red? Pick: no': success",
             f"step 2 script: echo '{QUESTION}': success",
             "step 3 script: true: success",
             QUESTION,

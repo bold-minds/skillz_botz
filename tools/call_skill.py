@@ -19,8 +19,8 @@ so may a work file. Steps run in the folder this is run from.
   anew at each new low. Claude gets the first lines, as many as run.json's `fix_lines`, and the count.
 - A Claude step runs `claude -p` with the work file, on run.json's model.
 
-Prints each line as it happens: a line per step and per fix, with each script's lines under it; then every
-`Q<n>: <question> Pick: <pick>` line a script printed, each once; then `call-skill: success` or
+Prints each line as it happens: a line per step and per fix, with each script's lines under it; then the
+`Q<n>: <question> Pick: <pick>` lines of the last script that printed any; then `call-skill: success` or
 `call-skill: fail at step <n>`. Exits 0 on success, else 1.
 """
 
@@ -179,15 +179,15 @@ def run_claude(run: Run, work: str, fix: str = "") -> tuple[bool, str]:
 def check(run: Run, cmd: str, number: int) -> tuple[bool, list[str]]:
     """Run a script step's command once and print it, with its lines; its question lines are kept for the end.
 
-    Gives whether it succeeded, and its output lines.
+    They take the place of an earlier script's, which numbered what was open then. Gives whether it succeeded, and its
+    output lines.
     """
     ok, lines = run_script(run, cmd)
     run.say(f"step {number} script: {run.fill(cmd, quote=False)}: {'success' if ok else 'fail'}")
+    run.questions = [line for line in lines if QUESTION.fullmatch(line)] or run.questions
     for line in lines:
         if not QUESTION.fullmatch(line):
             run.say(f"  {line}")
-        elif line not in run.questions:
-            run.questions.append(line)
     return ok, lines
 
 

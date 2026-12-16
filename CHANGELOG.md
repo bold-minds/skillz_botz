@@ -7,6 +7,8 @@
 - What several rows say is said once in the new skill. Two old rules that contradict each other are asked about, and the owner's words win over both.
 - The working folder keeps the old skill as it was, each row and its ruling, so a later run changes only what new or changed words ask for. A sentence taken out of the words is taken out of the skill.
 - An old script or other file that the new skill still uses stays as it was. Every `tests/` folder of the old skill is left out, and the files in it counted.
+- `/settle-question` tries to settle a question from the owner's words, the work, other files and the installed tools, and hands back an answer, a default, or one pick for the owner. A written skill runs it on each question it would ask.
+- A written skill that other skills run in the middle of their work runs apart, with no hook; its last step runs its check.
 - A written skill makes one thing. An action that can't be undone is left to the workflow that calls the skill, with a question.
 - A written `SKILL.md` has a title, then In, Out, Think when there is something to ask, and Act. The rules of one area of the work go in `references/<area>.md`, read only when the work needs them.
 - A written skill replies with its output, `Missing:` lines or questions with picks, and verifies itself: a `Stop` hook runs its check and sends a broken reply back once. The check runs a linter where one decides a rule, has a unit test for every rule, and runs on the library `skill_check`, at a pinned version.

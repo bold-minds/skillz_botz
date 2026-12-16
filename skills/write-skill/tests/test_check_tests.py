@@ -34,9 +34,8 @@ def broken(output, asks, inputs):
 if __name__ == "__main__":
     sys.exit(skill_check.main(__file__, broken))
 """
-FRONT = "---\nname: say-word\narguments: [seen]\nhooks: scripts/check_word.py --hook\n---\n"
 UNTESTED = {
-    f"{FOLDER}/SKILL.md": FRONT,
+    f"{FOLDER}/SKILL.md": "---\nname: say-word\narguments: [seen]\n---\n",
     f"{FOLDER}/rules.json": '[{"id": "B1", "rule": "the reply is `good`", "fix": "reply `good`"}]',
     f"{FOLDER}/scripts/check_word.py": CHECK,
 }
@@ -55,9 +54,8 @@ PASSES = {
     "a helper of the skill's, with tests of its own, is left alone": WRITTEN
     | {f"{FOLDER}/tests/test_list_words.py": "import not_a_package\n"},
     "an old check script that is kept needs no tests": WRITTEN | {f"{FOLDER}/scripts/check_old.py": "print('OK')\n"},
-    "a check script that no hook runs, as in a skill that only starts a workflow, needs no tests": {
-        f"{FOLDER}/SKILL.md": "---\nname: say-word\narguments: [seen]\nmetadata: {starts: run.py}\n---\n",
-        f"{FOLDER}/scripts/check_word.py": "",
+    "a script that only names skill_check, as in a skill that only starts a workflow, needs no tests": {
+        f"{FOLDER}/scripts/check_word.py": 'WANTED = "sys.exit(skill_check.main(__file__, broken))"\n',
     },
 }
 # Each case: the skill's files, then the rule broken.

@@ -41,13 +41,14 @@ HOOK = """hooks:
         - type: command
           command: '"${CLAUDE_PLUGIN_ROOT}"/skills/name-branch/scripts/check_branch.py --hook'
           once: true"""
+APART = "context: fork\nbackground: false"  # what a skill that runs apart has in its hook's place
 FRONT = f"{NAMES}\narguments: [task]\nmodel: haiku\neffort: low\n{HOOK}"
 HEADINGS = ("# Name branch", "## In", "## Out", "## Think", "## Act")
 NO_ROWS = "| Input | What it must hold |\n|---|---|"
 TABLE = f"{NO_ROWS}\n| `task` | A title and a few lines |"
 FIRST = "1. Check the task against `## In`."  # Act's first step
 STEP = "2. Name a git branch for the task."  # the line that says R1
-LAST = "3. Run `${CLAUDE_SKILL_DIR}/scripts/check_branch.py` on the reply and fix what it prints."
+LAST = "3. Run `${CLAUDE_SKILL_DIR}/scripts/check_branch.py <the file>` as it stands, never through `python`."
 
 
 def skill_md(front: str = FRONT, headings: tuple[str, ...] = HEADINGS, **parts: str) -> dict[str, str]:
@@ -144,6 +145,18 @@ TELLS = {
         '# Dropped\n\n## a heading\n\n- R1 "## Act", in words.md\n',
         "Dropped: 1 of 1, in {root}/sources/dropped.md\n",
     ),
+    "a new file may have the name of a dropped one": (
+        OUT,
+        rows("The file scripts/check_branch.py", source="old:scripts/check_branch.py")
+        | rulings(DROP)
+        | WRITTEN
+        | {"sources/old/scripts/check_branch.py": "print('OK')\n"},
+        (
+            '# Dropped\n\n## not about the work\n\n- R1 "The file scripts/check_branch.py",'
+            f" in old:scripts/check_branch.py: {ASKED}\n"
+        ),
+        "Dropped: 1 of 1, in {root}/sources/dropped.md\n",
+    ),
     "an old row may be dropped for what another old rule says": (
         [],
         rows(TEXTS[1], source="old:SKILL.md") | rulings(DROP | {"reason": OLD_RULE}),
@@ -218,8 +231,11 @@ PASSES = {
     ),
     "written: the last step may run over several lines": (
         OUT,
-        RULED | WRITTEN | skill_md(last="3. Check the reply:\n   `${CLAUDE_SKILL_DIR}/scripts/check_branch.py`."),
+        RULED
+        | WRITTEN
+        | skill_md(last="3. Check it:\n   `${CLAUDE_SKILL_DIR}/scripts/check_branch.py`,\n   never through `python`."),
     ),
+    "written: a skill that runs apart has no hook": (OUT, RULED | WRITTEN | skill_md(FRONT.replace(HOOK, APART))),
     "written: a skill that only starts a workflow has no check, hook, model or effort": (
         OUT,
         RULED | STARTS | {"made/workflows/name.py": ""},
@@ -382,6 +398,11 @@ BREAKS = {
     "W10: the effort isn't the settings'": shape("W10", skill_md(FRONT.replace("effort: low", "effort: high"))),
     "W10: the arguments aren't a list": shape("W10", skill_md(FRONT.replace("[task]", "task"), table=NO_ROWS)),
     "W11: there is no hook": shape("W11", skill_md(FRONT.replace(HOOK, ""))),
+    "W11: a skill that runs apart has a hook": shape("W11", skill_md(f"{FRONT}\n{APART}")),
+    "W11: a skill that runs apart doesn't say its caller waits": shape(
+        "W11", skill_md(FRONT.replace(HOOK, "context: fork"))
+    ),
+    "W11: a skill with a hook says its caller waits": shape("W11", skill_md(f"{FRONT}\nbackground: false")),
     "W11: the hook finds its script by the skill's folder": shape(
         "W11", skill_md(FRONT.replace('"${CLAUDE_PLUGIN_ROOT}"/skills/name-branch', "${CLAUDE_SKILL_DIR}"))
     ),
@@ -401,6 +422,10 @@ BREAKS = {
     "W13: an input has no row": shape("W13", skill_md(FRONT.replace("[task]", "[task, out]"))),
     "W13: a row isn't an input": shape("W13", skill_md(table=f"{TABLE}\n| `repo` | The repository |")),
     "W14: the last step doesn't run the check": shape("W14", skill_md(last=f"{LAST}\n4. Reply with the name.")),
+    "W14: the last step doesn't say how to start the check": shape(
+        "W14", skill_md(last="3. Run `${CLAUDE_SKILL_DIR}/scripts/check_branch.py` on the reply.")
+    ),
+    "W16: the check ends in another way": shape("W16", {CHECK: RUNS.replace("sys.exit(", "print(")}),
     "W15: an input's name follows a $": shape("W15", skill_md(step=f"{STEP}\nIts title is in $task.")),
     "W15: all the arguments are filled in": shape("W15", skill_md(step=f"{STEP}\nThe task: $ARGUMENTS")),
     "W15: the first argument is filled in": shape("W15", skill_md(step=f"{STEP}\nThe task: $0")),
@@ -410,6 +435,15 @@ BREAKS = {
         KEPT | WRITTEN | OLD_DRAW | {f"{FOLDER}/scripts/check_draw.py": "draw(2)\n"},
         "W17",
         KEPT_ROW,
+    ),
+    "W17: an old file that was dropped is still there": (
+        OUT,
+        rows("The file .gitignore", source="old:.gitignore")
+        | rulings(DROP)
+        | WRITTEN
+        | {"sources/old/.gitignore": "*.log\n", f"{FOLDER}/.gitignore": "*.log\n"},
+        "W17",
+        'R1 "The file .gitignore"',
     ),
     "W18: the skill still says a dropped row": (OUT, rulings(TEACH, DROP | {"line": FIRST}) | WRITTEN, "W18", R2),
     "W18: a reference still says a dropped row": (

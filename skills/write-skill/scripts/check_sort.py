@@ -34,7 +34,7 @@ from typing import Any
 
 import yaml
 from markdown_it import MarkdownIt
-from report import fail, load, report
+from report import ENDS, fail, load, report
 from rulings import places, still_said
 
 KEPT = ("teach", "check")
@@ -99,7 +99,8 @@ def misfit(
     """Hold what lets a skill be started by name and verify itself: its inputs, model, effort, check and hook.
 
     A skill that only starts a workflow is held to none of it. A skill without its one check, beside any old one among
-    the files it `kept`, isn't also told what is wrong with the check, its hook and its last step.
+    the files it `kept`, isn't also told what is wrong with the check, its hook and its last step. One that runs apart
+    has no hook, since Claude Code runs none for it, and its caller waits for it.
     """
     if starts(out, fields):
         return {}
@@ -108,14 +109,17 @@ def misfit(
     code = check.read_text(encoding="utf-8") if check else ""
     command = f'"${{CLAUDE_PLUGIN_ROOT}}"/skills/{out.name}/scripts/{check.name if check else ""} --hook'
     hooks = {"Stop": [{"hooks": [{"type": "command", "command": command, "once": True}]}]}
+    wanted = (None, False) if fields.get("context") == "fork" else (hooks, None)
     last = "\n".join(act[max((number for number, line in enumerate(act) if STEP.match(line)), default=0) :])
     return {
         "W10": not isinstance(fields.get("arguments"), list)
         or any(fields.get(name) != settings.get(name) for name in ("model", "effort")),
-        "W11": check is not None and not (fields.get("hooks") == hooks and os.access(check, os.X_OK)),
+        "W11": check is not None
+        and not ((fields.get("hooks"), fields.get("background")) == wanted and os.access(check, os.X_OK)),
         "W12": check is None,
-        "W14": check is not None and f"scripts/{check.name}" not in last,
-        "W16": check is not None and not (f'"{LIBRARY}"' in code and "skill_check.main(__file__, broken)" in code),
+        "W14": check is not None
+        and not (f"${{CLAUDE_SKILL_DIR}}/scripts/{check.name}" in last and "never through `python`" in last),
+        "W16": check is not None and not (f'"{LIBRARY}"' in code and ENDS.search(code)),
     }
 
 
@@ -204,8 +208,8 @@ def unwritten(
     """Hold the written skill, its SKILL.md there, to the rulings, each paired with its row.
 
     Gives a line per teach row whose file doesn't hold its line, per check row whose rule rules.json doesn't hold, per
-    old file kept but not there as it was, per dropped row still written, per reference file SKILL.md doesn't name,
-    and for SKILL.md's shape.
+    old file kept but not there as it was, or dropped but still there, per dropped row still written, per reference file
+    SKILL.md doesn't name, and for SKILL.md's shape.
     """
     skill_md, rules = (out / "SKILL.md").read_text(encoding="utf-8"), rules_of(out)
     said = still_said(out, {row["id"]: ruling for row, ruling in ruled})
@@ -213,13 +217,14 @@ def unwritten(
     for row, ruling in ruled:
         file, line, old = str(ruling.get("file", "SKILL.md")), ruling.get("line"), row["source"].removeprefix("old:")
         broken = {"W18": row["id"] in said}
+        if row["text"] == f"The file {old}":
+            there = (out / old).is_file() and filecmp.cmp(sources / "old" / old, out / old, shallow=False)
+            broken["W17"] = {"teach": not there, "drop": there}.get(ruling.get("goes_to"), False)
         if ruling.get("goes_to") == "teach":
             references.add(file)
             broken["W2"] = not (isinstance(line, str) and line.strip() in (lines_of(out / file) or ()))
-            if row["text"] == f"The file {old}":
+            if "W17" in broken:
                 kept.add(old)
-                copy = sources / "old" / old
-                broken["W17"] = not ((out / old).is_file() and filecmp.cmp(copy, out / old, shallow=False))
         elif ruling.get("goes_to") == "check":
             broken["W3"] = ruling.get("rule") not in rules
         fails += [fail(rule, named(row)) for rule, is_broken in broken.items() if is_broken]

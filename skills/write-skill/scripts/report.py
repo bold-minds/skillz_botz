@@ -2,6 +2,7 @@
 """What write-skill's checks share: how they read a JSON file, and how they print the broken rules of rules.json."""
 
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -10,6 +11,9 @@ RULES = {
     rule["id"]: rule
     for rule in json.loads((Path(__file__).resolve().parents[1] / "rules.json").read_text(encoding="utf-8"))
 }
+
+# how a written skill's own check ends, which an old script it keeps doesn't
+ENDS = re.compile(r"^\s*sys\.exit\(skill_check\.main\(__file__, broken\)\)$", re.MULTILINE)
 
 
 def load(path: Path) -> Any:  # ruff: ignore[any-type]: whatever JSON the file holds

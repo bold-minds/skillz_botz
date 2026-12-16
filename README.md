@@ -7,7 +7,7 @@ Skills for writing skills.
 - A skill's `SKILL.md` teaches how to do the work: the method, the judgment calls, which tool to use, and examples.
 - A rule that a script or linter can decide from the output is a check, and never a sentence in `SKILL.md`, except what the check holds the output to: `## Out` states it once, so the output comes out right the first time, and no step repeats it. Each check has a unit test, with a broken output for every rule that it must fail.
 - A skill makes one thing. An action that can't be undone, such as a push, a post or a merge, is a step of the workflow that calls the skill, after the skill's check passes.
-- A skill verifies itself. Its frontmatter names its inputs, model and effort, and a `Stop` hook runs its check when Claude says it is finished, so a check that was skipped still runs: a broken reply goes back to be fixed, once. The skill is started by name, as `/<plugin>:<skill> <input>=<value> ...`.
+- A skill verifies itself. Its frontmatter names its inputs, model and effort, and a `Stop` hook runs its check when Claude says it is finished, so a check that was skipped still runs: a broken reply goes back to be fixed, once. A skill that other skills run in the middle of their work runs apart (`context: fork`); Claude Code runs no hook for it, so its last step is what runs its check. The skill is started by name, as `/<plugin>:<skill> <input>=<value> ...`.
 - A skill replies in one of three ways: the output, `Missing:` lines for inputs it can't work without, or `Q<n>:` questions, each with a pick.
 
 ## write-skill
@@ -29,7 +29,7 @@ Keep the working folder, one for each skill: it is what makes rulings stand on t
 6. A fresh Claude compares the kept rows with each other (`work-compare.md`). Rows that say the same thing are to be said once, and `dropped.md` lists them, with the line or the check's rule that says them. Of two old rows that contradict each other one is kept, with a question; the owner's words always win over an old row, with none. A later run compares only what is new.
 7. `scripts/check_sort.py` runs again, on what that changed.
 8. Claude writes the skill by the rules in `references/skill.md`, what makes a good skill: `SKILL.md`, a reference file for each area of the work, and a check script with its `rules.json` (`work-write.md`). The script runs on the library `skill_check`, so Claude writes only what its rules decide. The first run writes every file anew; a later one changes only what new or changed rulings ask for.
-9. `scripts/check_sort.py --written` holds the written skill to the rulings and to its shape: each kept row is in it, rows that say the same are said in one place, each old file it still uses is there as it was, and it no longer says what a dropped row's ruling names. `skills/write-skill/rules.json` lists every rule it fails, with its fix. Claude fixes what it prints.
+9. `scripts/check_sort.py --written` holds the written skill to the rulings and to its shape: each kept row is in it, rows that say the same are said in one place, each old file it still uses is there as it was, each it doesn't is gone, and it no longer says what a dropped row's ruling names. `skills/write-skill/rules.json` lists every rule it fails, with its fix. Claude fixes what it prints.
 10. Claude writes the check's unit tests (`work-tests.md`): replies that must pass and, for every rule, replies that must fail, which `skill_check` runs. Where a test shows the check doesn't do what its rule says, Claude fixes the check.
 11. `scripts/check_tests.py` runs those tests, and fails a check with no tests, or with tests that fail, as they do when a rule has no case. Claude fixes what it prints.
 12. `scripts/check_sort.py --written` runs once more, since the check may have changed.
@@ -39,6 +39,17 @@ The run says how many rows were dropped and where they are listed, and ends with
 To change the skill, change the owner's words and run again. A change made by hand in the skill is in no row, so no run lists it, and a later run may write over it. A sentence taken out of the owner's words is taken out of the skill too: its row stays, dropped, until the skill no longer says it. To overturn a ruling, say so in the owner's words, or change only its `goes_to` in `rulings.json`, and run again. Leave the rest of the ruling as it is: its `reason` is how a later run knows that the owner put the row back.
 
 Each script's first lines say what it does and how to run it. The runner's settings are in `tools/config/`: its model, and the shape of a `skill.json`. write-skill's are in its `sort.json`: the old skill's files the listing skips, and the abbreviations that don't end a sentence. write-skill's own `SKILL.md` is one step that calls the runner.
+
+## settle-question
+
+`/settle-question question=<...> work=<files> words=<file>` tries to settle one question before it reaches the owner. It only reads: the owner's words first, then the work, other files and the installed tools. It replies in one of four ways:
+
+- `settled`: the answer, and the line, file or tool it comes from.
+- `default`: an answer to take, when nothing settles it and it is easy to undo.
+- `question`: one pick for the owner, when nothing settles it and it spends money, would cost more than an hour to change later, or somebody outside would see it, and always for what only the owner can say.
+- `returned`: what the question lacks.
+
+Another choice it runs into comes back as a `New question:` line, never answered. The skills that write-skill writes run it on each question they would ask.
 
 ## skill_check
 

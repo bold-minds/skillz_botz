@@ -15,16 +15,17 @@ so may a work file. Steps run in the folder this is run from.
 
 - A script step runs its command: exit 0 is success; anything else is fail. With `fix`, a fail hands the script's
   lines to Claude with that work file, in the session the work file already ran in when there is one, and the script
-  runs again. It goes back for as long as the count it prints, `FAILS: <n>`, falls, and `retry` times more, counted
-  anew at each new low. Claude gets the first lines, as many as run.json's `fix_lines`, and the count.
+  runs again. A round that takes the count it prints, `FAILS: <n>`, to no new low uses up one `retry`; a new low gives
+  them all back. Claude gets the first lines, as many as run.json's `fix_lines`, and the count.
 - A Claude step runs `claude -p` with the work file, on run.json's model.
 
 Prints each line as it happens: a line per step and per fix, with each script's lines under it; then the
-`Q<n>: <question> Pick: <pick>` lines of the last script that printed any; then `call-skill: success` or
-`call-skill: fail at step <n>`. Exits 0 on success, else 1.
+`Q<n>: <question> Pick: <pick>` lines that each script, the first word of a `cmd`, printed when it last ran; then
+`call-skill: success` or `call-skill: fail at step <n>`. Exits 0 on success, else 1.
 """
 
 import argparse
+import itertools
 import json
 import math
 import os
@@ -60,7 +61,7 @@ class Run:
     cwd: Path
     say: Callable[[str], None]
     sessions: dict[str, str] = field(default_factory=dict)
-    questions: list[str] = field(default_factory=list)
+    questions: dict[str, list[str]] = field(default_factory=dict)  # by script, those of its latest run
 
     def fill(self, text: str, *, quote: bool = True) -> str:
         """Put the run's values in a command's or a work file's placeholders; any other `{word}` stays as written.
@@ -179,12 +180,11 @@ def run_claude(run: Run, work: str, fix: str = "") -> tuple[bool, str]:
 def check(run: Run, cmd: str, number: int) -> tuple[bool, list[str]]:
     """Run a script step's command once and print it, with its lines; its question lines are kept for the end.
 
-    They take the place of an earlier script's, which numbered what was open then. Gives whether it succeeded, and its
-    output lines.
+    They take the place of those it printed before. Gives whether it succeeded, and its output lines.
     """
     ok, lines = run_script(run, cmd)
     run.say(f"step {number} script: {run.fill(cmd, quote=False)}: {'success' if ok else 'fail'}")
-    run.questions = [line for line in lines if QUESTION.fullmatch(line)] or run.questions
+    run.questions[shlex.split(cmd)[0]] = [line for line in lines if QUESTION.fullmatch(line)]
     for line in lines:
         if not QUESTION.fullmatch(line):
             run.say(f"  {line}")
@@ -199,8 +199,8 @@ def failures(lines: list[str]) -> float:
 def step_runs(run: Run, step: dict[str, Any], number: int) -> bool:
     """Run one step: Claude on its work file, or a script and, while it fails, its fix; true when the run goes on.
 
-    A round after which the script's count is lower doesn't use up a retry, and one after which it is the lowest yet
-    gives back those used. A count can only reach a new low so many times, so the rounds end.
+    A round uses up a retry, unless it takes the script's count to a new low, which gives back those used. A count can
+    only reach a new low so many times, so the rounds end.
     """
     if step["type"] == "claude":
         ok, how = run_claude(run, step["cmd"])
@@ -208,7 +208,7 @@ def step_runs(run: Run, step: dict[str, Any], number: int) -> bool:
         return ok
     ok, lines = check(run, step["cmd"], number)
     retries = allowed = step.get("retry", 1) if "fix" in step else 0
-    before = lowest = failures(lines)
+    lowest = failures(lines)
     while retries and not ok:
         most = DEFAULTS["fix_lines"]
         told = "\n".join([*lines[:most], *filter(COUNT.fullmatch, lines[most:])]) or "(no output)"
@@ -219,8 +219,8 @@ def step_runs(run: Run, step: dict[str, Any], number: int) -> bool:
             return False
         ok, lines = check(run, step["cmd"], number)
         now = failures(lines)
-        retries = allowed if now < lowest else retries - (now >= before)
-        before, lowest = now, min(now, lowest)
+        retries = allowed if now < lowest else retries - 1
+        lowest = min(now, lowest)
     return ok
 
 
@@ -237,7 +237,7 @@ def call(skill: Path, given: list[str], claude: str | None, cwd: Path, say: Call
         if not step_runs(run, step, number):
             stopped = number
             break
-    for question in run.questions:
+    for question in itertools.chain(*run.questions.values()):
         say(question)
     say("call-skill: success" if stopped is None else f"call-skill: fail at step {stopped}")
     return int(stopped is not None)

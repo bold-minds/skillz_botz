@@ -166,15 +166,37 @@ RUNS = {
         ["step 1 script: echo ROOT/doc.log: success", "  ROOT/doc.log"],
         [],
     ),
-    "the last questions a script printed print at the end": (
-        skill(script("echo 'Q1: Red? Pick: no'"), script(f"echo '{QUESTION}'"), script("true")),
+    "a script's question prints at the end, whatever runs after it": (
+        skill(script(f"echo '{QUESTION}'"), script("true")),
+        [],
+        [f"step 1 script: echo '{QUESTION}': success", "step 2 script: true: success", QUESTION],
+        [],
+    ),
+    "each script's questions print at the end": (
+        skill(script(f"echo '{QUESTION}'"), script("printf 'Q1: Red? Pick: no'")),
+        [],
+        [
+            f"step 1 script: echo '{QUESTION}': success",
+            "step 2 script: printf 'Q1: Red? Pick: no': success",
+            QUESTION,
+            "Q1: Red? Pick: no",
+        ],
+        [],
+    ),
+    "a script that runs again asks only what it asked last": (
+        skill(script("echo 'Q1: Red? Pick: no'"), script(f"echo '{QUESTION}'")),
         [],
         [
             "step 1 script: echo 'Q1: Red? Pick: no': success",
             f"step 2 script: echo '{QUESTION}': success",
-            "step 3 script: true: success",
             QUESTION,
         ],
+        [],
+    ),
+    "a script that runs again and asks nothing has no question left": (
+        skill(script(f"echo '{QUESTION}'"), script("echo settled")),
+        [],
+        [f"step 1 script: echo '{QUESTION}': success", "step 2 script: echo settled: success", "  settled"],
         [],
     ),
 }
@@ -275,9 +297,6 @@ STOPS = {
             f"  fix: claude work.md: {DONE}",
             "step 1 script: ./count.sh: fail",
             "  FAILS: 1",
-            f"  fix: claude work.md: {DONE}",
-            "step 1 script: ./count.sh: fail",
-            "  FAILS: 2",
         ],
         1,
     ),

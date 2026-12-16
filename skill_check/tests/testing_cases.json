@@ -5,14 +5,24 @@
   },
 
   "right": {
+    "files": {"every.md": "good"},
     "succeeds": {
+      "a file that every case has": {"reply": "good", "inputs": {"seen": "<root>/every.md"}},
+      "a file that is another in this case": {"reply": "fine", "inputs": {"seen": "<root>/every.md"}, "files": {"every.md": "fine"}, "env": {"WORD": "fine"}},
       "only that seen is missing": {"reply": "Missing: seen: a path"},
       "only that task is missing": {"reply": "Missing: task: a title"},
       "the word": {"reply": "good"},
+      "a file that holds JSON": {"reply": "[\"é\"]", "inputs": {"seen": "<root>/a.json"}, "files": {"a.json": ["é"]}, "env": {"WORD": "[\"é\"]"}},
+      "a command that stands in": {
+        "reply": "said",
+        "files": {"bin/say": "#!/bin/sh\necho said\n"},
+        "env": {"SAY": "say", "PATH": "<root>/bin:/usr/bin:/bin"}
+      },
       "the folder in every text": {"reply": "<root>", "inputs": {"seen": "<root>/in/a.md"}, "files": {"in/a.md": "<root>"}, "env": {"WORD": "<root>"}}
     },
     "fails": {
       "another word": {"reply": "bad", "breaks": [["B1", "reply"]]},
+      "a file that isn't there in this case": {"reply": "good", "inputs": {"seen": "<root>/every.md"}, "files": {"every.md": null}, "breaks": [["B2", "<root>/every.md"]]},
       "a file that isn't text": {"reply": "good", "inputs": {"seen": "<root>/a.md"}, "files": {"a.md": "\udcff"}, "breaks": [["B2", "<root>/a.md"]], "env": {"WORD": "good"}}
     }
   },
@@ -99,15 +109,18 @@
       "files": {"tests/check_word.json": "{\"succeeds\": {\"the word\": {\"reply\": \"good\"}, \"the word\": {\"reply\": \"bad\"}}}"},
       "says": ["can't be read as JSON: `the word` is given twice"]
     },
-    "it is a list": {"files": {"tests/check_word.json": []}, "says": ["must hold `succeeds` and `fails`, each an object of cases by their names"]},
+    "it is a list": {
+      "files": {"tests/check_word.json": []},
+      "says": ["must hold `succeeds` and `fails`, cases by their names, and may hold `files`, each of them an object"]
+    },
     "a table is a list": {
       "files": {"tests/check_word.json": {"succeeds": [{"reply": "good"}]}},
-      "says": ["must hold `succeeds` and `fails`, each an object of cases by their names"]
+      "says": ["must hold `succeeds` and `fails`, cases by their names, and may hold `files`, each of them an object"]
     },
     "a table has another name, and a case is only its reply": {
       "files": {"tests/check_word.json": {"succeeds": {"the word": "good"}, "fails": {}, "success": {}}},
       "says": [
-        "holds `success`, which is neither `succeeds` nor `fails`",
+        "holds `success`, which isn't `files`, `succeeds` or `fails`",
         "the case `the word` in `succeeds` must hold `reply`, and may hold only `env`, `files`, `inputs` beside it"
       ]
     },

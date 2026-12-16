@@ -17,10 +17,12 @@ from skill_check import testing
 
 CASES = json.loads(Path(__file__).with_name("testing_cases.json").read_text(encoding="utf-8"))
 TESTS = "tests/check_word.json"
-# The made-up skill's scripts: its reply is the word, which is in the file `seen` names, else in WORD, else `good`.
+# The made-up skill's scripts: its reply is the word, which is in the file `seen` names, else what the command SAY names
+# prints, else in WORD, else `good`.
 CODE = {
     "scripts/beside.py": 'GOOD = "good"\n',
     "scripts/check_word.py": """import os
+import subprocess
 import sys
 from pathlib import Path
 import skill_check
@@ -28,6 +30,8 @@ from beside import GOOD
 
 def broken(output, asks, inputs):
     word = os.environ.get("WORD", GOOD)
+    if "SAY" in os.environ:
+        word = subprocess.run([os.environ["SAY"]], capture_output=True, text=True).stdout.strip()
     if "seen" in inputs:
         try:
             word = Path(inputs["seen"]).read_text(encoding="utf-8")

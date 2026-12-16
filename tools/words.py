@@ -16,7 +16,7 @@ Usage (the first line runs it through uv, which fetches the pinned Python):
 `<words.json>` is a list, oldest first. An entry is never changed or removed, and all in it is text: its `id` and the
 time it was kept, `at`, then what was given:
 - `where` it was said, and the `step` of the work it is for: any name.
-- `kind`: `said`, `comment`, `answer` or `approval`.
+- `kind`: `said`, `comment`, `answer`, `approval`, or `withdrawal`, which takes the step's approval back.
 - what it is `about`, and the `version` of that; each may be empty.
 - `words`: the owner's, exactly as they came, line endings and all.
 
@@ -49,7 +49,8 @@ if TYPE_CHECKING:
 
 GIVEN = ("where", "step", "kind", "about", "version", "words")  # what an entry to add holds
 NOTES = ("comment", "answer")
-SAID = ("said", *NOTES)  # the kinds `add` takes: an approval is kept by `approve`, with what it covers
+SAID = ("said", *NOTES, "withdrawal")  # the kinds `add` takes: an approval is kept by `approve`, with what it covers
+DECIDES = ("approval", "withdrawal")
 # how a generated file starts: make-page's stamp in a page's head, or the first key of a whiteboard.json
 MADE = re.compile(rb'\s*(<.*?<meta name="made-from" content=|\{\s*"made-from":\s*)"[0-9a-f]+"', re.DOTALL)
 HEAD = 2**16  # bytes, far more than comes before a stamp
@@ -179,6 +180,11 @@ def version_of(found: dict[str, str]) -> str:
     return hashlib.sha256(json.dumps(found, sort_keys=True).encode()).hexdigest()
 
 
+def decisions(entries: list[dict[str, str]], step: str) -> list[dict[str, str]]:
+    """Find a step's approvals and withdrawals, the last of which decides."""
+    return [entry for entry in entries if entry["kind"] in DECIDES and entry["step"] == step]
+
+
 def add(args: argparse.Namespace) -> tuple[str, int]:
     """Keep each entry given, unless it is there already, an answer as the question's last one; prints each one's id."""
     given = load(args.entries, GIVEN, SAID)
@@ -188,6 +194,8 @@ def add(args: argparse.Namespace) -> tuple[str, int]:
             alike = [old for old in entries if all(old[key] == entry[key] for key in GIVEN[:-1])]
             if entry["kind"] == "answer":
                 alike = alike[-1:]  # an answer changed, then changed back, is the last one again
+            if entry["kind"] == "withdrawal":  # and so is one of an approval given again
+                alike = [old for old in decisions(entries, entry["step"])[-1:] if old in alike]
             there = [old["id"] for old in alike if old["words"] == entry["words"]]
             ids.append(there[0] if there else keep(entries, entry))
     return "\n".join(ids), 0
@@ -225,10 +233,12 @@ def approve(args: argparse.Namespace) -> tuple[str, int]:
 def approved(args: argparse.Namespace) -> tuple[str, int]:
     """Say whether the step's last approval is of exactly these paths as they are now, and if not, what changed."""
     entries = load_kept(args.file) if args.file.exists() else []
-    approvals = [entry for entry in entries if entry["kind"] == "approval" and entry["step"] == args.step]
-    if not approvals:
+    decided = decisions(entries, args.step)
+    if not decided:
         return "Not approved: never", 1
-    last, now = approvals[-1], contents(args.file, args.paths)
+    last, now = decided[-1], contents(args.file, args.paths)
+    if last["kind"] == "withdrawal":
+        return f"Not approved: taken back in {last['id']}", 1
     if version_of(now) == last["version"]:
         return f"Approved: {last['id']}", 0
     if places(args.file, args.paths) != last["about"]:

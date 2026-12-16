@@ -81,16 +81,34 @@ A skill brings only its template, in [Jinja2](https://jinja.palletsprojects.com/
 
 | Command | What it does |
 |---|---|
-| `words add <words.json> <entries.json>` | Keeps each entry of a list, `{"where": "chat", "step": "write-menu", "kind": "comment", "about": "Soup", "version": "", "words": "make it hot"}`, and prints its id. `kind` is `said`, `comment` or `answer`. The same entry again is left alone; an answer changed and then changed back is kept again |
+| `words add <words.json> <entries.json>` | Keeps each entry of a list, `{"where": "chat", "step": "write-menu", "kind": "comment", "about": "Soup", "version": "", "words": "make it hot"}`, and prints its id. `kind` is `said`, `comment`, `answer`, or `withdrawal`, which takes the step's approval back. The same entry again is left alone; an answer changed and then changed back is kept again |
 | `words version <words.json> <path>...` | Prints the version of those files and folders as they are now |
 | `words approve <words.json> --step <step> --where <where> --words <file> --shown <version> <path>...` | Keeps an approval in the words the file holds, and prints `Approved: W4`. When the paths are no longer at the version shown, keeps nothing: `Changed since shown` |
-| `words approved <words.json> --step <step> <path>...` | Prints `Approved: W4` while the step's last approval is of exactly these paths as they are. Else `Not approved: never`, `Not approved: changed since W4: menu/menu.json`, or `Not approved: W4 is of menu` when other paths are asked about |
+| `words approved <words.json> --step <step> <path>...` | Prints `Approved: W4` while the step's last approval is of exactly these paths as they are. Else `Not approved: never`, `Not approved: changed since W4: menu/menu.json`, `Not approved: taken back in W5`, or `Not approved: W4 is of menu` when other paths are asked about |
 | `words notes <words.json> --step <step> [--since <id>]` | Prints the step's comments and answers as JSON, all of them or those after an entry |
 
 - A step is any name. Work that repeats has a name for each time.
 - A version is the same however the paths are written. Inside a folder, hidden files don't count. Neither do open questions (an `open-*.json` that holds `questions`), anything with a `made-from` stamp, such as `make-page`'s pages, or `words.json` itself, so a page made again doesn't undo an approval.
 - Keep `<words.json>.versions/` beside `words.json`: it holds each approved file's hash, which is how `approved` names what changed.
 - Every command exits 0 when it did it or it is so, 1 with one line that says why not, and 2 with its usage when it is typed wrong.
+
+## review-page
+
+`/review-page page=<files> words=<words.json> step=<step> [approve=<files>] [questions=<open-<output>.json>]` shows the owner what a skill made and keeps what they decide about it. It puts each thing up as a private artifact on claude.ai, gives the links, and waits. When the owner says they are done, it keeps every comment, answer and approval with `words`, and ends with whether the approval stands.
+
+The owner gives feedback on each kind in its own place:
+
+| What | Where | How |
+| --- | --- | --- |
+| A `whiteboard.json` | Comments on the whiteboard | Each round goes up beside the one before, on the same whiteboard, so a comment stays on what it was about |
+| `questions`, what a skill left when it asked something | The form: Agree or Disagree, and notes | A question left unanswered is reported as open, never as agreed |
+| Any other page, such as a plan | The session | A change is talked through first, with everything else it would change. What the owner agrees to is kept with all of that, so anybody can make the change from it |
+
+- It changes nothing in the work itself. The skill that made it does, from what was kept.
+- When a comment could mean two things, or a Disagree doesn't say what instead, it asks.
+- An approval of files that changed since they were shown isn't kept: `Not approved: changed since shown`.
+- Beside `words.json`, `pages.json` holds where each step's pages are and each version that was shown, and `pages/` what came back each time.
+- It needs a session with tools for artifacts. In any other it gives the file's path, and takes everything in the session.
 
 ## skill_check
 

@@ -1,0 +1,109 @@
+{
+  "passes": {
+    "every unit has a rule, on its first line or its last": {
+      "old-units.json": [
+        {"unit": "scripts/check_menu.py:", "from": 1, "to": 40},
+        {"unit": "scripts/check_menu.py:prices", "from": 20, "to": 30}
+      ],
+      "old-rules.json": [
+        {"unit": "scripts/check_menu.py:", "line": 4, "rule": "a menu has at most 14 dishes", "reads": "output"},
+        {"unit": "scripts/check_menu.py:prices", "line": 20, "rule": "every dish has a price", "reads": "output"},
+        {"unit": "scripts/check_menu.py:prices", "line": 30, "rule": "a price is in euros", "reads": "output"}
+      ]
+    },
+    "a unit may hold no rule, with the reason": {
+      "old-units.json": [{"unit": "scripts/check_menu.py:", "from": 1, "to": 40}],
+      "old-rules.json": [{"unit": "scripts/check_menu.py:", "line": 1, "none": "only runs it"}]
+    },
+    "a rule may read the inputs, or the steps": {
+      "old-units.json": [
+        {"unit": "scripts/check_menu.py:", "from": 1, "to": 40},
+        {"unit": "scripts/check_menu.py:prices", "from": 20, "to": 30}
+      ],
+      "old-rules.json": [
+        {"unit": "scripts/check_menu.py:", "line": 4, "rule": "the season is given", "reads": "inputs"},
+        {"unit": "scripts/check_menu.py:prices", "line": 20, "rule": "the price list was read", "reads": "steps"}
+      ]
+    },
+    "an old skill with no script has nothing to cover": {"old-units.json": []}
+  },
+
+  "breaks": {
+    "no rule is read yet": {
+      "files": {"old-units.json": [{"unit": "scripts/check_menu.py:", "from": 1, "to": 40}]},
+      "broken": "S4 scripts/check_menu.py: line 1"
+    },
+    "only one of two functions of one name is covered": {
+      "files": {
+        "old-units.json": [
+          {"unit": "scripts/check_menu.py:prices", "from": 20, "to": 30},
+          {"unit": "scripts/check_menu.py:prices", "from": 32, "to": 35}
+        ],
+        "old-rules.json": [{"unit": "scripts/check_menu.py:prices", "line": 20, "rule": "every dish has a price", "reads": "output"}]
+      },
+      "broken": "S4 scripts/check_menu.py:prices line 32"
+    },
+    "a rule doesn't say what it reads": {
+      "files": {
+        "old-units.json": [{"unit": "scripts/check_menu.py:prices", "from": 20, "to": 30}],
+        "old-rules.json": [{"unit": "scripts/check_menu.py:prices", "line": 20, "rule": "every dish has a price", "reads": "menu"}]
+      },
+      "broken": "S4 scripts/check_menu.py:prices line 20"
+    },
+    "a rule has no words": {
+      "files": {
+        "old-units.json": [{"unit": "scripts/check_menu.py:prices", "from": 20, "to": 30}],
+        "old-rules.json": [{"unit": "scripts/check_menu.py:prices", "line": 20, "rule": " ", "reads": "output"}]
+      },
+      "broken": "S4 scripts/check_menu.py:prices line 20"
+    },
+    "a none has no reason": {
+      "files": {
+        "old-units.json": [{"unit": "scripts/check_menu.py:prices", "from": 20, "to": 30}],
+        "old-rules.json": [{"unit": "scripts/check_menu.py:prices", "line": 20, "none": ""}]
+      },
+      "broken": "S4 scripts/check_menu.py:prices line 20"
+    },
+    "a rule's line is before its unit": {
+      "files": {
+        "old-units.json": [{"unit": "scripts/check_menu.py:prices", "from": 20, "to": 30}],
+        "old-rules.json": [
+          {"unit": "scripts/check_menu.py:prices", "line": 19, "rule": "a price is in euros", "reads": "output"},
+          {"unit": "scripts/check_menu.py:prices", "line": 20, "rule": "every dish has a price", "reads": "output"}
+        ]
+      },
+      "broken": "S5 scripts/check_menu.py:prices line 19"
+    },
+    "a rule's line is after its unit": {
+      "files": {
+        "old-units.json": [{"unit": "scripts/check_menu.py:prices", "from": 20, "to": 30}],
+        "old-rules.json": [
+          {"unit": "scripts/check_menu.py:prices", "line": 20, "rule": "every dish has a price", "reads": "output"},
+          {"unit": "scripts/check_menu.py:prices", "line": 31, "rule": "a price is in euros", "reads": "output"}
+        ]
+      },
+      "broken": "S5 scripts/check_menu.py:prices line 31"
+    },
+    "a rule names no unit of the old skill": {
+      "files": {
+        "old-units.json": [{"unit": "scripts/check_menu.py:prices", "from": 20, "to": 30}],
+        "old-rules.json": [
+          {"unit": "scripts/check_menu.py:prices", "line": 20, "rule": "every dish has a price", "reads": "output"},
+          {"unit": "prices", "line": 20, "rule": "a price is in euros", "reads": "output"}
+        ]
+      },
+      "broken": "S5 prices line 20"
+    }
+  },
+
+  "unread": {
+    "the rules aren't JSON": {
+      "old-units.json": [{"unit": "scripts/check_menu.py:", "from": 1, "to": 40}],
+      "old-rules.json": "["
+    },
+    "the rules aren't a list of objects": {
+      "old-units.json": [{"unit": "scripts/check_menu.py:", "from": 1, "to": 40}],
+      "old-rules.json": ["a menu has at most 14 dishes"]
+    }
+  }
+}

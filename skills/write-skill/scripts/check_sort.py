@@ -235,27 +235,26 @@ def tell(
     with that one and the line that says it or, of the written skill's `rules`, the wording of the one that holds it;
     and last the old scripts' parts with no row.
     """
-    path = sources / "dropped.md"
+    path, names = sources / "dropped.md", {row["id"]: named(row) for row, _ in ruled}
     dropped = [(row, ruling) for row, ruling in ruled if ruling["goes_to"] == "drop"]
-    kept = [ruling for _, ruling in ruled if ruling["goes_to"] != "drop"]
-    reasons: dict[str, list[str]] = {}
-    for row, ruling in dropped:
-        question = f": {ruling['question']}" if "question" in ruling else ""
-        line = f"- {named(row)}, in {row['source']}{question}\n"
-        reasons.setdefault(str(ruling.get("reason", "a heading")), []).append(line)
-    names = {row["id"]: named(row) for row, _ in ruled}
-    for row, ruling in ruled:
-        if "same_as" in ruling and ruling["goes_to"] in KEPT:
+    kept = [(row, ruling) for row, ruling in ruled if ruling["goes_to"] != "drop"]
+    # each line's heading, its words, and what follows them, if anything
+    noted = [
+        (str(ruling.get("reason", "a heading")), f"{named(row)}, in {row['source']}", ruling.get("question"))
+        for row, ruling in dropped
+    ]
+    for row, ruling in kept:
+        if "same_as" in ruling:
             said = ruling.get("line") if ruling["goes_to"] == "teach" else rules.get(ruling.get("rule"))
-            line = f"- {named(row)}, in {row['source']}, as {names[ruling['same_as']]}{f': {said}' if said else ''}\n"
-            reasons.setdefault("kept, and said once with another row", []).append(line)
-    for entry in load(sources / "old-rules.json") or []:
-        if "none" in entry:
-            line = f"- {entry['unit']}, line {entry['line']}: {entry['none']}\n"
-            reasons.setdefault("part of an old script with no rule", []).append(line)
-    listed = "".join(f"\n## {reason}\n\n{''.join(lines)}" for reason, lines in reasons.items())
-    path.write_text(f"# Dropped\n{listed}", encoding="utf-8")
-    asked = [ruling["question"] for ruling in [*kept, settings] if "question" in ruling]
+            pair = f"{named(row)}, in {row['source']}, as {names[ruling['same_as']]}"
+            noted.append(("kept, and said once with another row", pair, said))
+    none = [entry for entry in load(sources / "old-rules.json") or [] if "none" in entry]
+    noted += [("part of an old script with no rule", f"{e['unit']}, line {e['line']}", e["none"]) for e in none]
+    listed: dict[str, str] = {}
+    for heading, words, more in noted:
+        listed[heading] = listed.get(heading, f"\n## {heading}\n\n") + f"- {words}{f': {more}' if more else ''}\n"
+    path.write_text(f"# Dropped\n{''.join(listed.values())}", encoding="utf-8")
+    asked = [ruling["question"] for ruling in [*(ruling for _, ruling in kept), settings] if "question" in ruling]
     questions = [f"Q{number}: {question}" for number, question in enumerate(asked, 1)]
     return [f"Dropped: {len(dropped)} of {len(ruled)}, in {path}", *questions]
 

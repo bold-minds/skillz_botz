@@ -62,8 +62,7 @@ SENTENCES, RULINGS, UNITS, OLD_RULES, DROPPED, OLD = OURS = (
     "old",
 )
 # beside the rulings: whose they are, and the model and effort it runs on
-SKILL, SETTINGS = "skill", "settings"
-BESIDE = {SKILL, SETTINGS}
+BESIDE = SKILL, SETTINGS = "skill", "settings"
 WORDS = (".md", ".txt")
 MARKDOWN = MarkdownIt("commonmark").enable("table").disable("html_block")
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---(?:\n|\Z)", re.DOTALL)

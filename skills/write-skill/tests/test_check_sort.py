@@ -191,6 +191,10 @@ TELLS = {
 # Each case: the command line's flags, then the files beside the rows.
 PASSES = {
     "every row has a ruling": ([], RULED),
+    "a dropped row may still name one it said the same as, whatever came of that one": (
+        [],
+        rulings(TEACH, DROP | {"same_as": "R9"}),
+    ),
     "written: SKILL.md holds the teach row's line": (OUT, RULED | WRITTEN),
     "written: a heading inside fenced code doesn't count": (
         OUT,

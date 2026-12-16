@@ -9,11 +9,11 @@
 Usage (the first line runs it through uv, which fetches the pinned Python):
     check_tests.py <skill folder>
 
-The check is the one SKILL.md's hook runs; check_sort.py holds every skill to one, but for a skill that only starts a
-workflow, which has nothing to test. The tests are run with the packages the check's own header pins, skill_check among
-them, which fails them when a rule has no case. Prints a line per broken rule, `<rule> <where>: <what the rule says>.
-Fix: <its fix>`, both from rules.json, with what the tests printed under T3's; then, unless there are no tests to run,
-`FAILS: <n>`, how many failed. Exits 0 at `FAILS: 0`, else 1.
+The tests are run with the packages the check's own header pins, skill_check among them, which fails them when a rule
+has no case. Prints a line per broken rule, `<rule> <where>: <what the rule says>. Fix: <its fix>`, both from
+rules.json, with what the tests printed under T3's; then, when the tests are there, `FAILS: <n>`, how many failed.
+Exits 0 at `FAILS: 0`, else 1. A skill whose SKILL.md has no hook to run a check, as check_sort.py lets only one that
+starts a workflow, has nothing to test.
 """
 
 import argparse

@@ -196,6 +196,9 @@ LATER = {
         [KEEP, row("R2", "old:SKILL.md", "Old.")],
         copied=OLD_COPY,
     ),
+    "an old skill copied before is not copied again, though its rulings are gone": Listed(
+        WRITTEN | OLD_COPY | ran([OLD_ROW], {}), [OLD_ROW]
+    ),
     "a row keeps its id, and a new one before it gets the next": Listed(
         {JOB: "Name it. Keep it short.\n"} | ran([KEEP], {}), [NAME, KEEP]
     ),
@@ -327,8 +330,8 @@ STOPPED = {
     ),
     "the skill's folder isn't in a skills folder": Stopped(
         NAMED,
-        "{root}/made/name-it isn't in a plugin's skills folder, where its hook is found; give <plugin>/skills/<name>",
-        out="made/name-it",
+        "{root}/made/x/name-it isn't in a plugin's skills folder, where its hook is found; give <plugin>/skills/<name>",
+        out="made/x/name-it",
     ),
     "the skills folder isn't in a plugin": Stopped(
         NAMED,

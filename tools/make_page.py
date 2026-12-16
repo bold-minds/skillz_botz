@@ -39,21 +39,24 @@ PAGE = Path(__file__).resolve().parent / "page"
 # all a drawing may hold: none of these runs, or styles the page around it
 SHAPES = ("rect", "circle", "ellipse", "line", "polyline", "polygon", "path", "text", "tspan")
 DRAWN = (*SHAPES, "svg", "g", "defs", "marker", "use", "title", "desc")
-# what reaches outside the drawing: an address, a url() that isn't a place in it, or a backslash that could hide one
-OUTSIDE = re.compile(r"//|\\|url\(\s*+['\"]?+(?!#)", re.IGNORECASE)
+# what an attribute may not be: a script, or a look of its own over the page's; HTML reads capitals as small letters
+NOT_ITS_OWN = re.compile(r"on|(style|class)$", re.IGNORECASE)
+# what reaches outside: an address, an image, a url() that isn't a place in the drawing, or a backslash that hides one
+OUTSIDE = re.compile(r"//|\\|image[-\w]*\(|url\(\s*+['\"]?+(?!#)", re.IGNORECASE)
 
 
-def parse(path: Path) -> Any:  # ruff: ignore[any-type]: whatever JSON the file holds
-    """Read a JSON file.
+def read(path: Path) -> Any:  # ruff: ignore[any-type]: whatever JSON the file holds
+    """Read a file: what the JSON holds in a .json file, the text of any other.
 
     Raises:
-        ValueError: It isn't JSON; names the file and the line.
+        ValueError: It can't be read as that; names the file, and the line in it when it isn't JSON.
 
     """
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as error:
-        message = f"{path}: isn't JSON: {error.msg}, line {error.lineno}"
+        text = path.read_text(encoding="utf-8")
+        return json.loads(text) if path.suffix == ".json" else text
+    except ValueError as error:
+        message = f"{path}: {error}"
         raise ValueError(message) from error
 
 
@@ -62,33 +65,32 @@ def gather(data: Path, pairs: list[str]) -> dict[str, Any]:
 
     Raises:
         TypeError: The data has no keys.
-        ValueError: A file isn't JSON, or a pair names none.
+        ValueError: A file can't be read, or a pair names none.
 
     """
-    values = parse(data)
+    values = read(data)
     if not isinstance(values, dict):
-        message = f"{data}: isn't a JSON object, line 1"
+        message = f"{data}: isn't a JSON object"
         raise TypeError(message)
     added: dict[str, Any] = {}
+    lists: dict[str, list[Any]] = {}
     for pair in pairs:
         name, _, file = pair.partition("=")
         if not file:
             message = f"{pair!r} isn't <name>=<file>"
             raise ValueError(message)
-        path = Path(file)
-        value = parse(path) if path.suffix == ".json" else path.read_text(encoding="utf-8")
         if name.endswith("[]"):
-            added.setdefault(name.removesuffix("[]"), []).append(value)
+            lists.setdefault(name.removesuffix("[]"), []).append(read(Path(file)))
         else:
-            added[name] = value
-    return values | added
+            added[name] = read(Path(file))
+    return values | added | lists
 
 
 def refused(element: Element) -> list[str]:
-    """Name what is wrong with an SVG's element: it isn't one of DRAWN, has an `on...` attribute, or links outside."""
+    """Name what an SVG's element holds that a page mustn't: what isn't DRAWN, what is NOT_ITS_OWN, a link OUTSIDE."""
     found = [] if element.tag in DRAWN else [f"<{element.tag}>, which isn't one of {', '.join(DRAWN)}"]
     for name, value in element.items():
-        if name.lower().startswith("on"):  # HTML takes a name in capitals for the same name
+        if NOT_ITS_OWN.match(name):
             found.append(f"the attribute {name}")
         if OUTSIDE.search(value) or (name.lower() == "href" and not value.startswith("#")):
             found.append(f"the outside link {value}")
@@ -134,17 +136,16 @@ def render(page: Path, values: dict[str, Any]) -> str:
 
     """
     env = jinja2.Environment(
-        loader=jinja2.FileSystemLoader([page.parent, PAGE]),
+        loader=jinja2.FileSystemLoader([PAGE, page.parent]),  # a made questions.html is never taken for the template
         autoescape=True,
         undefined=jinja2.StrictUndefined,
         trim_blocks=True,
-        lstrip_blocks=True,
     )
     env.filters["paint"] = paint
     stamp = hashlib.sha256(json.dumps(values).encode()).hexdigest()
     try:
         return env.get_template(page.name).render(values | {"made_from": stamp})
-    except (jinja2.TemplateError, TypeError, ValueError) as error:
+    except Exception as error:  # a template's own expressions can raise anything
         # Jinja2 puts the templates' own lines in the traceback: the page's last one is where it went wrong
         frames = traceback.extract_tb(error.__traceback__)
         lines = [f", line {frame.lineno}" for frame in frames if Path(frame.filename).name == page.name]

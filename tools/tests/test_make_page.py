@@ -60,6 +60,11 @@ MADE = {
         [],
         f'<section class="card" id="one">\n<h3><a href="#one">{ESCAPED}</a></h3>\n<p>2</p>\n</section>\n',
     ),
+    "a card in a group's colour": (
+        {"page.html": MACROS + "{% call card('Friday', 'one', 2) %}{% endcall %}"},
+        [],
+        '<section class="card c2" id="one">\n<h3><a href="#one">Friday</a></h3>\n\n</section>\n',
+    ),
     "facts": (
         {"page.html": MACROS + "{{ facts([['When', '<b> & \"c\"'], ['Where', 2]]) }}"},
         [],
@@ -139,7 +144,7 @@ MADE = {
             "b.json": '{"tea": 2}',
             "a.txt": "Shut <it>",
         },
-        ["cost=b.json", "sign=a.txt", "all[]=b.json", "all[]=a.txt"],
+        ["cost=b.json", "sign=a.txt", "all=a.txt", "all[]=b.json", "all[]=a.txt"],
         "Fair 2 Shut &lt;it&gt; [{&#39;tea&#39;: 2}, &#39;Shut &lt;it&gt;&#39;]",
     ),
     "the stamp is of the data": ({"page.html": STAMP, "data.json": FAIR}, [], FAIR_STAMP),
@@ -162,17 +167,16 @@ MADE = {
 
 ASKED = '{"title": "Fair", "questions": [{"id": "Q1", "question": "Cake?", "pick": "<No>", "why": "Rules"}]}'
 QUESTIONS = """\
-<p class="lede">Take the pick, or answer differently. Each choice saves by itself, and you can change it.</p>
+<p class="lede">Agree with the pick or not, and add notes if you want to. It all saves by itself.</p>
 <section class="card" id="Q1">
 <h3><a href="#Q1">Q1: Cake?</a></h3>
-<p class="sub">Why the pick: Rules</p>
+<p class="pick">Pick: &lt;No&gt;</p>
+<p class="sub">Rules</p>
 <div class="acts">
-<button type="button" class="take" aria-pressed="false">&lt;No&gt; <span>The pick</span></button>
-<button type="button" class="other" aria-pressed="false">Answer differently</button>
+<button type="button" class="agree" aria-pressed="false">Agree</button>
+<button type="button" class="disagree" aria-pressed="false">Disagree</button>
 </div>
-<label hidden>Your answer<textarea class="answer" rows="2"></textarea></label>
-<label>Note<textarea class="note" rows="1"></textarea></label>
-<p class="answered"></p>
+<label>Notes, if you want<textarea class="notes" rows="1"></textarea></label>
 
 </section>
 <div class="bar"><div><p id="count"></p><p id="saved" role="status"></p></div></div>
@@ -183,13 +187,18 @@ REFUSED = {
     "the data isn't JSON": (
         {"page.html": "", "data.json": '{\n"name"}'},
         [],
-        "data.json: isn't JSON: Expecting ':' delimiter, line 2",
+        "data.json: Expecting ':' delimiter: line 2 column 7 (char 8)",
     ),
-    "the data isn't an object": ({"page.html": "", "data.json": "[]"}, [], "data.json: isn't a JSON object, line 1"),
+    "the data isn't an object": ({"page.html": "", "data.json": "[]"}, [], "data.json: isn't a JSON object"),
     "an added file isn't JSON": (
         {"page.html": "", "b.json": "\n\n"},
         ["cost=b.json"],
-        "b.json: isn't JSON: Expecting value, line 3",
+        "b.json: Expecting value: line 3 column 1 (char 2)",
+    ),
+    "an added file isn't UTF-8": (
+        {"page.html": "", "a.txt": "\udcff"},
+        ["sign=a.txt"],
+        "a.txt: 'utf-8' codec can't decode byte 0xff in position 0: invalid start byte",
     ),
     "an added file isn't there": ({"page.html": ""}, ["sign=a.txt"], "a.txt: No such file or directory"),
     "what is added names no file": ({"page.html": ""}, ["sign"], "'sign' isn't <name>=<file>"),
@@ -203,6 +212,14 @@ REFUSED = {
         [],
         "page.html: 'dict object' has no attribute 'title', line 3",
     ),
+    "an expression that can't be worked out: the line is the last one reached": (
+        {
+            "page.html": '{% extends "skillz.html" %}\n{% block title %}x{% endblock %}\n'
+            "{% block body %}{{ 1 / 0 }}{% endblock %}"
+        },
+        [],
+        "page.html: division by zero, line 3",
+    ),
     "the template can't be read": (
         {"page.html": "Hi\n{% if %}"},
         [],
@@ -211,30 +228,24 @@ REFUSED = {
 }
 
 # Each case: the SVG, and what is wrong with the drawing; its group names the part Tent.
-NOT_DRAWN = ", ".join(make_page.DRAWN)
+NOT_DRAWN = "rect, circle, ellipse, line, polyline, polygon, path, text, tspan, svg, g, defs, marker, use, title, desc"
 BROKEN = {
     "a script": ("<svg><SCRIPT/></svg>", f"holds <SCRIPT>, which isn't one of {NOT_DRAWN}"),
     "a page inside it": (
         '<svg><foreignObject><iframe srcdoc="x"/></foreignObject></svg>',
         f"holds <foreignObject>, which isn't one of {NOT_DRAWN}",
     ),
-    "an on... attribute": ('<svg><g onLoad="x()"/></svg>', "holds the attribute onLoad"),
+    "an on... attribute": ('<svg><g ONload="x()"/></svg>', "holds the attribute ONload"),
+    "a style of its own": ('<svg><g Style="position: fixed"/></svg>', "holds the attribute Style"),
+    "a class of its own": ('<svg><g class="c3"/></svg>', "holds the attribute class"),
     "a link that runs": (
-        '<svg xmlns:x="http://www.w3.org/1999/xlink"><use x:href="javascript:x()"/></svg>',
+        '<svg xmlns:x="http://www.w3.org/1999/xlink"><use x:HREF="javascript:x()"/></svg>',
         "holds the outside link javascript:x()",
     ),
-    "a style that fetches a file": (
-        "<svg><g style=\"fill: url( 'a.svg#b')\"/></svg>",
-        "holds the outside link fill: url( 'a.svg#b')",
-    ),
-    "a style that fetches an address": (
-        "<svg><g style=\"cursor: image-set('https://a.test')\"/></svg>",
-        "holds the outside link cursor: image-set('https://a.test')",
-    ),
-    "a style that hides what it fetches": (
-        '<svg><g style="fill: u\\72l(a.svg)"/></svg>',
-        "holds the outside link fill: u\\72l(a.svg)",
-    ),
+    "an address": ('<svg><g cursor="a //b.test"/></svg>', "holds the outside link a //b.test"),
+    "a file": ("<svg><g mask=\"URL( 'a.svg#b')\"/></svg>", "holds the outside link URL( 'a.svg#b')"),
+    "an image": ("<svg><g mask=\"image-set('http:a')\"/></svg>", "holds the outside link image-set('http:a')"),
+    "a hidden link": ('<svg><g mask="u\\72l(a.svg)"/></svg>', "holds the outside link u\\72l(a.svg)"),
     "a part that isn't there": ("<svg/>", "has no part 'Tent', which 'Friday' names"),
     "not XML": ("<svg>", "isn't an SVG that can be read: no element found: line 1, column 5"),
     "an entity": (
@@ -250,7 +261,7 @@ def run(folder: str, files: dict[str, str], added: list[str], template: str = "p
     Gives the exit code, what it printed, and the page, with no script and less the styles and the blank lines first.
     """
     for name, text in ({"data.json": "{}"} | files).items():
-        (Path(folder) / name).write_text(text, encoding="utf-8")
+        (Path(folder) / name).write_text(text, encoding="utf-8", errors="surrogateescape")  # "\udcff" is the byte ff
     printed = io.StringIO()
     with contextlib.chdir(folder), contextlib.redirect_stdout(printed):
         code = make_page.main([template, "data.json", "out.html", *added])
@@ -272,13 +283,14 @@ class TestMain(unittest.TestCase):
                 self.assertEqual(result, (0, "Page: out.html\n", made))
 
     def test_main_succeeds_with_the_questions_page(self) -> None:
-        """Found by its name alone, it has a card for each question."""
+        """Found by its name alone, though a page of that name is in the folder, it has a card for each question."""
         with tempfile.TemporaryDirectory() as folder:
             # Arrange
             made = page("Questions on Fair", hashlib.sha256(ASKED.encode()).hexdigest(), QUESTIONS)
+            files = {"data.json": ASKED, "questions.html": "made before"}
 
             # Act
-            result = run(folder, {"data.json": ASKED}, [], "questions.html")
+            result = run(folder, files, [], "questions.html")
 
             # Assert
             self.assertEqual(result, (0, "Page: out.html\n", made))

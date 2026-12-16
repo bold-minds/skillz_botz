@@ -1,5 +1,5 @@
-# `task validate` before a pull request; CI runs the same. Needs Task and uv: uv fetches the pinned Python, ruff and
-# coverage. Each step runs alone too: task lint, library, unit, coverage. `task e2e` and `task e2e-big` are apart: they run the
+# `task validate` before a pull request; CI runs the same. Needs Task, uv and Google Chrome: uv fetches the pinned Python,
+# ruff and coverage, and the page of questions is tried in Chrome, with no window. Each step runs alone too: task lint, library, unit, coverage. `task e2e` and `task e2e-big` are apart: they run the
 # real claude and cost money, so neither validate nor CI runs them.
 version: "3"
 
@@ -9,8 +9,8 @@ vars:
   COVERAGE_VERSION: 7.16.2
   COVERAGE_MIN: 80          # override on the command line: task validate COVERAGE_MIN=90
   # the scripts' pinned dependencies, for their tests: write-skill's list_rules.py's and check_sort.py's, check_sort.py's
-  # and skill_check's, then tools/call_skill.py's, then tools/make_page.py's two
-  TOOLS_WITH: --with markdown-it-py==4.3.0 --with pyyaml==6.0.3 --with jsonschema==4.26.0 --with jinja2==3.1.6 --with defusedxml==0.7.1
+  # and skill_check's, then tools/call_skill.py's, then tools/make_page.py's two; playwright runs a made page in Chrome
+  TOOLS_WITH: --with markdown-it-py==4.3.0 --with pyyaml==6.0.3 --with jsonschema==4.26.0 --with jinja2==3.1.6 --with defusedxml==0.7.1 --with playwright==1.66.0
   # the tests' Python, with skill_check as it is now, not as a check's header names it
   RUN: PYTHONPATH=skill_check/src uv run --no-project --python {{.PYTHON}} {{.TOOLS_WITH}}
 

@@ -4,9 +4,12 @@
   All data is escaped; only drawing lets markup through. A list with nothing in it shows as "None."
 #}
 
-{# A box with a heading that links to itself. Its body is what the call wraps: {% call card(title, id) %}...{% endcall %} #}
-{% macro card(title, id) %}
-<section class="card" id="{{ id }}">
+{#
+  A box with a heading that links to itself. Its body is what the call wraps: {% call card(title, id) %}...{% endcall %}.
+  When the card is for a group of the page's drawings, place gives it that group's colour: 1 for the first.
+#}
+{% macro card(title, id, place=0) %}
+<section class="card{{ ' c%d' % place if place }}" id="{{ id }}">
 <h3><a href="#{{ id }}">{{ title }}</a></h3>
 {{ caller() }}
 </section>
@@ -68,9 +71,9 @@
 {% endmacro %}
 
 {#
-  An SVG, no wider than the page, in the page's own colours and type: what it says of either doesn't show. On a phone it
-  shrinks to about 320 wide, its text too, so draw it tall, not wide. It holds only shapes, text and arrows: make-page
-  names anything else it finds.
+  An SVG, no wider than the page, in the page's own colours and type. On a phone it shrinks to about 320 wide, its text
+  too, so draw it tall, not wide. It holds only shapes, text and arrows, with no style and no class: make-page names
+  anything else it finds.
 
   A box that can be coloured is a <g data-part="<name>"> holding a shape. groups: {"<group>": ["<part>", ...], ...},
   only parts this drawing has. A group's colour comes from its place, so give each drawing of a page every group, in the

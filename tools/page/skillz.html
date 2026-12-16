@@ -18,8 +18,7 @@
   --bg: light-dark(#f2f1ee, #16181c); --card: light-dark(#ffffff, #202329); --chip: light-dark(#f4f3f0, #262a31);
   --ink: light-dark(#1d2025, #eceef2); --soft: light-dark(#4b5058, #b9bec7); --faint: light-dark(#686d75, #8d939c);
   --line: light-dark(#e2e0db, #30343b); --line2: light-dark(#c9c6bf, #454a53);
-  --blue: light-dark(#1f56c7, #7aa2ff); --on-blue: light-dark(#ffffff, #0f1420); --green: light-dark(#1d7a4c, #5cc98f);
-  --pick: light-dark(#eef4ff, #1c2740);
+  --blue: light-dark(#1f56c7, #7aa2ff); --on-blue: light-dark(#ffffff, #0f1420);
   --sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
@@ -41,7 +40,8 @@ p { margin: 0 0 14px; max-width: 70ch; text-wrap: pretty }
 a { color: var(--blue); text-underline-offset: 3px }
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 4px }
 figure, dl, dd, ol, ul, blockquote, pre { margin: 0; padding: 0 }
-figure, dl, table, .steps { margin-bottom: 14px }
+figure, dl, ol, ul, table { margin-bottom: 14px }
+:is(ol, ul):not([class]) { padding-left: 24px; max-width: 70ch }
 
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px 26px; margin: 0 0 14px }
 .card:target { border-color: var(--blue) }
@@ -77,7 +77,8 @@ code { font-family: inherit }
 .quote blockquote { font-size: 18px; line-height: 1.5; white-space: pre-line; max-width: 66ch; text-wrap: pretty }
 .quote figcaption { margin-top: 4px }
 
-/* the colours of a drawing's groups, by place: one order, checked for colour-blind readers, light and dark */
+/* the colours of groups, by place: one order, checked for colour-blind readers, light and dark */
+.card[class*=" "] { border-top: 4px solid var(--c, var(--faint)) }
 [data-part] { --c: var(--faint) }
 .c1 { --c: light-dark(#2a64d4, #4f82f0) }
 .c2 { --c: light-dark(#d0661c, #dd7430) }
@@ -96,25 +97,20 @@ code { font-family: inherit }
 .drawing :is(rect, circle, ellipse, polygon, path, line, polyline) { fill: none; stroke: var(--faint) }
 .drawing [data-part] > :is(rect, circle, ellipse, polygon, path) { fill: color-mix(in srgb, var(--c) 9%, var(--card)); stroke: var(--c); stroke-width: 2 }
 .drawing figcaption { color: var(--soft); font-size: 15px; max-width: 70ch }
-.key { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; font-size: 14px; color: var(--soft) }
+.key { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; border-top: 1px solid var(--line); margin: 12px 0 0; padding-top: 12px; font-size: 14px; color: var(--soft) }
 .key li { display: flex; align-items: center; gap: 8px }
 .key li:first-child { color: var(--faint) }
 .key [class]::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 4px; background: var(--c, var(--faint)) }
 
 /* the page of questions */
-.acts { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 }
-button { font: 600 16px/1.3 var(--sans); min-height: 46px; padding: 10px 18px; border-radius: 10px; border: 1.5px solid var(--line2); background: var(--card); color: var(--ink); text-align: left; cursor: pointer }
+.pick { font-weight: 600; margin-bottom: 2px }
+.acts { display: flex; gap: 10px }
+button { font: 600 16px/1.3 var(--sans); min-height: 46px; padding: 10px 18px; border-radius: 10px; border: 1.5px solid var(--line2); background: var(--card); color: var(--ink); cursor: pointer }
 button:hover { border-color: var(--soft) }
 button:focus-visible { border-radius: 10px }
-.take { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; border-color: var(--blue); color: var(--blue) }
-.take span { padding: 2px 8px; border-radius: 999px; background: var(--pick); font-size: 12.5px }
 button[aria-pressed=true] { background: var(--blue); border-color: var(--blue); color: var(--on-blue) }
-[aria-pressed=true] span { background: color-mix(in srgb, var(--on-blue) 14%, transparent) }
-label { display: block; margin-top: 12px; color: var(--soft); font-size: 15px; font-weight: 600 }
-label[hidden] { display: none }
+label { display: block; margin-top: 14px; color: var(--soft); font-size: 15px; font-weight: 600 }
 textarea { display: block; width: 100%; min-height: 48px; margin-top: 4px; padding: 10px 14px; border: 1px solid light-dark(#8d929a, #757b85); border-radius: 10px; background: var(--card); color: var(--ink); font: 16px/1.5 var(--sans); field-sizing: content; resize: vertical }
-.answered { margin: 14px 0 0; color: var(--green); font-weight: 600; font-size: 16px }
-.answered:empty { display: none }
 .bar { position: fixed; inset: auto 0 0; background: var(--card); border-top: 1px solid var(--line) }
 .bar > div { display: flex; flex-wrap: wrap; gap: 0 18px; align-items: baseline; padding-top: 10px; padding-bottom: 10px }
 .bar p { margin: 0 }

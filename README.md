@@ -46,7 +46,7 @@ Each script's first lines say what it does and how to run it. The runner's setti
 
 - `settled`: the answer, and the line, file or tool it comes from.
 - `default`: an answer to take, when nothing settles it and it is easy to undo.
-- `question`: one pick for the owner, when nothing settles it and it would cost more than an hour to change later or somebody outside would see it, and always for what only the owner can say.
+- `question`: one pick for the owner, when nothing settles it and it spends money, would cost more than an hour to change later, or somebody outside would see it, and always for what only the owner can say.
 - `returned`: what the question lacks.
 
 Another choice it runs into comes back as a `New question:` line, never answered. The skills that write-skill writes run it on each question they would ask.

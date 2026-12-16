@@ -20,10 +20,10 @@ ESCAPED = "&lt;b&gt; &amp; &#34;c&#34;"  # what `<b> & "c"` must become
 
 # a drawing with what a page doesn't need (the XML's own first line, a comment, namespaces) and links inside it
 FIELD = """<?xml version="1.0"?><!-- from above --><svg xmlns="http://www.w3.org/2000/svg"
- xmlns:xlink="http://www.w3.org/1999/xlink"><style>a { mask: url( "#m") url('data:x') }</style>
+ xmlns:xlink="http://www.w3.org/1999/xlink"><path marker-end="url( '#m')"/>
 <g data-part="Tent"><rect/><text>a &lt; b</text></g>
 <g data-part="Gate"><use xlink:href="#m"/></g></svg>"""
-FIELD_PAINTED = """<svg><style>a { mask: url( "#m") url('data:x') }</style>
+FIELD_PAINTED = """<svg><path marker-end="url( '#m')"></path>
 <g data-part="Tent" class="c2"><rect></rect><text>a &lt; b</text></g>
 <g data-part="Gate"><use href="#m"></use></g></svg>"""
 TILL = '<svg><g data-part="Till"><g data-part="Cups"><path/></g></g></svg>'
@@ -127,6 +127,11 @@ MADE = {
 </figure>
 """,
     ),
+    "a drawing with no groups has no key": (
+        {"page.html": MACROS + "{{ drawing('<svg></svg>', 'The field', {}, '') }}"},
+        [],
+        '<figure class="drawing">\n<svg></svg>\n<figcaption>The field</figcaption>\n</figure>\n',
+    ),
     "added files: JSON parsed, any other as text, and a list in the order given": (
         {
             "page.html": "{{ name }} {{ cost.tea }} {{ sign }} {{ all }}",
@@ -206,18 +211,30 @@ REFUSED = {
 }
 
 # Each case: the SVG, and what is wrong with the drawing; its group names the part Tent.
+NOT_DRAWN = ", ".join(make_page.DRAWN)
 BROKEN = {
-    "a script": ("<svg><SCRIPT/></svg>", "holds a script"),
-    "an on... attribute": ('<svg><g onLoad="x()"/></svg>', "holds the attribute onLoad"),
-    "a link outside": (
-        '<svg xmlns:x="http://www.w3.org/1999/xlink"><a x:href="https://a.test"/></svg>',
-        "holds the outside link https://a.test",
+    "a script": ("<svg><SCRIPT/></svg>", f"holds <SCRIPT>, which isn't one of {NOT_DRAWN}"),
+    "a page inside it": (
+        '<svg><foreignObject><iframe srcdoc="x"/></foreignObject></svg>',
+        f"holds <foreignObject>, which isn't one of {NOT_DRAWN}",
     ),
-    "a style that fetches": (
+    "an on... attribute": ('<svg><g onLoad="x()"/></svg>', "holds the attribute onLoad"),
+    "a link that runs": (
+        '<svg xmlns:x="http://www.w3.org/1999/xlink"><use x:href="javascript:x()"/></svg>',
+        "holds the outside link javascript:x()",
+    ),
+    "a style that fetches a file": (
         "<svg><g style=\"fill: url( 'a.svg#b')\"/></svg>",
         "holds the outside link fill: url( 'a.svg#b')",
     ),
-    "a stylesheet that fetches": ("<svg><style>@import 'a.css'</style></svg>", "holds an outside link in its style"),
+    "a style that fetches an address": (
+        "<svg><g style=\"cursor: image-set('https://a.test')\"/></svg>",
+        "holds the outside link cursor: image-set('https://a.test')",
+    ),
+    "a style that hides what it fetches": (
+        '<svg><g style="fill: u\\72l(a.svg)"/></svg>',
+        "holds the outside link fill: u\\72l(a.svg)",
+    ),
     "a part that isn't there": ("<svg/>", "has no part 'Tent', which 'Friday' names"),
     "not XML": ("<svg>", "isn't an SVG that can be read: no element found: line 1, column 5"),
     "an entity": (

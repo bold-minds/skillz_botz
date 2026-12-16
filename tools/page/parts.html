@@ -68,17 +68,20 @@
 {% endmacro %}
 
 {#
-  An SVG, no wider than the page, in the page's own colours and type: what it says of either doesn't show.
+  An SVG, no wider than the page, in the page's own colours and type: what it says of either doesn't show. On a phone it
+  shrinks to about 320 wide, its text too, so draw it tall, not wide. It holds only shapes, text and arrows: make-page
+  names anything else it finds.
 
   A box that can be coloured is a <g data-part="<name>"> holding a shape. groups: {"<group>": ["<part>", ...], ...},
   only parts this drawing has. A group's colour comes from its place, so give each drawing of a page every group, in the
   same order, with no parts where it has none. There are eight colours; a part of a later group, or of none, stays plain.
-  key says what the colours mean, before the groups that have a part here.
+  key says what the colours mean, before the groups that have a part here. With no groups, {}, there is no key.
 #}
 {% macro drawing(svg, caption, groups, key) %}
 <figure class="drawing">
 {{ svg | paint(groups, caption) }}
 <figcaption>{{ caption }}</figcaption>
+{% if groups %}
 <ul class="key"><li>{{ key }}</li>
 {% for group, names in groups.items() %}
 {% if names %}
@@ -86,5 +89,6 @@
 {% endif %}
 {% endfor %}
 </ul>
+{% endif %}
 </figure>
 {% endmacro %}

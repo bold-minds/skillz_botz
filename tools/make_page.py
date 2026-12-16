@@ -36,8 +36,11 @@ if TYPE_CHECKING:
     from xml.etree.ElementTree import Element
 
 PAGE = Path(__file__).resolve().parent / "page"
-# what a style would fetch: an import, or a url() that is neither a place in the drawing nor data
-FETCHED = re.compile(r"@import|url\(\s*+['\"]?+(?!#|data:)", re.IGNORECASE)
+# all a drawing may hold: none of these runs, or styles the page around it
+SHAPES = ("rect", "circle", "ellipse", "line", "polyline", "polygon", "path", "text", "tspan")
+DRAWN = (*SHAPES, "svg", "g", "defs", "marker", "use", "title", "desc")
+# what reaches outside the drawing: an address, a url() that isn't a place in it, or a backslash that could hide one
+OUTSIDE = re.compile(r"//|\\|url\(\s*+['\"]?+(?!#)", re.IGNORECASE)
 
 
 def parse(path: Path) -> Any:  # ruff: ignore[any-type]: whatever JSON the file holds
@@ -82,20 +85,13 @@ def gather(data: Path, pairs: list[str]) -> dict[str, Any]:
 
 
 def refused(element: Element) -> list[str]:
-    """Name what an SVG's element holds that a page mustn't: a script, an `on...` attribute, or an outside link.
-
-    HTML takes a name in capitals for the same name, so they are compared in lower case.
-    """
-    tag = element.tag.lower()
-    found = ["a script"] if tag == "script" else []
+    """Name what is wrong with an SVG's element: it isn't one of DRAWN, has an `on...` attribute, or links outside."""
+    found = [] if element.tag in DRAWN else [f"<{element.tag}>, which isn't one of {', '.join(DRAWN)}"]
     for name, value in element.items():
-        if name.lower().startswith("on"):
+        if name.lower().startswith("on"):  # HTML takes a name in capitals for the same name
             found.append(f"the attribute {name}")
-        linked = name.lower() in {"href", "src"} and not value.strip().startswith(("#", "data:image/"))
-        if linked or FETCHED.search(value):
+        if OUTSIDE.search(value) or (name.lower() == "href" and not value.startswith("#")):
             found.append(f"the outside link {value}")
-    if tag == "style" and FETCHED.search(element.text or ""):
-        found.append("an outside link in its style")
     return found
 
 

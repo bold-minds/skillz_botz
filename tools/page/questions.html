@@ -32,7 +32,7 @@ const UNSAVED = "Kept in this browser only: not saved for Claude.";
 const cards = [...document.querySelectorAll(".card")];
 const pressed = (button) => button.getAttribute("aria-pressed") === "true";
 const say = (words) => { document.getElementById("saved").textContent = words; };
-let answers = {};  // each question's latest answer, by its id
+let unsent = {};  // the answers the store doesn't have yet, by question; the browser keeps them too
 let store = null;  // the page's document in claude.ai's db, once it has been read
 let sending = false;
 
@@ -63,42 +63,51 @@ function fill(card, saved) {
   note.value = saved.note;
 }
 
+function keep(answers) {
+  unsent = answers;
+  try { localStorage.setItem(KEY, JSON.stringify(unsent)); } catch {}
+}
+
 function save(card) {
-  answers = {...answers, [card.id]: read(card)};
-  try { localStorage.setItem(KEY, JSON.stringify(answers)); } catch {}
+  keep({...unsent, [card.id]: read(card)});
   draw();
   send();
 }
 
-// one write at a time, each a moment after the last, until the store has the latest; then the browser keeps nothing
+// only what changed is sent, so it can't undo an answer given on another device; the first one makes the document
+async function write(answers) {
+  try { await store.update(answers); } catch (error) {
+    if (error.code !== "invalid_argument") throw error;
+    await store.set(answers);
+  }
+}
+
+// one write at a time, each a moment after the last, until the store has every answer
 async function send() {
   if (!store || sending) return;
   sending = true;
   say("Saving…");
   try {
-    let sent;
-    do {
+    while (Object.keys(unsent).length) {
       await new Promise((done) => setTimeout(done, 600));
-      sent = answers;
-      await store.set(sent);
-    } while (sent !== answers);
-    try { localStorage.removeItem(KEY); } catch {}
+      const sent = unsent;
+      await write(sent);
+      keep(Object.fromEntries(Object.entries(unsent).filter(([id, answer]) => answer !== sent[id])));
+    }
     say(SAVED);
   } catch { say(UNSAVED); }
   sending = false;
 }
 
-// an answer the browser holds is one the store never got, so it stands over the store's
+// an answer the store never got stands over the store's
 async function restore() {
   const db = await window.claude?.use?.("db");
   if (!db) return;
   const doc = db.doc(KEY), snap = await doc.get(), saved = snap.exists ? snap.data() : {};
-  for (const card of cards) if (card.id in saved && !(card.id in answers)) fill(card, saved[card.id]);
-  const unsent = Object.keys(answers).length;
-  answers = {...saved, ...answers};
+  for (const card of cards) if (card.id in saved && !(card.id in unsent)) fill(card, saved[card.id]);
   store = doc;
   draw();
-  if (unsent) send(); else say(SAVED);
+  send();
 }
 
 for (const card of cards) {
@@ -112,8 +121,8 @@ for (const card of cards) {
   for (const box of [answer, note]) box.addEventListener("input", () => save(card));
 }
 
-try { answers = JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch {}
-for (const card of cards) if (card.id in answers) fill(card, answers[card.id]);
+try { unsent = JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch {}
+for (const card of cards) if (card.id in unsent) fill(card, unsent[card.id]);
 draw();
 say(UNSAVED);
 restore().catch(() => say(UNSAVED));

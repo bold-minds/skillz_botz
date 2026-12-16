@@ -69,7 +69,7 @@ A skill brings only its template, in [Jinja2](https://jinja.palletsprojects.com/
 ```
 
 - The top-level keys of the data are the template's variables. `<name>=<file>` adds one more: the parsed JSON of a `.json` file, the text of any other. `<name>[]=<file>`, once for each file, adds them as one list.
-- `tools/page/parts.html` says what each macro takes: `card`, `facts`, `table`, `steps`, `code`, `quote` and `drawing`, which colours the boxes of an SVG by group. All data is escaped; only `drawing` lets markup through, and it refuses an SVG with a script, an `on...` attribute or an outside link.
+- `tools/page/parts.html` says what each macro takes: `card`, `facts`, `table`, `steps`, `code`, `quote` and `drawing`, which colours the boxes of an SVG by group. All data is escaped; only `drawing` lets markup through, and it refuses an SVG that holds anything but shapes, text and arrows, an `on...` attribute or an outside link.
 - It prints `Page: <out.html>`, or one line that says what is wrong and where.
 - `<meta name="made-from">` holds the sha256 of the data and the added files: the same data gives the same stamp.
 

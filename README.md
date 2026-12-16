@@ -94,13 +94,21 @@ A skill brings only its template, in [Jinja2](https://jinja.palletsprojects.com/
 
 ## review-page
 
-`/review-page page=<files> words=<words.json> step=<step> [approve=<files>] [questions=<open-<output>.json>]` shows the owner what a skill made and brings back what they said. It puts each page up as a private artifact on claude.ai, gives the links, and waits. When the owner says they have finished, it keeps every comment, answer and approval with `words`, and ends with whether the approval stands.
+`/review-page page=<files> words=<words.json> step=<step> [approve=<files>] [questions=<open-<output>.json>]` shows the owner what a skill made and keeps what they decide about it. It puts each thing up as a private artifact on claude.ai, gives the links, and waits. When the owner says they are done, it keeps every comment, answer and approval with `words`, and ends with whether the approval stands.
 
-- `page` is what `make-page` made, or a `whiteboard.json`, which becomes a private whiteboard. `questions` is what a skill left when it asked something.
-- When a comment could mean two things, or a Disagree doesn't say what instead, it asks. A question left unanswered is reported as open, never as agreed.
+The owner gives feedback on each kind in its own place:
+
+| What | Where | How |
+| --- | --- | --- |
+| A `whiteboard.json` | Comments on the whiteboard | Each round goes up beside the one before, on the same whiteboard, so a comment stays on what it was about |
+| `questions`, what a skill left when it asked something | The form: Agree or Disagree, and notes | A question left unanswered is reported as open, never as agreed |
+| Any other page, such as a plan | The session | A change is talked through first, with everything else it would change. What the owner agrees to is kept with all of that, so anybody can make the change from it |
+
+- It changes nothing in the work itself. The skill that made it does, from what was kept.
+- When a comment could mean two things, or a Disagree doesn't say what instead, it asks.
 - An approval of files that changed since they were shown isn't kept: `Not approved: changed since shown`.
 - Beside `words.json`, `pages.json` holds where each step's pages are and each version that was shown, and `pages/` what came back each time.
-- It needs a session with tools for artifacts. In any other it gives the file's path and takes the comments in chat.
+- It needs a session with tools for artifacts. In any other it gives the file's path, and takes everything in the session.
 
 ## skill_check
 

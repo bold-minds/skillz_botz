@@ -2,7 +2,7 @@
 # Copyright 2026 Bold Minds
 # /// script
 # requires-python = "==3.14.*"
-# dependencies = ["skill-check @ git+https://github.com/bold-minds/skillz_botz@5b044c2cd17bb2abbceed8d4e4b823b9da2fd2cd#subdirectory=skill_check"]
+# dependencies = ["jsonschema==4.26.0", "skill-check @ git+https://github.com/bold-minds/skillz_botz@df0e2e8aacb229873c1e8e2e1618099b3351a1b7#subdirectory=skill_check"]
 # ///
 """Check the reply of review-page, as the skill's `## Out` says it."""
 
@@ -15,64 +15,68 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+import jsonschema
 import skill_check
 
 type Broken = list[tuple[str, object]]
 
-WAIT = "Q1: Have you finished? Say so here when you have. Pick: finished"
+WAIT = "Q1: Say here what you think, and when you are done. Pick: done"
 PAGE = re.compile(r"Page: \S.*")
-KEPT = re.compile(r"Kept: W\d+(?:, W\d+)*")
+LINK = re.compile(r"[a-z][a-z0-9+.-]*://\S+")
 ANSWER = re.compile(r"Q\d+: (?:Agree|Disagree)(?::.*)?")
-ANY_Q = re.compile(r"Q\d+:.*")
 OPEN = re.compile(r"Open: (.*)")
 OPEN_IDS = re.compile(r"Q\d+(?:, Q\d+)*")
-APPROVAL = re.compile(r"Approved: (W\d+)|Not approved|Not approved: changed since shown|No approval asked")
+FINISHED = [  # the lines of a finished reply, in their order
+    re.compile(r"Kept: W\d+(?:, W\d+)*"),
+    re.compile(r"Q\d+:.*"),
+    OPEN,
+    re.compile(r"Approved: W\d+|Not approved(?:: changed since shown)?|No approval asked"),
+]
+KEPT_AT, ANSWER_AT, OPEN_AT, LAST_AT = range(4)
 WHERE = ("page", "whiteboard", "chat")
-SIX = ("where", "step", "kind", "about", "version", "words")
+SCHEMA = Path(__file__).resolve().parents[1] / "review.schema.json"
 
 
-def category(line: str) -> int | None:
-    """Give a finished line's place in the order: Kept, answers, Open, approval; none when it is none of them."""
-    if KEPT.fullmatch(line):
-        return 0
-    if ANY_Q.fullmatch(line):
-        return 1
-    if OPEN.fullmatch(line):
-        return 2
-    return 3 if APPROVAL.fullmatch(line) else None
+def place(line: str) -> int | None:
+    """Give a finished line's place in the order; none when it isn't one."""
+    return next((at for at, kind in enumerate(FINISHED) if kind.fullmatch(line)), None)
 
 
 def is_finished(line: str) -> bool:
     """Tell whether a line is one only a finished reply has."""
-    return bool(KEPT.fullmatch(line) or ANSWER.fullmatch(line) or OPEN.fullmatch(line) or APPROVAL.fullmatch(line))
+    return bool(ANSWER.fullmatch(line)) or place(line) not in {None, ANSWER_AT}
 
 
-def form(output: list[str], asks: list[str]) -> Broken:
-    """Find what is wrong with which of the four replies this is, and with a waiting or an asking one."""
-    waiting = any(line.startswith("Page:") for line in output)
-    finished = any(is_finished(line) for line in output)
-    found: Broken = []
-    if (output or not asks) and (waiting == finished or (finished and asks)):
-        found.append(("reply-form", "reply"))
-    if waiting and not finished and (not all(PAGE.fullmatch(line) for line in output) or asks != [WAIT]):
-        found.append(("waiting-reply", "reply"))
+def is_waiting(output: list[str]) -> bool:
+    """Tell whether the reply shows something, and waits."""
+    return any(line.startswith("Page:") for line in output)
+
+
+def form(output: list[str], asks: list[str], inputs: dict[str, str]) -> Broken:
+    """Find what is wrong with which of the four replies this is, and with one that shows and waits."""
+    waiting, finished = is_waiting(output), any(is_finished(line) for line in output)
     missing = [line for line in asks if line.startswith("Missing:")]
-    if not output and missing and len(missing) != len(asks):
-        found.append(("asking-reply", "reply"))
+    one = waiting != finished and not (finished and asks) if output else asks and len(missing) in {0, len(asks)}
+    found: Broken = [] if one else [("reply-form", "reply")]
+    if waiting and not finished:
+        shown = len(inputs.get("page", "").split()) + ("questions" in inputs)
+        pages = [line for line in output if PAGE.fullmatch(line)]
+        if pages != output or asks != [WAIT] or shown not in {0, len(pages)}:  # a hook gives no inputs
+            found.append(("waiting-reply", "reply"))
     return found
 
 
 def lines(output: list[str]) -> Broken:
     """Find what is wrong with the finished lines: their order, their answers and their `Open:`."""
     found: Broken = []
-    places = [category(line) for line in output]
-    in_order = None not in places and places == sorted(place for place in places if place is not None)
-    if not in_order or places.count(0) > 1 or places.count(2) > 1 or places.count(3) != 1:
+    places = [at for line in output if (at := place(line)) is not None]
+    once = all(places.count(at) <= 1 for at in (KEPT_AT, OPEN_AT)) and places.count(LAST_AT) == 1
+    if len(places) != len(output) or places != sorted(places) or not once:
         found.append(("finished-lines", "reply"))
-    answers = [line for line in output if ANY_Q.fullmatch(line)]
-    if not all(ANSWER.fullmatch(line) for line in answers):
-        found.append(("answer-lines", "reply"))
+    answers = [line for line in output if place(line) == ANSWER_AT]
     answered = {line.partition(":")[0] for line in answers}
+    if not all(ANSWER.fullmatch(line) for line in answers) or len(answered) != len(answers):
+        found.append(("answer-lines", "reply"))
     opened = [match for line in output if (match := OPEN.fullmatch(line))]
     if any(not OPEN_IDS.fullmatch(match[1]) or answered & set(match[1].split(", ")) for match in opened):
         found.append(("open-lines", opened[0][0]))
@@ -101,17 +105,14 @@ def newest(words: Path, step: str) -> Path | None:
 
 
 def kept(output: list[str], words: Path, step: str) -> Broken:
-    """Find what is wrong with the entries written for this reply, and the ids it names."""
+    """Find what is wrong with the list of what the owner said, when there is one, and the ids the reply names."""
     found: Broken = []
-    path = newest(words, step)
-    entries = entries_in(path) if path else None
-    held = entries_in(words) or []
-    if entries is None and (path or any(KEPT.fullmatch(line) for line in output)):
-        found.append(("entries-kept", path or "pages"))
+    path, held = newest(words, step), entries_in(words) or []
+    entries = entries_in(path) if path else []
     if any(entry.get("where") not in WHERE for entry in entries or []):
         found.append(("entry-where", path))
-    alike = [{key: each.get(key) for key in SIX} for each in held]
-    if any({key: entry.get(key) for key in SIX} | {"step": step} not in alike for entry in entries or []):
+    alike = [{key: value for key, value in each.items() if key not in {"id", "at"}} for each in held]
+    if entries is None or any(entry not in alike or entry.get("step") != step for entry in entries):
         found.append(("entries-kept", path))
     named = [name for line in output if line.startswith(("Kept:", "Approved:")) for name in re.findall(r"W\d+", line)]
     if not {*named} <= {each.get("id") for each in held}:
@@ -121,53 +122,75 @@ def kept(output: list[str], words: Path, step: str) -> Broken:
 
 def answers(output: list[str], words: Path, step: str, questions: Path) -> Broken:
     """Find a question whose answer, or whose silence, the reply doesn't give as it is in words.json."""
-    asked = (read(questions) or {}).get("questions", [])
+    asked = read(questions)
+    if not isinstance(asked, dict) or "questions" not in asked:
+        return [("answers-kept", questions)]
     said = {
-        each["about"]: each["words"]
+        each.get("about"): each.get("words", "")
         for each in entries_in(words) or []
-        if each.get("kind") == "answer" and each["step"] == step
+        if each.get("kind") == "answer" and each.get("step") == step
     }
-    last = {each["id"]: said.get(f"{each['question']} Pick: {each['pick']}") for each in asked}  # none when silent
-    opened = next((match[1].split(", ") for line in output if (match := OPEN.fullmatch(line))), [])
-    given = [line.split(": ", 1) for line in output if ANSWER.fullmatch(line)]
-    # on one line, with what the owner said instead after it or not
-    right = [
-        f"{' '.join(text.split())}: ".startswith(f"{' '.join((last.get(n) or ':').split())}: ") for n, text in given
-    ]
+    last = {each["id"]: said.get(f"{each['question']} Pick: {each['pick']}") for each in asked["questions"]}
     silent = [number for number, answer in last.items() if answer is None]
-    return [] if all(right) and sorted(opened) == sorted(silent) else [("answers-kept", "reply")]
+    opened = next((match[1].split(", ") for line in output if (match := OPEN.fullmatch(line))), [])
+    given = dict(line.split(": ", 1) for line in output if ANSWER.fullmatch(line))
+    # on one line, with what the owner said instead after it or not
+    right = all(
+        f"{' '.join(text.split())}: ".startswith(f"{' '.join((last.get(number) or ':').split())}: ")
+        for number, text in given.items()
+    )
+    every = sorted([*opened, *given]) == sorted(last)
+    return [] if right and every and sorted(opened) == sorted(silent) else [("answers-kept", "reply")]
 
 
-def approval(output: list[str], words: Path, step: str, approve: str | None) -> Broken:
-    """Find what is wrong with the last line: whether an approval was asked, was of a version shown, and stands."""
-    found: Broken = []
+def shown_in(pages: Any, step: str) -> list[dict[str, str]]:  # ruff: ignore[any-type]: whatever JSON the file holds
+    """List each time something of the step was shown, from a pages.json of the right form."""
+    return [each for page in pages.get(step, {"pages": {}})["pages"].values() for each in page["shown"]]
+
+
+def showings(output: list[str], words: Path, step: str, *, finished: bool) -> Broken:
+    """Find what is wrong with pages.json, and an approval of a version it doesn't say was shown."""
     pages = read(words.parent / "pages.json")
     try:
-        shown = [each for page in pages[step]["pages"].values() for each in page["shown"]]
-        is_read = datetime.fromisoformat(pages[step]["read"]) >= max(
-            datetime.fromisoformat(each["at"]) for each in shown
-        )
-    except ValueError, KeyError, TypeError, AttributeError:
-        shown, is_read = [], False
-    if not is_read:
-        found.append(("read-kept", "pages.json"))
-    last = output[-1]
-    if (last == "No approval asked") != (approve is None):
-        found.append(("approval-line", last))
+        jsonschema.validate(pages, read(SCHEMA))
+    except jsonschema.ValidationError:
+        return [("pages-form", "pages.json")]
+    if not finished:
+        return []
+    shown, done = shown_in(pages, step), pages.get(step, {}).get("done")
+    late = done and all(datetime.fromisoformat(done) >= datetime.fromisoformat(each["at"]) for each in shown)
+    found: Broken = [] if late else [("done-kept", "pages.json")]
+    versions = {each.get("version") for each in entries_in(words) or [] if output[-1] == f"Approved: {each.get('id')}"}
+    return found if versions <= {each["approve"] for each in shown} else [*found, ("approval-shown", output[-1])]
+
+
+def approval(last: str, words: Path, step: str, approve: str | None) -> Broken:
+    """Find what is wrong with the last line: whether an approval was asked, and stands."""
+    found: Broken = [("approval-line", last)] if (last == "No approval asked") != (approve is None) else []
     if approve is None:
         return found
-    versions = [each.get("version") for each in entries_in(words) or [] if last == f"Approved: {each.get('id')}"]
-    if not {*versions} <= {each.get("approve") for each in shown}:
-        found.append(("approval-shown", last))
     command = shutil.which("words")
     if command is None:
         return [*found, ("words-there", "words")]
     run = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true]: PATH's `words`
         [command, "approved", str(words), "--step", step, *approve.split()], capture_output=True, text=True, check=False
     )
-    stands = run.stdout.strip()
-    if last != stands and "Approved: " in {last[:10], stands[:10]}:
+    now = run.stdout.strip()
+    if last != now and (last.startswith("Approved: ") or now.startswith("Approved: ")):
         found.append(("approval-stands", last))
+    return found
+
+
+def paged(output: list[str]) -> Broken:
+    """Find a `Page:` that is a path to a file that isn't there or can't be read."""
+    found: Broken = []
+    for line in output:
+        where = line.removeprefix("Page: ")
+        if line.startswith("Page: ") and not LINK.fullmatch(where):
+            try:
+                Path(where).read_bytes()
+            except OSError:
+                found.append(("page-there", where))
     return found
 
 
@@ -175,19 +198,27 @@ def broken(output: list[str], asks: list[str], inputs: dict[str, str]) -> Broken
     """Find each rule the reply breaks: its id, and where."""
     said = [line for line in asks if ANSWER.fullmatch(line)]  # an answer whose notes hold ` Pick: ` is no question
     asks = [line for line in asks if line not in said]
-    place = next((n for n, line in enumerate(output) if (category(line) or 0) > 1), len(output))
-    output = [*output[:place], *said, *output[place:]]
+    after = next((at for at, line in enumerate(output) if place(line) in {OPEN_AT, LAST_AT}), len(output))
+    output = [*output[:after], *said, *output[after:]]
     finished = any(is_finished(line) for line in output)
-    found = form(output, asks) + (lines(output) if finished else [])
+    asking = not output and not any(line.startswith("Missing:") for line in asks)
+    found = form(output, asks, inputs) + (lines(output) if finished else [])
+    if inputs:
+        found += paged(output)
     if "words" not in inputs or "step" not in inputs:
         return found
     words, step = Path(inputs["words"]), inputs["step"]
     if (words.parent / "open-review.json").exists():
         found.append(("no-open-file", "open-review.json"))
-    found += kept(output, words, step)
+    if finished or asking:
+        found += kept(output, words, step)
     if finished and "questions" in inputs:
         found += answers(output, words, step, Path(inputs["questions"]))
-    return found + (approval(output, words, step, inputs.get("approve")) if finished else [])
+    if finished or is_waiting(output):
+        found += showings(output, words, step, finished=finished)
+    if finished:
+        found += approval(output[-1], words, step, inputs.get("approve"))
+    return found
 
 
 if __name__ == "__main__":

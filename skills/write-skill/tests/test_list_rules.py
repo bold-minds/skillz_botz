@@ -1,7 +1,7 @@
 # Copyright 2026 Bold Minds
 """Unit tests for scripts/list_rules.py: each case of list_rules_cases.json, then all main() prints and writes.
 
-The `writes` at the top of the JSON are what every listing writes, beside its own or with its own in their place.
+The `writes` at the top of the JSON are what every listing writes, by its command, unless a case has its own.
 """
 
 import json
@@ -11,9 +11,9 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-from case_folder import SKILL, each, put, run, text, there
+from tools.tests.case_folder import each, put, run, text, there
 
-sys.path.insert(0, str(SKILL / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 import list_rules
 
@@ -40,16 +40,16 @@ class TestMain(unittest.TestCase):
 
     def test_main_succeeds(self) -> None:
         """Each text becomes a row, the rulings of the rows still listed stand, and the counts are printed."""
-        for name, case in CASES["lists"].items():
+        for name, command, case in each(CASES["lists"]):
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 # Arrange
                 files = arrange(Path(folder), case)
 
                 # Act
-                result = run(list_rules.main, Path(folder), "<root>/sources <root>/made/skills/name-it")
+                result = run(list_rules.main, Path(folder), command)
 
                 # Assert
-                after = files | texts(CASES["writes"] | case.get("writes", {}))
+                after = files | texts(CASES["writes"][command] | case.get("writes", {}))
                 self.assertEqual((result, there(Path(folder))), ((0, case["prints"]), after))
 
     def test_main_fails(self) -> None:

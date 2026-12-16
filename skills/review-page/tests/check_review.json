@@ -1,0 +1,310 @@
+{
+  "files": {
+    "pages.json": {"soup": {"pages": {"soup.html": {"address": "https://x.test/p1", "shown": [{"at": "2027-01-05T10:00:00+00:00", "made-from": "m1", "approve": "v1"}]}}, "done": "2027-01-05T10:00:00+00:00"}},
+    "words.json": [{"id": "W3", "where": "chat", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "m1", "words": "too big"}],
+    "open-soup.json": {"questions": [{"id": "Q1", "question": "Is it big?", "pick": "yes"}, {"id": "Q2", "question": "Is it red?", "pick": "no"}, {"id": "Q3", "question": "Is it hot?", "pick": "yes"}]}
+  },
+
+  "succeeds": {
+    "waiting with a link": {
+      "reply": "Page: https://x.test/p1\nQ1: Say here what you think, and when you are done. Pick: done",
+      "inputs": {"page": "<root>/soup.html"}
+    },
+    "waiting with a path to a file that is there": {
+      "reply": "Page: <root>/soup.html\nQ1: Say here what you think, and when you are done. Pick: done",
+      "inputs": {"page": "<root>/soup.html"},
+      "files": {"soup.html": "<p>soup</p>"}
+    },
+    "waiting, and not done yet": {
+      "reply": "Page: https://x.test/p1\nQ1: Say here what you think, and when you are done. Pick: done",
+      "inputs": {"words": "<root>/words.json", "step": "soup"},
+      "files": {"pages.json": {"soup": {"pages": {"soup.html": {"address": "https://x.test/p1", "shown": [{"at": "2027-01-05T10:00:00+00:00", "made-from": "m1", "approve": "v1"}]}}}}}
+    },
+    "only questions, each with a pick": {
+      "reply": "Q1: \"make it smaller\", on Soup: the title or the photo? Pick: the photo\nQ2: \"more red\": the wall or the door? Pick: the door"
+    },
+    "only several Missing lines": {"reply": "Missing: page: one or more files\nMissing: words: the words.json"},
+    "finished with nothing to say": {"reply": "No approval asked", "inputs": {"words": "<root>/words.json", "step": "soup"}},
+    "finished with only Open": {"reply": "Open: Q1, Q2\nNo approval asked", "inputs": {"words": "<root>/words.json", "step": "soup"}},
+    "finished with an answer whose notes hold the word Pick": {
+      "reply": "Q1: Disagree: no. Pick: the other one\nOpen: Q2, Q3\nNo approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup", "questions": "<root>/open-soup.json"},
+      "files": {"words.json": [{"id": "W1", "where": "page", "step": "soup", "kind": "answer", "about": "Is it big? Pick: yes", "version": "m1", "words": "Disagree: no. Pick: the other one"}]}
+    },
+    "finished, the newest pages file is the highest number": {
+      "reply": "Kept: W3\nNo approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup"},
+      "files": {
+        "pages/soup-2.json": [{"where": "email", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "m1", "words": "too big"}],
+        "pages/soup-10.json": [{"where": "chat", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "m1", "words": "too big"}]
+      }
+    },
+    "finished, a pages file of another step is not looked at": {
+      "reply": "No approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup"},
+      "files": {"pages/tea-1.json": [{"where": "email", "step": "tea", "kind": "comment", "about": "Soup: the title", "version": "m1", "words": "too big"}]}
+    },
+    "finished with every line, answers as kept, and an approval that stands": {
+      "reply": "Kept: W3\nQ1: Agree\nQ2: Disagree: too dark\nOpen: Q3\nApproved: W4",
+      "inputs": {"words": "<root>/words.json", "step": "soup", "approve": "<root>/soup.html", "questions": "<root>/open-soup.json"},
+      "files": {
+        "words.json": [{"id": "W1", "where": "page", "step": "soup", "kind": "answer", "about": "Is it big? Pick: yes", "version": "m1", "words": "Agree"}, {"id": "W2", "where": "page", "step": "soup", "kind": "answer", "about": "Is it red? Pick: no", "version": "m1", "words": "Disagree: too dark"}, {"id": "W3", "where": "chat", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "m1", "words": "too big"}, {"id": "W4", "where": "chat", "step": "soup", "kind": "approval", "about": "Soup", "version": "v1", "words": "yes, it is good"}],
+        "pages/soup-1.json": [{"where": "chat", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "m1", "words": "too big"}],
+        "bin/words": "#!/bin/sh\n[ \"$*\" = 'approved <root>/words.json --step soup <root>/soup.html' ] && echo 'Approved: W4'\n"
+      },
+      "env": {"PATH": "<root>/bin:/usr/bin:/bin"}
+    },
+    "finished, not approved": {
+      "reply": "Not approved",
+      "inputs": {"words": "<root>/words.json", "step": "soup", "approve": "<root>/soup.html"},
+      "files": {"bin/words": "#!/bin/sh\n[ \"$*\" = 'approved <root>/words.json --step soup <root>/soup.html' ] && echo 'Not approved'\n"},
+      "env": {"PATH": "<root>/bin:/usr/bin:/bin"}
+    },
+    "finished, changed since shown": {
+      "reply": "Kept: W3\nNot approved: changed since shown",
+      "inputs": {"words": "<root>/words.json", "step": "soup", "approve": "<root>/soup.html"},
+      "files": {
+        "pages/soup-1.json": [{"where": "chat", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "m1", "words": "too big"}],
+        "bin/words": "#!/bin/sh\n[ \"$*\" = 'approved <root>/words.json --step soup <root>/soup.html' ] && echo 'Not approved: changed since shown'\n"
+      },
+      "env": {"PATH": "<root>/bin:/usr/bin:/bin"}
+    },
+    "finished with what was said in the three places": {
+      "reply": "Kept: W1, W2, W3\nNo approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup"},
+      "files": {
+        "words.json": [{"id": "W1", "where": "whiteboard", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "m1", "words": "too big"}, {"id": "W2", "where": "page", "step": "soup", "kind": "answer", "about": "Is it big? Pick: yes", "version": "m1", "words": "Agree"}, {"id": "W3", "where": "chat", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "m1", "words": "too big"}],
+        "pages/soup-1.json": [{"where": "whiteboard", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "m1", "words": "too big"}, {"where": "page", "step": "soup", "kind": "answer", "about": "Is it big? Pick: yes", "version": "m1", "words": "Agree"}, {"where": "chat", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "m1", "words": "too big"}]
+      }
+    },
+    "waiting again, with words not kept yet": {
+      "reply": "Page: https://x.test/p1\nQ1: Say here what you think, and when you are done. Pick: done",
+      "inputs": {"words": "<root>/words.json", "step": "soup"},
+      "files": {"pages/soup-1.json": [{"where": "chat", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "m1", "words": "too red"}]}
+    },
+    "waiting with two pages and the form": {
+      "reply": "Page: https://x.test/p1\nPage: https://x.test/p2\nPage: https://x.test/p3\nQ1: Say here what you think, and when you are done. Pick: done",
+      "inputs": {"page": "<root>/soup.html <root>/tea.html", "questions": "<root>/open-soup.json"}
+    },
+    "finished with an answer that had to be asked about": {
+      "reply": "Q1: Agree\nQ2: Disagree: two  bowls: yes\nOpen: Q3\nNo approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup", "questions": "<root>/open-soup.json"},
+      "files": {"words.json": [{"id": "W1", "where": "page", "step": "soup", "kind": "answer", "about": "Is it big? Pick: yes", "version": "m1", "words": "Agree"}, {"id": "W2", "where": "page", "step": "soup", "kind": "answer", "about": "Is it red? Pick: no", "version": "m1", "words": "Disagree: two\n bowls"}, {"id": "W3", "where": "chat", "step": "soup", "kind": "comment", "about": "Is it red? Pick: no: Two spoons too? Pick: yes", "version": "m1", "words": "yes"}]}
+    },
+    "finished with a note and no button pressed": {
+      "reply": "Kept: W1\nOpen: Q1, Q2, Q3\nNo approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup", "questions": "<root>/open-soup.json"},
+      "files": {"words.json": [{"id": "W1", "where": "page", "step": "soup", "kind": "comment", "about": "Is it big? Pick: yes", "version": "m1", "words": "not sure"}]}
+    }
+  },
+
+  "fails": {
+    "a reply with no line": {"reply": "", "breaks": [["reply-form", "reply"]]},
+    "a reply of a line that is none of the four": {"reply": "Hello there", "breaks": [["reply-form", "reply"]]},
+    "a Page line among finished lines": {
+      "reply": "Page: https://x.test/p1\nNo approval asked",
+      "breaks": [["reply-form", "reply"], ["finished-lines", "reply"]]
+    },
+    "a page and no question": {"reply": "Page: https://x.test/p1", "breaks": [["waiting-reply", "reply"]]},
+    "a page and another question": {"reply": "Page: https://x.test/p1\nQ1: Is it big? Pick: yes", "breaks": [["waiting-reply", "reply"]]},
+    "a page and another line": {
+      "reply": "Page: https://x.test/p1\nHello there\nQ1: Say here what you think, and when you are done. Pick: done",
+      "breaks": [["waiting-reply", "reply"]]
+    },
+    "finished lines out of order": {"reply": "Open: Q1\nKept: W1\nNo approval asked", "breaks": [["finished-lines", "reply"]]},
+    "a line among finished lines that is none of them": {"reply": "Thanks\nNo approval asked", "breaks": [["finished-lines", "reply"]]},
+    "finished lines with no approval line": {"reply": "Kept: W1", "breaks": [["finished-lines", "reply"]]},
+    "a Kept line given twice": {"reply": "Kept: W1\nKept: W2\nNo approval asked", "breaks": [["finished-lines", "reply"]]},
+    "an answer that is neither Agree nor Disagree": {"reply": "Q1: Maybe\nNo approval asked", "breaks": [["answer-lines", "reply"]]},
+    "Open naming what is no question": {"reply": "Open: soup\nNo approval asked", "breaks": [["open-lines", "Open: soup"]]},
+    "Open naming a question that has an answer line": {"reply": "Q1: Agree\nOpen: Q1\nNo approval asked", "breaks": [["open-lines", "Open: Q1"]]},
+    "a page path to a file that isn't there": {
+      "reply": "Page: <root>/gone.html\nQ1: Say here what you think, and when you are done. Pick: done",
+      "inputs": {"page": "<root>/gone.html"},
+      "breaks": [["page-there", "<root>/gone.html"]]
+    },
+    "an open-review.json beside words.json": {
+      "reply": "No approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup"},
+      "files": {"open-review.json": {"questions": []}},
+      "breaks": [["no-open-file", "open-review.json"]]
+    },
+    "a pages file that isn't text": {
+      "reply": "No approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup"},
+      "files": {"pages/soup-1.json": "\udcff"},
+      "breaks": [["entries-kept", "<root>/pages/soup-1.json"]]
+    },
+    "an entry that words.json doesn't hold the same": {
+      "reply": "Kept: W3\nNo approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup"},
+      "files": {"pages/soup-1.json": [{"where": "chat", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "m1", "words": "too small"}]},
+      "breaks": [["entries-kept", "<root>/pages/soup-1.json"]]
+    },
+    "an entry of another step": {
+      "reply": "Kept: W3\nNo approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup"},
+      "files": {
+        "words.json": [{"id": "W3", "where": "chat", "step": "tea", "kind": "comment", "about": "Soup: the title", "version": "m1", "words": "too big"}],
+        "pages/soup-1.json": [{"where": "chat", "step": "tea", "kind": "comment", "about": "Soup: the title", "version": "m1", "words": "too big"}]
+      },
+      "breaks": [["entries-kept", "<root>/pages/soup-1.json"]]
+    },
+    "an entry whose where is none of the three": {
+      "reply": "Kept: W3\nNo approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup"},
+      "files": {
+        "words.json": [{"id": "W3", "where": "email", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "m1", "words": "too big"}],
+        "pages/soup-1.json": [{"where": "email", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "m1", "words": "too big"}]
+      },
+      "breaks": [["entry-where", "<root>/pages/soup-1.json"]]
+    },
+    "Kept naming an id that words.json lacks": {
+      "reply": "Kept: W9\nNo approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup"},
+      "files": {"pages/soup-1.json": [{"where": "chat", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "m1", "words": "too big"}]},
+      "breaks": [["ids-in-words", "reply"]]
+    },
+    "a question open that has an answer kept": {
+      "reply": "Open: Q1, Q2, Q3\nNo approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup", "questions": "<root>/open-soup.json"},
+      "files": {"words.json": [{"id": "W1", "where": "page", "step": "soup", "kind": "answer", "about": "Is it big? Pick: yes", "version": "m1", "words": "Agree"}]},
+      "breaks": [["answers-kept", "reply"]]
+    },
+    "an answer that isn't the one kept": {
+      "reply": "Q1: Disagree\nOpen: Q2, Q3\nNo approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup", "questions": "<root>/open-soup.json"},
+      "files": {"words.json": [{"id": "W1", "where": "page", "step": "soup", "kind": "answer", "about": "Is it big? Pick: yes", "version": "m1", "words": "Agree"}]},
+      "breaks": [["answers-kept", "reply"]]
+    },
+    "a question with no answer that Open leaves out": {
+      "reply": "Q1: Agree\nNo approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup", "questions": "<root>/open-soup.json"},
+      "files": {"words.json": [{"id": "W1", "where": "page", "step": "soup", "kind": "answer", "about": "Is it big? Pick: yes", "version": "m1", "words": "Agree"}]},
+      "breaks": [["answers-kept", "reply"]]
+    },
+    "an approval line when none is asked": {
+      "reply": "Not approved",
+      "inputs": {"words": "<root>/words.json", "step": "soup"},
+      "breaks": [["approval-line", "Not approved"]]
+    },
+    "No approval asked when approve is given": {
+      "reply": "No approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup", "approve": "<root>/soup.html"},
+      "files": {"bin/words": "#!/bin/sh\n[ \"$*\" = 'approved <root>/words.json --step soup <root>/soup.html' ] && echo 'Not approved'\n"},
+      "env": {"PATH": "<root>/bin:/usr/bin:/bin"},
+      "breaks": [["approval-line", "No approval asked"]]
+    },
+    "an approval of a version never shown": {
+      "reply": "Approved: W4",
+      "inputs": {"words": "<root>/words.json", "step": "soup", "approve": "<root>/soup.html"},
+      "files": {
+        "words.json": [{"id": "W4", "where": "chat", "step": "soup", "kind": "approval", "about": "Soup", "version": "v9", "words": "yes, it is good"}],
+        "bin/words": "#!/bin/sh\n[ \"$*\" = 'approved <root>/words.json --step soup <root>/soup.html' ] && echo 'Approved: W4'\n"
+      },
+      "env": {"PATH": "<root>/bin:/usr/bin:/bin"},
+      "breaks": [["approval-shown", "Approved: W4"]]
+    },
+    "Approved when words says it doesn't stand": {
+      "reply": "Approved: W4",
+      "inputs": {"words": "<root>/words.json", "step": "soup", "approve": "<root>/soup.html"},
+      "files": {
+        "words.json": [{"id": "W4", "where": "chat", "step": "soup", "kind": "approval", "about": "Soup", "version": "v1", "words": "yes, it is good"}],
+        "bin/words": "#!/bin/sh\n[ \"$*\" = 'approved <root>/words.json --step soup <root>/soup.html' ] && echo 'Not approved'\n"
+      },
+      "env": {"PATH": "<root>/bin:/usr/bin:/bin"},
+      "breaks": [["approval-stands", "Approved: W4"]]
+    },
+    "Not approved when words says an approval stands": {
+      "reply": "Not approved",
+      "inputs": {"words": "<root>/words.json", "step": "soup", "approve": "<root>/soup.html"},
+      "files": {"bin/words": "#!/bin/sh\n[ \"$*\" = 'approved <root>/words.json --step soup <root>/soup.html' ] && echo 'Approved: W4'\n"},
+      "env": {"PATH": "<root>/bin:/usr/bin:/bin"},
+      "breaks": [["approval-stands", "Not approved"]]
+    },
+    "approve given and no words command": {
+      "reply": "Not approved",
+      "inputs": {"words": "<root>/words.json", "step": "soup", "approve": "<root>/soup.html"},
+      "env": {"PATH": ""},
+      "breaks": [["words-there", "words"]]
+    },
+    "a pages.json that isn't text": {
+      "reply": "No approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup"},
+      "files": {"pages.json": "\udcff"},
+      "breaks": [["pages-form", "pages.json"]]
+    },
+    "a time that isn't as date prints it": {
+      "reply": "No approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup"},
+      "files": {"pages.json": {"soup": {"pages": {"soup.html": {"address": "https://x.test/p1", "shown": [{"at": "2027-01-05T10:00:00+00:00", "made-from": "m1", "approve": "v1"}]}}, "done": "2027-01-05 10:00:00"}}},
+      "breaks": [["pages-form", "pages.json"]]
+    },
+    "done missing once the owner is done": {
+      "reply": "No approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup"},
+      "files": {"pages.json": {"soup": {"pages": {"soup.html": {"address": "https://x.test/p1", "shown": [{"at": "2027-01-05T10:00:00+00:00", "made-from": "m1", "approve": "v1"}]}}}}},
+      "breaks": [["done-kept", "pages.json"]]
+    },
+    "waiting, with an empty time": {
+      "reply": "Page: https://x.test/p1\nQ1: Say here what you think, and when you are done. Pick: done",
+      "inputs": {"words": "<root>/words.json", "step": "soup"},
+      "files": {"pages.json": {"soup": {"pages": {"soup.html": {"address": "https://x.test/p1", "shown": [{"at": "2027-01-05T10:00:00+00:00", "made-from": "m1", "approve": "v1"}]}}, "done": ""}}},
+      "breaks": [["pages-form", "pages.json"]]
+    },
+    "an Open line given twice": {"reply": "Open: Q1\nOpen: Q2\nNo approval asked", "breaks": [["finished-lines", "reply"]]},
+    "two approval lines": {"reply": "Not approved\nNo approval asked", "breaks": [["finished-lines", "reply"]]},
+    "an answer whose words go on": {
+      "reply": "Q1: Disagree: too dark for me\nOpen: Q2, Q3\nNo approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup", "questions": "<root>/open-soup.json"},
+      "files": {"words.json": [{"id": "W1", "where": "page", "step": "soup", "kind": "answer", "about": "Is it big? Pick: yes", "version": "m1", "words": "Disagree: too dark"}]},
+      "breaks": [["answers-kept", "reply"]]
+    },
+    "an answer kept for another step": {
+      "reply": "Q1: Agree\nOpen: Q2, Q3\nNo approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup", "questions": "<root>/open-soup.json"},
+      "files": {"words.json": [{"id": "W1", "where": "page", "step": "tea", "kind": "answer", "about": "Is it big? Pick: yes", "version": "m1", "words": "Agree"}]},
+      "breaks": [["answers-kept", "reply"]]
+    },
+    "an answer that the reply leaves out": {
+      "reply": "Open: Q2, Q3\nNo approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup", "questions": "<root>/open-soup.json"},
+      "files": {"words.json": [{"id": "W1", "where": "page", "step": "soup", "kind": "answer", "about": "Is it big? Pick: yes", "version": "m1", "words": "Agree"}]},
+      "breaks": [["answers-kept", "reply"]]
+    },
+    "done between two showings": {
+      "reply": "No approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup"},
+      "files": {"pages.json": {"soup": {"pages": {"soup.html": {"address": "https://x.test/p1", "shown": [{"at": "2027-01-05T09:00:00+00:00", "made-from": "m1", "approve": "v1"}, {"at": "2027-01-05T10:00:00+00:00", "made-from": "m2", "approve": "v2"}]}}, "done": "2027-01-05T09:30:00+00:00"}}},
+      "breaks": [["done-kept", "pages.json"]]
+    },
+    "questions mixed with Missing lines": {
+      "reply": "Missing: page: one or more files\nQ1: Is it big? Pick: yes",
+      "breaks": [["reply-form", "reply"]]
+    },
+    "a question among finished lines": {"reply": "Q1: Is it big? Pick: yes\nNo approval asked", "breaks": [["reply-form", "reply"]]},
+    "a question answered twice": {"reply": "Q1: Agree\nQ1: Disagree\nNo approval asked", "breaks": [["answer-lines", "reply"]]},
+    "questions that can't be read": {
+      "reply": "No approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup", "questions": "<root>/gone.json"},
+      "breaks": [["answers-kept", "<root>/gone.json"]]
+    },
+    "asking, with words not kept yet": {
+      "reply": "Q1: \"too red\": the wall or the door? Pick: the door",
+      "inputs": {"words": "<root>/words.json", "step": "soup"},
+      "files": {"pages/soup-1.json": [{"where": "chat", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "m1", "words": "too red"}]},
+      "breaks": [["entries-kept", "<root>/pages/soup-1.json"]]
+    },
+    "a file of questions that holds none": {
+      "reply": "No approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup", "questions": "<root>/open-soup.json"},
+      "files": {"open-soup.json": {}},
+      "breaks": [["answers-kept", "<root>/open-soup.json"]]
+    },
+    "a page and the form shown, and one of them named": {
+      "reply": "Page: https://x.test/p1\nQ1: Say here what you think, and when you are done. Pick: done",
+      "inputs": {"page": "<root>/soup.html", "questions": "<root>/open-soup.json"},
+      "breaks": [["waiting-reply", "reply"]]
+    }
+  }
+}

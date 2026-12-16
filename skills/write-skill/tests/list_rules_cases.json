@@ -1,0 +1,658 @@
+{
+  "writes": {
+    "<root>/sources <root>/made/skills/name-it": {
+      "sources/rulings.json": {"skill": "made:name-it"},
+      "sources/old-units.json": []
+    },
+    "<root>/made/.sources/name-it <root>/made/skills/name-it": {
+      "made/.sources/name-it/.gitignore": "*\n",
+      "made/.sources/name-it/rulings.json": {"skill": "made:name-it"},
+      "made/.sources/name-it/old-units.json": []
+    }
+  },
+
+  "lists": {
+    "<root>/sources <root>/made/skills/name-it": {
+      "a sentence ends at its full stop, whatever letter comes next": {
+        "files": {"sources/job.md": "Name it for the café. use the task's title.\n"},
+        "prints": "list-rules: 2 rows in <root>/sources/sentences.json, 0 already ruled\n",
+        "writes": {
+          "sources/sentences.json": [
+            {"id": "R1", "source": "job.md", "text": "Name it for the café."},
+            {"id": "R2", "source": "job.md", "text": "use the task's title."}
+          ]
+        }
+      },
+      "a sentence doesn't end at an abbreviation": {
+        "files": {"sources/job.md": "Use a type, e.g. Fix.\n"},
+        "prints": "list-rules: 1 rows in <root>/sources/sentences.json, 0 already ruled\n",
+        "writes": {"sources/sentences.json": [{"id": "R1", "source": "job.md", "text": "Use a type, e.g. Fix."}]}
+      },
+      "a # heading is one row, as written": {
+        "files": {"sources/job.md": "# The job\n\nName it.\n"},
+        "prints": "list-rules: 2 rows in <root>/sources/sentences.json, 0 already ruled\n",
+        "writes": {
+          "sources/sentences.json": [
+            {"id": "R1", "source": "job.md", "text": "# The job"},
+            {"id": "R2", "source": "job.md", "text": "Name it."}
+          ]
+        }
+      },
+      "a code block is one row, as written": {
+        "files": {"sources/job.md": "Run:\n```sh\ngit log\n```\n"},
+        "prints": "list-rules: 2 rows in <root>/sources/sentences.json, 0 already ruled\n",
+        "writes": {
+          "sources/sentences.json": [
+            {"id": "R1", "source": "job.md", "text": "Run:"},
+            {"id": "R2", "source": "job.md", "text": "```sh\ngit log\n```"}
+          ]
+        }
+      },
+      "an indented code block keeps its indent, so its comment is no heading": {
+        "files": {"sources/job.md": "Run:\n\n    # send it\n    git push\n"},
+        "prints": "list-rules: 2 rows in <root>/sources/sentences.json, 0 already ruled\n",
+        "writes": {
+          "sources/sentences.json": [
+            {"id": "R1", "source": "job.md", "text": "Run:"},
+            {"id": "R2", "source": "job.md", "text": "    # send it\n    git push"}
+          ]
+        }
+      },
+      "a table line that holds a word is one row, as written": {
+        "files": {"sources/job.md": "| Type | For |\n|---|---|\n| fix | a bug |\n"},
+        "prints": "list-rules: 2 rows in <root>/sources/sentences.json, 0 already ruled\n",
+        "writes": {
+          "sources/sentences.json": [
+            {"id": "R1", "source": "job.md", "text": "| Type | For |"},
+            {"id": "R2", "source": "job.md", "text": "| fix | a bug |"}
+          ]
+        }
+      },
+      "each frontmatter line is its own row": {
+        "files": {"sources/job.md": "---\nname: name-branch\ndescription: Name a branch.\n---\nBody.\n"},
+        "prints": "list-rules: 3 rows in <root>/sources/sentences.json, 0 already ruled\n",
+        "writes": {
+          "sources/sentences.json": [
+            {"id": "R1", "source": "job.md", "text": "name: name-branch"},
+            {"id": "R2", "source": "job.md", "text": "description: Name a branch."},
+            {"id": "R3", "source": "job.md", "text": "Body."}
+          ]
+        }
+      },
+      "the frontmatter's hooks and the lines under them give no row": {
+        "files": {"sources/job.md": "---\nmodel: haiku\nhooks:\n  Stop:\n    - once: true\neffort: low\n---\n"},
+        "prints": "list-rules: 2 rows in <root>/sources/sentences.json, 0 already ruled\n",
+        "writes": {
+          "sources/sentences.json": [
+            {"id": "R1", "source": "job.md", "text": "model: haiku"},
+            {"id": "R2", "source": "job.md", "text": "effort: low"}
+          ]
+        }
+      },
+      "a line that starts like an HTML tag is prose": {
+        "files": {"sources/job.md": "<summary>\nNever add a greeting. Always sign off.\n"},
+        "prints": "list-rules: 2 rows in <root>/sources/sentences.json, 0 already ruled\n",
+        "writes": {
+          "sources/sentences.json": [
+            {"id": "R1", "source": "job.md", "text": "<summary> Never add a greeting."},
+            {"id": "R2", "source": "job.md", "text": "Always sign off."}
+          ]
+        }
+      },
+      "the owner's files, .md and .txt, come in name order": {
+        "files": {"sources/words.txt": "Second.\n", "sources/job.md": "First.\n"},
+        "prints": "list-rules: 2 rows in <root>/sources/sentences.json, 0 already ruled\n",
+        "writes": {
+          "sources/sentences.json": [
+            {"id": "R1", "source": "job.md", "text": "First."},
+            {"id": "R2", "source": "words.txt", "text": "Second."}
+          ]
+        }
+      },
+      "the dropped rows an earlier run wrote down aren't words": {
+        "files": {"sources/job.md": "Name it.\n", "sources/dropped.md": "# Dropped\n"},
+        "prints": "list-rules: 1 rows in <root>/sources/sentences.json, 0 already ruled\n",
+        "writes": {"sources/sentences.json": [{"id": "R1", "source": "job.md", "text": "Name it."}]}
+      },
+      "the old skill is copied, and its .md files follow the owner's words": {
+        "files": {"made/skills/name-it/SKILL.md": "Old.\n", "sources/job.md": "New.\n"},
+        "prints": "list-rules: 2 rows in <root>/sources/sentences.json, 0 already ruled\n",
+        "writes": {
+          "sources/old/SKILL.md": "Old.\n",
+          "sources/sentences.json": [
+            {"id": "R1", "source": "job.md", "text": "New."},
+            {"id": "R2", "source": "old:SKILL.md", "text": "Old."}
+          ]
+        }
+      },
+      "any other file of the old skill is one row, naming it": {
+        "files": {"made/skills/name-it/logo.svg": "<svg/>\n"},
+        "prints": "list-rules: 1 rows in <root>/sources/sentences.json, 0 already ruled\n",
+        "writes": {
+          "sources/old/logo.svg": "<svg/>\n",
+          "sources/sentences.json": [{"id": "R1", "source": "old:logo.svg", "text": "The file logo.svg"}]
+        }
+      },
+      "a hidden file of the old skill is listed": {
+        "files": {"made/skills/name-it/.notes.md": "Be brief.\n"},
+        "prints": "list-rules: 1 rows in <root>/sources/sentences.json, 0 already ruled\n",
+        "writes": {
+          "sources/old/.notes.md": "Be brief.\n",
+          "sources/sentences.json": [{"id": "R1", "source": "old:.notes.md", "text": "Be brief."}]
+        }
+      },
+      "a folder the old skill links to is listed": {
+        "files": {"shared/go.md": "Never mock.\n", "made/skills/name-it/SKILL.md": "Old.\n"},
+        "links": {"made/skills/name-it/references": "shared"},
+        "prints": "list-rules: 2 rows in <root>/sources/sentences.json, 0 already ruled\n",
+        "writes": {
+          "sources/old/SKILL.md": "Old.\n",
+          "sources/old/references/go.md": "Never mock.\n",
+          "sources/sentences.json": [
+            {"id": "R1", "source": "old:SKILL.md", "text": "Old."},
+            {"id": "R2", "source": "old:references/go.md", "text": "Never mock."}
+          ]
+        }
+      },
+      "the old skill's test data and Python's own files are left out, wherever they are, and counted": {
+        "files": {
+          "made/skills/name-it/SKILL.md": "Old.\n",
+          "made/skills/name-it/tests/go.md": "a",
+          "made/skills/name-it/references/tests/one/job.md": "b",
+          "made/skills/name-it/scripts/__pycache__/x.pyc": "c"
+        },
+        "prints": "list-rules: 1 rows in <root>/sources/sentences.json, 0 already ruled\nlist-rules: left out 2 of the old skill's files, in **/tests/**\nlist-rules: left out 1 of the old skill's files, in **/__pycache__/**\n",
+        "writes": {
+          "sources/old/SKILL.md": "Old.\n",
+          "sources/old/tests/go.md": "a",
+          "sources/old/references/tests/one/job.md": "b",
+          "sources/old/scripts/__pycache__/x.pyc": "c",
+          "sources/sentences.json": [{"id": "R1", "source": "old:SKILL.md", "text": "Old."}]
+        }
+      },
+      "a .py file is one unit, and so is each function and method in it": {
+        "files": {"made/skills/name-it/scripts/a.py": "class Menu:\n    def dishes(self):\n        def one(dish):\n            return 1\nif 1:\n    async def prices(menu):\n        pass\n"},
+        "prints": "list-rules: 1 rows in <root>/sources/sentences.json, 0 already ruled\n",
+        "writes": {
+          "sources/old/scripts/a.py": "class Menu:\n    def dishes(self):\n        def one(dish):\n            return 1\nif 1:\n    async def prices(menu):\n        pass\n",
+          "sources/sentences.json": [{"id": "R1", "source": "old:scripts/a.py", "text": "The file scripts/a.py"}],
+          "sources/old-units.json": [
+            {"unit": "scripts/a.py:", "from": 1, "to": 7},
+            {"unit": "scripts/a.py:Menu.dishes", "from": 2, "to": 4},
+            {"unit": "scripts/a.py:prices", "from": 6, "to": 7}
+          ]
+        }
+      },
+      "a .py file Python can't read is one unit, wherever it is": {
+        "files": {"made/skills/name-it/a.py": "print 'OK'\n"},
+        "prints": "list-rules: 1 rows in <root>/sources/sentences.json, 0 already ruled\n",
+        "writes": {
+          "sources/old/a.py": "print 'OK'\n",
+          "sources/sentences.json": [{"id": "R1", "source": "old:a.py", "text": "The file a.py"}],
+          "sources/old-units.json": [{"unit": "a.py:", "from": 1, "to": 1}]
+        }
+      },
+      "an empty .py file is one unit, of one line": {
+        "files": {"made/skills/name-it/scripts/__init__.py": ""},
+        "prints": "list-rules: 1 rows in <root>/sources/sentences.json, 0 already ruled\n",
+        "writes": {
+          "sources/old/scripts/__init__.py": "",
+          "sources/sentences.json": [
+            {"id": "R1", "source": "old:scripts/__init__.py", "text": "The file scripts/__init__.py"}
+          ],
+          "sources/old-units.json": [{"unit": "scripts/__init__.py:", "from": 1, "to": 1}]
+        }
+      },
+      "any other file in scripts is one unit": {
+        "files": {"made/skills/name-it/scripts/count.js": "count()\n// done\n"},
+        "prints": "list-rules: 1 rows in <root>/sources/sentences.json, 0 already ruled\n",
+        "writes": {
+          "sources/old/scripts/count.js": "count()\n// done\n",
+          "sources/sentences.json": [
+            {"id": "R1", "source": "old:scripts/count.js", "text": "The file scripts/count.js"}
+          ],
+          "sources/old-units.json": [{"unit": "scripts/count.js:", "from": 1, "to": 2}]
+        }
+      },
+      "a file that starts #! is one unit, wherever it is": {
+        "files": {"made/skills/name-it/bin/count": "#!/bin/sh\nwc -l\n"},
+        "prints": "list-rules: 1 rows in <root>/sources/sentences.json, 0 already ruled\n",
+        "writes": {
+          "sources/old/bin/count": "#!/bin/sh\nwc -l\n",
+          "sources/sentences.json": [{"id": "R1", "source": "old:bin/count", "text": "The file bin/count"}],
+          "sources/old-units.json": [{"unit": "bin/count:", "from": 1, "to": 2}]
+        }
+      },
+      "the old skill is listed from its copy, not from what was written over it": {
+        "files": {
+          "made/skills/name-it/SKILL.md": "New.\n",
+          "sources/old/SKILL.md": "Old.\n",
+          "sources/sentences.json": [{"id": "R1", "source": "old:SKILL.md", "text": "Old."}],
+          "sources/rulings.json": {"skill": "made:name-it", "R1": {"goes_to": "teach", "line": "New."}}
+        },
+        "prints": "list-rules: 1 rows in <root>/sources/sentences.json, 1 already ruled\n",
+        "writes": {"sources/rulings.json": {"skill": "made:name-it", "R1": {"goes_to": "teach", "line": "New."}}}
+      },
+      "a skill written from words alone is no old skill": {
+        "files": {
+          "made/skills/name-it/SKILL.md": "New.\n",
+          "sources/job.md": "Keep it short.\n",
+          "sources/sentences.json": [{"id": "R1", "source": "job.md", "text": "Keep it short."}],
+          "sources/rulings.json": {"skill": "made:name-it", "R1": {"goes_to": "teach", "line": "New."}}
+        },
+        "prints": "list-rules: 1 rows in <root>/sources/sentences.json, 1 already ruled\n",
+        "writes": {"sources/rulings.json": {"skill": "made:name-it", "R1": {"goes_to": "teach", "line": "New."}}}
+      },
+      "a new skill that a run died over is no old skill": {
+        "files": {
+          "made/skills/name-it/SKILL.md": "New.\n",
+          "sources/job.md": "Keep it short.\n",
+          "sources/sentences.json": [{"id": "R1", "source": "job.md", "text": "Keep it short."}],
+          "sources/rulings.json": {"skill": "made:name-it", "R1": {"goes_to": "teach"}}
+        },
+        "prints": "list-rules: 1 rows in <root>/sources/sentences.json, 1 already ruled\n",
+        "writes": {"sources/rulings.json": {"skill": "made:name-it", "R1": {"goes_to": "teach"}}}
+      },
+      "an old skill that comes before any row is ruled is copied": {
+        "files": {
+          "made/skills/name-it/SKILL.md": "Old.\n",
+          "sources/job.md": "Keep it short.\n",
+          "sources/sentences.json": [{"id": "R1", "source": "job.md", "text": "Keep it short."}],
+          "sources/rulings.json": {"skill": "made:name-it"}
+        },
+        "prints": "list-rules: 2 rows in <root>/sources/sentences.json, 0 already ruled\n",
+        "writes": {
+          "sources/old/SKILL.md": "Old.\n",
+          "sources/sentences.json": [
+            {"id": "R1", "source": "job.md", "text": "Keep it short."},
+            {"id": "R2", "source": "old:SKILL.md", "text": "Old."}
+          ],
+          "sources/rulings.json": {"skill": "made:name-it"}
+        }
+      },
+      "an old skill copied before is not copied again, though its rulings are gone": {
+        "files": {
+          "made/skills/name-it/SKILL.md": "New.\n",
+          "sources/old/SKILL.md": "Old.\n",
+          "sources/sentences.json": [{"id": "R1", "source": "old:SKILL.md", "text": "Old."}]
+        },
+        "prints": "list-rules: 1 rows in <root>/sources/sentences.json, 0 already ruled\n"
+      },
+      "a row keeps its id, and a new one before it gets the next": {
+        "files": {
+          "sources/job.md": "Name it. Keep it short.\n",
+          "sources/sentences.json": [{"id": "R1", "source": "job.md", "text": "Keep it short."}]
+        },
+        "prints": "list-rules: 2 rows in <root>/sources/sentences.json, 0 already ruled\n",
+        "writes": {
+          "sources/sentences.json": [
+            {"id": "R2", "source": "job.md", "text": "Name it."},
+            {"id": "R1", "source": "job.md", "text": "Keep it short."}
+          ]
+        }
+      },
+      "a ruling with no row goes": {
+        "files": {
+          "sources/job.md": "Keep it short.\n",
+          "sources/sentences.json": [{"id": "R1", "source": "job.md", "text": "Keep it short."}],
+          "sources/rulings.json": {"R1": {"goes_to": "teach", "line": "Be short."}, "R2": {"goes_to": "drop"}}
+        },
+        "prints": "list-rules: 1 rows in <root>/sources/sentences.json, 1 already ruled\n",
+        "writes": {"sources/rulings.json": {"skill": "made:name-it", "R1": {"goes_to": "teach", "line": "Be short."}}}
+      },
+      "the settings are kept beside the rulings": {
+        "files": {
+          "sources/job.md": "Keep it short.\n",
+          "sources/sentences.json": [{"id": "R1", "source": "job.md", "text": "Keep it short."}],
+          "sources/rulings.json": {"skill": "made:name-it", "settings": {"model": "haiku", "effort": "low"}}
+        },
+        "prints": "list-rules: 1 rows in <root>/sources/sentences.json, 0 already ruled\n",
+        "writes": {"sources/rulings.json": {"skill": "made:name-it", "settings": {"model": "haiku", "effort": "low"}}}
+      },
+      "a row the owner put back loses the question it was dropped with": {
+        "files": {
+          "sources/job.md": "Keep it short.\n",
+          "sources/sentences.json": [{"id": "R1", "source": "job.md", "text": "Keep it short."}],
+          "sources/rulings.json": {"R1": {"goes_to": "teach", "reason": "said", "question": "Dropped it. Pick: yes"}}
+        },
+        "prints": "list-rules: 1 rows in <root>/sources/sentences.json, 1 already ruled\n",
+        "writes": {"sources/rulings.json": {"skill": "made:name-it", "R1": {"goes_to": "teach", "reason": "said"}}}
+      },
+      "a kept row's and a dropped row's question stand": {
+        "files": {
+          "sources/job.md": "Keep it short. Name it.\n",
+          "sources/sentences.json": [
+            {"id": "R1", "source": "job.md", "text": "Keep it short."},
+            {"id": "R2", "source": "job.md", "text": "Name it."}
+          ],
+          "sources/rulings.json": {
+            "skill": "made:name-it",
+            "R1": {"goes_to": "drop", "reason": "said", "question": "Dropped it. Pick: yes"},
+            "R2": {"goes_to": "teach", "question": "Dropped the push. Pick: yes"}
+          }
+        },
+        "prints": "list-rules: 2 rows in <root>/sources/sentences.json, 2 already ruled\n",
+        "writes": {
+          "sources/rulings.json": {
+            "skill": "made:name-it",
+            "R1": {"goes_to": "drop", "reason": "said", "question": "Dropped it. Pick: yes"},
+            "R2": {"goes_to": "teach", "question": "Dropped the push. Pick: yes"}
+          }
+        }
+      },
+      "each rule of an old script gets a row, and a part that holds none gets none": {
+        "files": {
+          "sources/old/SKILL.md": "Old.\n",
+          "sources/old-rules.json": [
+            {"unit": "scripts/a.py:prices", "line": 16, "rule": "every dish has a price", "reads": "output"},
+            {"unit": "scripts/a.py:", "line": 1, "none": "only runs it"}
+          ]
+        },
+        "prints": "list-rules: 2 rows in <root>/sources/sentences.json, 0 already ruled\n",
+        "writes": {
+          "sources/sentences.json": [
+            {"id": "R1", "source": "old:SKILL.md", "text": "Old."},
+            {"id": "R2", "source": "old:scripts/a.py:prices", "text": "every dish has a price", "line": 16, "reads": "output"}
+          ]
+        }
+      },
+      "a sentence taken out, that a line of the skill still says, stays as a drop": {
+        "files": {
+          "made/skills/name-it/references/style.md": "# Style\n\n  Be short.\n",
+          "sources/job.md": "Name it.\n",
+          "sources/sentences.json": [
+            {"id": "R1", "source": "job.md", "text": "Keep it short."},
+            {"id": "R2", "source": "job.md", "text": "Name it."}
+          ],
+          "sources/rulings.json": {"R1": {"goes_to": "teach", "file": "references/style.md", "line": "Be short."}}
+        },
+        "prints": "list-rules: 2 rows in <root>/sources/sentences.json, 1 already ruled\n",
+        "writes": {
+          "sources/sentences.json": [
+            {"id": "R2", "source": "job.md", "text": "Name it."},
+            {"id": "R1", "source": "job.md", "text": "Keep it short."}
+          ],
+          "sources/rulings.json": {
+            "skill": "made:name-it",
+            "R1": {
+              "goes_to": "drop",
+              "file": "references/style.md",
+              "line": "Be short.",
+              "reason": "its words were taken out",
+              "question": "The skill still said it. Pick: take it out"
+            }
+          }
+        }
+      },
+      "a sentence taken out, that a rule of the skill still holds, stays as a drop": {
+        "files": {
+          "made/skills/name-it/rules.json": [{"id": "B1"}],
+          "sources/job.md": "Name it.\n",
+          "sources/sentences.json": [
+            {"id": "R1", "source": "job.md", "text": "Keep it short."},
+            {"id": "R2", "source": "job.md", "text": "Name it."}
+          ],
+          "sources/rulings.json": {"R1": {"goes_to": "check", "rule": "B1"}}
+        },
+        "prints": "list-rules: 2 rows in <root>/sources/sentences.json, 1 already ruled\n",
+        "writes": {
+          "sources/sentences.json": [
+            {"id": "R2", "source": "job.md", "text": "Name it."},
+            {"id": "R1", "source": "job.md", "text": "Keep it short."}
+          ],
+          "sources/rulings.json": {
+            "skill": "made:name-it",
+            "R1": {
+              "goes_to": "drop",
+              "rule": "B1",
+              "reason": "its words were taken out",
+              "question": "The skill still said it. Pick: take it out"
+            }
+          }
+        }
+      },
+      "a sentence taken out, whose file is gone from the skill, goes": {
+        "files": {
+          "sources/job.md": "Name it.\n",
+          "sources/sentences.json": [
+            {"id": "R2", "source": "job.md", "text": "Name it."},
+            {"id": "R1", "source": "job.md", "text": "Keep it short."}
+          ],
+          "sources/rulings.json": {
+            "R1": {
+              "goes_to": "drop",
+              "file": "references/style.md",
+              "line": "Be short.",
+              "reason": "its words were taken out",
+              "question": "The skill still said it. Pick: take it out"
+            }
+          }
+        },
+        "prints": "list-rules: 1 rows in <root>/sources/sentences.json, 0 already ruled\n",
+        "writes": {"sources/sentences.json": [{"id": "R2", "source": "job.md", "text": "Name it."}]}
+      },
+      "a sentence taken out, whose rule is gone from the skill, goes": {
+        "files": {
+          "sources/job.md": "Name it.\n",
+          "sources/sentences.json": [
+            {"id": "R2", "source": "job.md", "text": "Name it."},
+            {"id": "R1", "source": "job.md", "text": "Keep it short."}
+          ],
+          "sources/rulings.json": {
+            "R1": {
+              "goes_to": "drop",
+              "rule": "B1",
+              "reason": "its words were taken out",
+              "question": "The skill still said it. Pick: take it out"
+            }
+          }
+        },
+        "prints": "list-rules: 1 rows in <root>/sources/sentences.json, 0 already ruled\n",
+        "writes": {"sources/sentences.json": [{"id": "R2", "source": "job.md", "text": "Name it."}]}
+      },
+      "a sentence taken out, that was never written in the skill, goes": {
+        "files": {
+          "made/skills/name-it/rules.json": [{"id": "B1"}],
+          "sources/job.md": "Name it.\n",
+          "sources/sentences.json": [
+            {"id": "R2", "source": "job.md", "text": "Name it."},
+            {"id": "R1", "source": "job.md", "text": "Keep it short."}
+          ],
+          "sources/rulings.json": {"R1": {"goes_to": "check"}}
+        },
+        "prints": "list-rules: 1 rows in <root>/sources/sentences.json, 0 already ruled\n",
+        "writes": {"sources/sentences.json": [{"id": "R2", "source": "job.md", "text": "Name it."}]}
+      },
+      "a line shared with a sentence taken out is written again for the other": {
+        "files": {
+          "made/skills/name-it/references/style.md": "# Style\n\n  Be short.\n",
+          "sources/job.md": "Name it.\n",
+          "sources/sentences.json": [
+            {"id": "R1", "source": "job.md", "text": "Keep it short."},
+            {"id": "R2", "source": "job.md", "text": "Name it."}
+          ],
+          "sources/rulings.json": {
+            "R1": {"goes_to": "teach", "file": "references/style.md", "line": "Be short."},
+            "R2": {"goes_to": "teach", "file": "references/style.md", "line": "Be short."}
+          }
+        },
+        "prints": "list-rules: 2 rows in <root>/sources/sentences.json, 2 already ruled\n",
+        "writes": {
+          "sources/sentences.json": [
+            {"id": "R2", "source": "job.md", "text": "Name it."},
+            {"id": "R1", "source": "job.md", "text": "Keep it short."}
+          ],
+          "sources/rulings.json": {
+            "skill": "made:name-it",
+            "R2": {"goes_to": "teach", "file": "references/style.md"},
+            "R1": {
+              "goes_to": "drop",
+              "file": "references/style.md",
+              "line": "Be short.",
+              "reason": "its words were taken out",
+              "question": "The skill still said it. Pick: take it out"
+            }
+          }
+        }
+      },
+      "a rule shared with a sentence taken out is written again for the other": {
+        "files": {
+          "made/skills/name-it/rules.json": [{"id": "B1"}],
+          "sources/job.md": "Name it.\n",
+          "sources/sentences.json": [
+            {"id": "R1", "source": "job.md", "text": "Keep it short."},
+            {"id": "R2", "source": "job.md", "text": "Name it."}
+          ],
+          "sources/rulings.json": {"R1": {"goes_to": "check", "rule": "B1"}, "R2": {"goes_to": "check", "rule": "B1"}}
+        },
+        "prints": "list-rules: 2 rows in <root>/sources/sentences.json, 2 already ruled\n",
+        "writes": {
+          "sources/sentences.json": [
+            {"id": "R2", "source": "job.md", "text": "Name it."},
+            {"id": "R1", "source": "job.md", "text": "Keep it short."}
+          ],
+          "sources/rulings.json": {
+            "skill": "made:name-it",
+            "R2": {"goes_to": "check"},
+            "R1": {
+              "goes_to": "drop",
+              "rule": "B1",
+              "reason": "its words were taken out",
+              "question": "The skill still said it. Pick: take it out"
+            }
+          }
+        }
+      },
+      "a sentence that shared its rule goes once the rule is written again": {
+        "files": {
+          "made/skills/name-it/rules.json": [{"id": "B1"}],
+          "sources/job.md": "Name it.\n",
+          "sources/sentences.json": [
+            {"id": "R2", "source": "job.md", "text": "Name it."},
+            {"id": "R1", "source": "job.md", "text": "Keep it short."}
+          ],
+          "sources/rulings.json": {
+            "R2": {"goes_to": "check", "rule": "B1"},
+            "R1": {
+              "goes_to": "drop",
+              "rule": "B1",
+              "reason": "its words were taken out",
+              "question": "The skill still said it. Pick: take it out"
+            }
+          }
+        },
+        "prints": "list-rules: 1 rows in <root>/sources/sentences.json, 1 already ruled\n",
+        "writes": {
+          "sources/sentences.json": [{"id": "R2", "source": "job.md", "text": "Name it."}],
+          "sources/rulings.json": {"skill": "made:name-it", "R2": {"goes_to": "check", "rule": "B1"}}
+        }
+      },
+      "a sentence taken out that came back is ruled anew": {
+        "files": {
+          "made/skills/name-it/rules.json": [{"id": "B1"}],
+          "sources/job.md": "Name it. Keep it short.\n",
+          "sources/sentences.json": [
+            {"id": "R2", "source": "job.md", "text": "Name it."},
+            {"id": "R1", "source": "job.md", "text": "Keep it short."}
+          ],
+          "sources/rulings.json": {
+            "R1": {
+              "goes_to": "drop",
+              "rule": "B1",
+              "reason": "its words were taken out",
+              "question": "The skill still said it. Pick: take it out"
+            }
+          }
+        },
+        "prints": "list-rules: 2 rows in <root>/sources/sentences.json, 0 already ruled\n"
+      }
+    },
+    "<root>/made/.sources/name-it <root>/made/skills/name-it": {
+      "the working folder of a plugin's own .sources is kept out of git": {
+        "files": {"made/skills/name-it/SKILL.md": "Old.\n"},
+        "prints": "list-rules: 1 rows in <root>/made/.sources/name-it/sentences.json, 0 already ruled\n",
+        "writes": {
+          "made/.sources/name-it/old/SKILL.md": "Old.\n",
+          "made/.sources/name-it/sentences.json": [{"id": "R1", "source": "old:SKILL.md", "text": "Old."}]
+        }
+      }
+    }
+  },
+
+  "stops": {
+    "<root>/sources <root>/made/skills/name-it": {
+      "a file of words isn't UTF-8 text": {
+        "files": {"sources/words.md": "Caf\udce9s close at 5.\n"},
+        "prints": "list-rules: <root>/sources/words.md isn't UTF-8 text\n"
+      },
+      "a .md file of the old skill isn't UTF-8 text": {
+        "files": {"made/skills/name-it/SKILL.md": "Caf\udce9s close at 5.\n"},
+        "prints": "list-rules: the old skill's SKILL.md isn't UTF-8 text\n"
+      },
+      "the old skill can't be copied whole": {
+        "files": {"made/skills/name-it/SKILL.md": "Old.\n"},
+        "links": {"made/skills/name-it/gone.md": "nowhere.md"},
+        "prints": "list-rules: [('<root>/made/skills/name-it/gone.md', '<root>/sources/old/gone.md', \"[Errno 2] No such file or directory: '<root>/made/skills/name-it/gone.md'\")]\n"
+      },
+      "the rulings aren't JSON": {
+        "files": {"sources/job.md": "Name it.\n", "sources/rulings.json": ""},
+        "prints": "list-rules: <root>/sources/rulings.json isn't JSON; mend it: Expecting value: line 1 column 1 (char 0)\n"
+      },
+      "the old scripts' rules aren't a list": {
+        "files": {"sources/job.md": "Name it.\n", "sources/old-rules.json": {}},
+        "prints": "list-rules: <root>/sources/old-rules.json doesn't hold a JSON list; mend it\n"
+      },
+      "the folder was used for another skill": {
+        "files": {"sources/job.md": "Name it.\n", "sources/rulings.json": {"skill": "made:bake-it"}},
+        "prints": "list-rules: <root>/sources was used for made:bake-it, not made:name-it; give each skill a working folder of its own\n"
+      },
+      "the rows that the rulings are for are gone": {
+        "files": {"sources/job.md": "Name it.\n", "sources/rulings.json": {"R1": {"goes_to": "teach"}}},
+        "prints": "list-rules: <root>/sources/sentences.json, which says what each ruling is for, is gone; put it back, or delete rulings.json too\n"
+      },
+      "the old skill's copy is gone": {
+        "files": {
+          "sources/sentences.json": [{"id": "R1", "source": "old:SKILL.md", "text": "Old."}],
+          "sources/rulings.json": {"R1": {"goes_to": "teach"}}
+        },
+        "prints": "list-rules: <root>/sources/old, the copy of the old skill, is gone; put it back\n"
+      }
+    },
+    "<root>/made/.sources/name-it <root>/made/skills/name-it": {
+      "there is neither an old skill nor a word, and the sources are made and kept out of git first": {
+        "files": {},
+        "prints": "list-rules: <root>/made/skills/name-it holds no skill and <root>/made/.sources/name-it no words; say there, in a .md file, what the skill is for\n",
+        "writes": {"made/.sources/name-it/.gitignore": "*\n"}
+      },
+      "the sources hold a file that isn't words, and are kept out of git first": {
+        "files": {"made/.sources/name-it/words.md": "Name it.\n", "made/.sources/name-it/notes.pdf": "x"},
+        "prints": "list-rules: <root>/made/.sources/name-it holds notes.pdf; it takes only .md and .txt files, so take them out\n",
+        "writes": {"made/.sources/name-it/.gitignore": "*\n"}
+      }
+    },
+    "<root>/made/skills/name-it/sources <root>/made/skills/name-it": {
+      "the sources sit inside the skill's folder": {
+        "files": {"made/skills/name-it/sources/job.md": "Name it.\n"},
+        "prints": "list-rules: <root>/made/skills/name-it/sources is inside <root>/made/skills/name-it; keep the sources outside the skill's folder\n"
+      }
+    },
+    "<root>/made/.sources/namer <root>/made/skills/namer": {
+      "the skill's folder isn't named action-object, so nothing is made for it": {
+        "files": {},
+        "prints": "list-rules: <root>/made/skills/namer isn't named action-object, two lowercase words and a hyphen; rename it\n"
+      }
+    },
+    "<root>/sources <root>/made/x/name-it": {
+      "the skill's folder isn't in a skills folder": {
+        "files": {"sources/job.md": "Name it.\n"},
+        "prints": "list-rules: <root>/made/x/name-it isn't in a plugin's skills folder, where its hook is found; give <plugin>/skills/<name>\n"
+      }
+    },
+    "<root>/sources <root>/skills/name-it": {
+      "the skills folder isn't in a plugin": {
+        "files": {"sources/job.md": "Name it.\n"},
+        "prints": "list-rules: <root>/skills/name-it isn't in a plugin's skills folder, where its hook is found; give <plugin>/skills/<name>\n"
+      }
+    }
+  }
+}

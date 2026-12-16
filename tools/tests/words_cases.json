@@ -1,0 +1,299 @@
+{
+  "menu": {"menu/menu.json": "{\"soup\": 4}", "menu/dishes/soup.txt": "Hot\r\n"},
+  "version": "479794883914fa18a5c7f76c69e491a5c57eb16775573902dd8897f262ebad6c",
+  "hashes": {
+    "menu": "",
+    "menu/menu.json": "c040008cee38d7be141575e860443376b5561df1f135bed037ccde62f0d1d5ad",
+    "menu/dishes/soup.txt": "3fff6f847599883baf3d32aedc9b5ce609f03d7c8f22d0662d3094bfad283409"
+  },
+
+  "add": {
+    "the first, with no words.json": {
+      "files": {},
+      "entries": [
+        {"where": "chat", "step": "start", "kind": "said", "about": "", "version": "", "words": "A menu for the café"},
+        {"where": "page", "step": "write-menu", "kind": "comment", "about": "Soup", "version": "3f9a", "words": "make it grey"}
+      ],
+      "prints": "W1\nW2\n",
+      "keeps": [
+        {"id": "W1", "at": "2027-01-05T12:00:00-07:00", "where": "chat", "step": "start", "kind": "said", "about": "", "version": "", "words": "A menu for the café"},
+        {"id": "W2", "at": "2027-01-05T12:00:00-07:00", "where": "page", "step": "write-menu", "kind": "comment", "about": "Soup", "version": "3f9a", "words": "make it grey"}
+      ]
+    },
+    "the same again, and the file isn't written": {
+      "files": {"words.json": "[{\"id\": \"W1\", \"at\": \"\", \"where\": \"\", \"step\": \"\", \"kind\": \"said\", \"about\": \"\", \"version\": \"\", \"words\": \"Soup\"}]"},
+      "entries": [{"where": "", "step": "", "kind": "said", "about": "", "version": "", "words": "Soup"}],
+      "prints": "W1\n",
+      "keeps": "[{\"id\": \"W1\", \"at\": \"\", \"where\": \"\", \"step\": \"\", \"kind\": \"said\", \"about\": \"\", \"version\": \"\", \"words\": \"Soup\"}]"
+    },
+    "the same twice in one file, their keys in another order": {
+      "files": {},
+      "entries": [
+        {"where": "chat", "step": "start", "kind": "said", "about": "", "version": "", "words": "Soup"},
+        {"words": "Soup", "version": "", "about": "", "kind": "said", "step": "start", "where": "chat"}
+      ],
+      "prints": "W1\nW1\n",
+      "keeps": [{"id": "W1", "at": "2027-01-05T12:00:00-07:00", "where": "chat", "step": "start", "kind": "said", "about": "", "version": "", "words": "Soup"}]
+    },
+    "each differs in one of the six": {
+      "files": {"words.json": [{"id": "W1", "at": "", "where": "a", "step": "a", "kind": "said", "about": "a", "version": "a", "words": "a"}]},
+      "entries": [
+        {"where": "b", "step": "a", "kind": "said", "about": "a", "version": "a", "words": "a"},
+        {"where": "a", "step": "b", "kind": "said", "about": "a", "version": "a", "words": "a"},
+        {"where": "a", "step": "a", "kind": "comment", "about": "a", "version": "a", "words": "a"},
+        {"where": "a", "step": "a", "kind": "said", "about": "b", "version": "a", "words": "a"},
+        {"where": "a", "step": "a", "kind": "said", "about": "a", "version": "b", "words": "a"},
+        {"where": "a", "step": "a", "kind": "said", "about": "a", "version": "a", "words": "b"}
+      ],
+      "prints": "W2\nW3\nW4\nW5\nW6\nW7\n",
+      "keeps": [
+        {"id": "W1", "at": "", "where": "a", "step": "a", "kind": "said", "about": "a", "version": "a", "words": "a"},
+        {"id": "W2", "at": "2027-01-05T12:00:00-07:00", "where": "b", "step": "a", "kind": "said", "about": "a", "version": "a", "words": "a"},
+        {"id": "W3", "at": "2027-01-05T12:00:00-07:00", "where": "a", "step": "b", "kind": "said", "about": "a", "version": "a", "words": "a"},
+        {"id": "W4", "at": "2027-01-05T12:00:00-07:00", "where": "a", "step": "a", "kind": "comment", "about": "a", "version": "a", "words": "a"},
+        {"id": "W5", "at": "2027-01-05T12:00:00-07:00", "where": "a", "step": "a", "kind": "said", "about": "b", "version": "a", "words": "a"},
+        {"id": "W6", "at": "2027-01-05T12:00:00-07:00", "where": "a", "step": "a", "kind": "said", "about": "a", "version": "b", "words": "a"},
+        {"id": "W7", "at": "2027-01-05T12:00:00-07:00", "where": "a", "step": "a", "kind": "said", "about": "a", "version": "a", "words": "b"}
+      ]
+    },
+    "an answer changed, then changed back": {
+      "files": {
+        "words.json": [
+          {"id": "W1", "at": "", "where": "page", "step": "write-menu", "kind": "answer", "about": "Can it change?", "version": "3f9a", "words": "Agree"},
+          {"id": "W2", "at": "", "where": "page", "step": "write-menu", "kind": "answer", "about": "Can it change?", "version": "3f9a", "words": "Disagree: weekly"}
+        ]
+      },
+      "entries": [{"where": "page", "step": "write-menu", "kind": "answer", "about": "Can it change?", "version": "3f9a", "words": "Agree"}],
+      "prints": "W3\n",
+      "keeps": [
+        {"id": "W1", "at": "", "where": "page", "step": "write-menu", "kind": "answer", "about": "Can it change?", "version": "3f9a", "words": "Agree"},
+        {"id": "W2", "at": "", "where": "page", "step": "write-menu", "kind": "answer", "about": "Can it change?", "version": "3f9a", "words": "Disagree: weekly"},
+        {"id": "W3", "at": "2027-01-05T12:00:00-07:00", "where": "page", "step": "write-menu", "kind": "answer", "about": "Can it change?", "version": "3f9a", "words": "Agree"}
+      ]
+    },
+    "an earlier comment again": {
+      "files": {
+        "words.json": [
+          {"id": "W1", "at": "", "where": "page", "step": "write-menu", "kind": "comment", "about": "Soup", "version": "3f9a", "words": "make it grey"},
+          {"id": "W2", "at": "", "where": "page", "step": "write-menu", "kind": "comment", "about": "Soup", "version": "3f9a", "words": "and bigger"}
+        ]
+      },
+      "entries": [{"where": "page", "step": "write-menu", "kind": "comment", "about": "Soup", "version": "3f9a", "words": "make it grey"}],
+      "prints": "W1\n",
+      "keeps": [
+        {"id": "W1", "at": "", "where": "page", "step": "write-menu", "kind": "comment", "about": "Soup", "version": "3f9a", "words": "make it grey"},
+        {"id": "W2", "at": "", "where": "page", "step": "write-menu", "kind": "comment", "about": "Soup", "version": "3f9a", "words": "and bigger"}
+      ]
+    },
+    "its words come back exactly": {
+      "files": {},
+      "entries": [{"where": "chat", "step": "start", "kind": "said", "about": "", "version": "", "words": "It's \"hot\" ☕😀\r\n\tno \\n, <b>yes</b>\n\n"}],
+      "prints": "W1\n",
+      "keeps": [{"id": "W1", "at": "2027-01-05T12:00:00-07:00", "where": "chat", "step": "start", "kind": "said", "about": "", "version": "", "words": "It's \"hot\" ☕😀\r\n\tno \\n, <b>yes</b>\n\n"}]
+    },
+    "an approval taken back, given again, and taken back again": {
+      "files": {
+        "words.json": [
+          {"id": "W1", "at": "", "where": "chat", "step": "write-menu", "kind": "withdrawal", "about": "menu", "version": "", "words": "stop"},
+          {"id": "W2", "at": "", "where": "chat", "step": "write-menu", "kind": "approval", "about": "menu", "version": "3f9a", "words": "go"}
+        ]
+      },
+      "entries": [
+        {"where": "chat", "step": "write-menu", "kind": "withdrawal", "about": "menu", "version": "", "words": "stop"},
+        {"where": "chat", "step": "write-menu", "kind": "withdrawal", "about": "menu", "version": "", "words": "stop"}
+      ],
+      "prints": "W3\nW3\n",
+      "keeps": [
+        {"id": "W1", "at": "", "where": "chat", "step": "write-menu", "kind": "withdrawal", "about": "menu", "version": "", "words": "stop"},
+        {"id": "W2", "at": "", "where": "chat", "step": "write-menu", "kind": "approval", "about": "menu", "version": "3f9a", "words": "go"},
+        {"id": "W3", "at": "2027-01-05T12:00:00-07:00", "where": "chat", "step": "write-menu", "kind": "withdrawal", "about": "menu", "version": "", "words": "stop"}
+      ]
+    },
+    "a person took W1 out": {
+      "files": {"words.json": [{"id": "W2", "at": "", "where": "chat", "step": "start", "kind": "said", "about": "", "version": "", "words": "Soup"}]},
+      "entries": [{"where": "chat", "step": "start", "kind": "said", "about": "", "version": "", "words": "Tea"}],
+      "prints": "W3\n",
+      "keeps": [
+        {"id": "W2", "at": "", "where": "chat", "step": "start", "kind": "said", "about": "", "version": "", "words": "Soup"},
+        {"id": "W3", "at": "2027-01-05T12:00:00-07:00", "where": "chat", "step": "start", "kind": "said", "about": "", "version": "", "words": "Tea"}
+      ]
+    }
+  },
+
+  "written": {
+    "from its folder": {"in": ".", "run": "version words.json menu"},
+    "twice, once with a slash": {"in": ".", "run": "version words.json menu menu/"},
+    "in full": {"in": "menu", "run": "version <root>/words.json <root>/menu"},
+    "from another folder": {"in": "menu/dishes", "run": "version ../../words.json .."},
+    "through a link": {"in": ".", "run": "version here/words.json here/menu"}
+  },
+
+  "stands": {
+    "nothing happened": {},
+    "its page is made": {"since": {"menu/menu.html": "<!doctype html>\n<title>Menu</title>\n<meta name=\"made-from\" content=\"3f9a\">"}},
+    "its page is made again": {
+      "before": {"menu/menu.html": "<!doctype html>\n<meta name=\"made-from\" content=\"3f9a\">"},
+      "since": {"menu/menu.html": "<!doctype html>\n<meta name=\"made-from\" content=\"77c1\">"}
+    },
+    "its whiteboard is made": {"since": {"menu/board.json": {"made-from": "3f9a", "title": "The menu", "ops": []}}},
+    "a question is open": {"since": {"menu/open-menu.json": {"title": "The menu", "questions": []}}},
+    "a question is settled": {"before": {"menu/open-menu.json": {"title": "The menu", "questions": []}}, "gone": ["menu/open-menu.json"]},
+    "a hidden file and folder": {"since": {"menu/.draft": "a", "menu/.git/config": "b"}},
+    "a file beside it": {"since": {"other.txt": "a"}},
+    "the paths in another order": {"approved": "menu/menu.json menu", "asked": "menu menu/menu.json"},
+    "the folder that holds words.json": {"approved": ".", "asked": "."}
+  },
+
+  "lapses": {
+    "a file is changed": {"since": {"menu/menu.json": "{}"}, "changed": "menu/menu.json"},
+    "a file is changed, and the paths are in another order": {
+      "approved": "menu/menu.json menu",
+      "asked": "menu menu/menu.json",
+      "since": {"menu/menu.json": "{}"},
+      "changed": "menu/menu.json"
+    },
+    "only a line's ending is changed": {"since": {"menu/dishes/soup.txt": "Hot\n"}, "changed": "menu/dishes/soup.txt"},
+    "a file is added": {"since": {"menu/tea.txt": "Hot"}, "changed": "menu/tea.txt"},
+    "a file is renamed": {
+      "since": {"menu/dishes/tea.txt": "Hot\r\n"},
+      "gone": ["menu/dishes/soup.txt"],
+      "changed": "menu/dishes/soup.txt, menu/dishes/tea.txt"
+    },
+    "the one file approved is gone": {"approved": "menu/menu.json", "asked": "menu/menu.json", "gone": ["menu/menu.json"], "changed": "menu/menu.json"},
+    "a hidden file that was named": {
+      "before": {"menu/.draft": "a"},
+      "approved": "menu/.draft",
+      "asked": "menu/.draft",
+      "since": {"menu/.draft": "b"},
+      "changed": "menu/.draft"
+    },
+    "a file that quotes a page": {
+      "before": {"menu/how.md": "One\n<meta name=\"made-from\" content=\"3f9a\">"},
+      "since": {"menu/how.md": "Two\n<meta name=\"made-from\" content=\"3f9a\">"},
+      "changed": "menu/how.md"
+    },
+    "a template for a page": {"since": {"menu/page.html": "<!doctype html>\n<meta name=\"made-from\" content=\"{{ made_from }}\">"}, "changed": "menu/page.html"},
+    "a file named as open questions are": {"since": {"menu/open-hours.json": {"mon": 9}}, "changed": "menu/open-hours.json"},
+    "a page of open questions' name": {"since": {"menu/open-menu.html": "\"questions\""}, "changed": "menu/open-menu.html"},
+    "another file named words.json": {"since": {"menu/words.json": []}, "changed": "menu/words.json"},
+    "a file that isn't text": {"before": {"menu/a.png": "\udcff\udcff"}, "since": {"menu/a.png": "\udcff\udcfe"}, "changed": "menu/a.png"},
+    "a file whose name isn't UTF-8": {"since": {"menu/\udcff": "a"}, "changed": "menu/\\udcff"}
+  },
+
+  "notes": {
+    "words.json": [
+      {"id": "W1", "at": "", "where": "chat", "step": "start", "kind": "comment", "about": "", "version": "", "words": "Another step's"},
+      {"id": "W2", "at": "", "where": "page", "step": "write-menu", "kind": "comment", "about": "Soup", "version": "3f9a", "words": "It's \"hot\" ☕😀\r\n"},
+      {"id": "W3", "at": "", "where": "chat", "step": "write-menu", "kind": "said", "about": "", "version": "", "words": "A menu"},
+      {"id": "W4", "at": "", "where": "page", "step": "write-menu", "kind": "answer", "about": "Can it change?", "version": "3f9a", "words": "Agree"},
+      {"id": "W5", "at": "", "where": "chat", "step": "write-menu", "kind": "approval", "about": "menu", "version": "3f9a", "words": "go"}
+    ],
+    "cases": {
+      "the step's comments and answers": {
+        "run": "notes words.json --step write-menu",
+        "prints": [
+          {"id": "W2", "at": "", "where": "page", "step": "write-menu", "kind": "comment", "about": "Soup", "version": "3f9a", "words": "It's \"hot\" ☕😀\r\n"},
+          {"id": "W4", "at": "", "where": "page", "step": "write-menu", "kind": "answer", "about": "Can it change?", "version": "3f9a", "words": "Agree"}
+        ]
+      },
+      "after one of them": {
+        "run": "notes words.json --step write-menu --since W2",
+        "prints": [{"id": "W4", "at": "", "where": "page", "step": "write-menu", "kind": "answer", "about": "Can it change?", "version": "3f9a", "words": "Agree"}]
+      },
+      "after the last": {"run": "notes words.json --step write-menu --since W5", "prints": []}
+    }
+  },
+
+  "refused": {
+    "the entries aren't JSON": {
+      "files": {"a.json": "[1\n"},
+      "run": "add words.json a.json",
+      "prints": "words: a.json: Expecting ',' delimiter: line 2 column 1 (char 3)"
+    },
+    "the entries aren't a list": {"files": {"a.json": {}}, "run": "add words.json a.json", "prints": "words: a.json: isn't a JSON list"},
+    "the entries aren't there": {"files": {}, "run": "add words.json a.json", "prints": "words: a.json: No such file or directory"},
+    "the second entry lacks all but its words": {
+      "files": {"a.json": [{"where": "", "step": "", "kind": "said", "about": "", "version": "", "words": "Soup"}, {"words": "Tea"}]},
+      "run": "add words.json a.json",
+      "prints": "words: a.json: entry 2 must hold where, step, kind, about, version, words, each a text, and nothing else"
+    },
+    "an entry isn't an object": {
+      "files": {"a.json": ["Soup"]},
+      "run": "add words.json a.json",
+      "prints": "words: a.json: entry 1 must hold where, step, kind, about, version, words, each a text, and nothing else"
+    },
+    "an entry's words aren't text": {
+      "files": {"a.json": [{"where": "", "step": "", "kind": "said", "about": "", "version": "", "words": 3}]},
+      "run": "add words.json a.json",
+      "prints": "words: a.json: entry 1 must hold where, step, kind, about, version, words, each a text, and nothing else"
+    },
+    "an approval is added": {
+      "files": {"a.json": [{"where": "", "step": "", "kind": "approval", "about": "", "version": "", "words": "go"}]},
+      "run": "add words.json a.json",
+      "prints": "words: a.json: entry 1: the kind 'approval' isn't one of said, comment, answer, withdrawal"
+    },
+    "words.json lost an id": {
+      "files": {"words.json": [{"at": "", "where": "", "step": "", "kind": "said", "about": "", "version": "", "words": "Soup"}], "a.json": []},
+      "run": "add words.json a.json",
+      "prints": "words: words.json: entry 1 must hold id, at, where, step, kind, about, version, words, each a text, and nothing else"
+    },
+    "notes since an entry that isn't there": {
+      "files": {"words.json": []},
+      "run": "notes words.json --step write-menu --since W2",
+      "prints": "words: words.json: has no entry W2"
+    },
+    "the version of two paths, one with nothing there": {
+      "files": {},
+      "run": "version words.json menu tea",
+      "prints": "words: tea: nothing there that an approval can cover"
+    },
+    "the menu changed since it was shown": {
+      "files": {"go.txt": "go"},
+      "run": "approve words.json --step write-menu --where chat --words go.txt --shown 3f9a menu",
+      "prints": "Changed since shown"
+    },
+    "an approval whose hashes can't be kept": {
+      "files": {"go.txt": "go", "words.json.versions": ""},
+      "run": "approve words.json --step write-menu --where chat --words go.txt --shown 479794883914fa18a5c7f76c69e491a5c57eb16775573902dd8897f262ebad6c menu",
+      "prints": "words: words.json.versions: File exists"
+    },
+    "no words.json, so never approved": {
+      "files": {},
+      "run": "approved words.json --step write-menu menu",
+      "prints": "Not approved: never"
+    },
+    "only another step is approved": {
+      "files": {
+        "words.json": [{"id": "W1", "at": "", "where": "chat", "step": "start", "kind": "approval", "about": "menu", "version": "479794883914fa18a5c7f76c69e491a5c57eb16775573902dd8897f262ebad6c", "words": "go"}]
+      },
+      "run": "approved words.json --step write-menu menu",
+      "prints": "Not approved: never"
+    },
+    "the approval was taken back": {
+      "files": {
+        "words.json": [
+          {"id": "W1", "at": "", "where": "chat", "step": "write-menu", "kind": "approval", "about": "menu", "version": "479794883914fa18a5c7f76c69e491a5c57eb16775573902dd8897f262ebad6c", "words": "go"},
+          {"id": "W2", "at": "", "where": "chat", "step": "write-menu", "kind": "withdrawal", "about": "menu", "version": "", "words": "stop"}
+        ]
+      },
+      "run": "approved words.json --step write-menu menu",
+      "prints": "Not approved: taken back in W2"
+    },
+    "other paths are approved": {
+      "files": {"words.json": [{"id": "W1", "at": "", "where": "chat", "step": "write-menu", "kind": "approval", "about": "menu tea.txt", "version": "3f9a", "words": "go"}]},
+      "run": "approved words.json --step write-menu menu/menu.json",
+      "prints": "Not approved: W1 is of menu tea.txt"
+    },
+    "an earlier version was approved, and the last isn't it": {
+      "files": {
+        "words.json": [
+          {"id": "W1", "at": "", "where": "chat", "step": "write-menu", "kind": "approval", "about": "menu", "version": "479794883914fa18a5c7f76c69e491a5c57eb16775573902dd8897f262ebad6c", "words": "go"},
+          {"id": "W2", "at": "", "where": "chat", "step": "write-menu", "kind": "approval", "about": "menu", "version": "3f9a", "words": "go"}
+        ],
+        "words.json.versions/W2.json": {"menu": "", "menu/menu.json": "c040008cee38d7be141575e860443376b5561df1f135bed037ccde62f0d1d5ad"}
+      },
+      "run": "approved words.json --step write-menu menu",
+      "prints": "Not approved: changed since W2: menu/dishes/soup.txt"
+    }
+  }
+}

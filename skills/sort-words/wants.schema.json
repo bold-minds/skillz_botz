@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wants.json",
+  "type": "object",
+  "required": ["wants", "ruled_out", "replaced"],
+  "additionalProperties": false,
+  "properties": {
+    "wants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["want", "word", "quote"],
+        "additionalProperties": false,
+        "properties": {
+          "want": {"type": "string", "minLength": 1},
+          "word": {"$ref": "#/$defs/id"},
+          "quote": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "ruled_out": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["thing", "word", "quote", "terms"],
+        "additionalProperties": false,
+        "properties": {
+          "thing": {"type": "string", "minLength": 1},
+          "word": {"$ref": "#/$defs/id"},
+          "quote": {"type": "string", "minLength": 1},
+          "terms": {"type": "array", "items": {"type": "string", "minLength": 1}}
+        }
+      }
+    },
+    "replaced": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["was", "word", "quote", "by"],
+        "additionalProperties": false,
+        "properties": {
+          "was": {"type": "string", "minLength": 1},
+          "word": {"$ref": "#/$defs/id"},
+          "quote": {"type": "string", "minLength": 1},
+          "by": {"$ref": "#/$defs/id"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^W[0-9]+$"}
+  }
+}

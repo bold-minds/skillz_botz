@@ -1,0 +1,108 @@
+# `task validate` before a pull request; CI runs the same. Needs Task, uv and Google Chrome: uv fetches the pinned Python,
+# ruff and coverage, and the page of questions is tried in Chrome, with no window. Each step runs alone too: task lint, library, unit, coverage. `task e2e` and `task e2e-big` are apart: they run the
+# real claude and cost money, so neither validate nor CI runs them.
+version: "3"
+
+vars:
+  PYTHON: "3.14"            # ruff.toml's target-version
+  RUFF_VERSION: 0.17.7      # ruff.toml's required-version
+  COVERAGE_VERSION: 7.16.2
+  COVERAGE_MIN: 80          # override on the command line: task validate COVERAGE_MIN=90
+  # the scripts' pinned dependencies, for their tests: write-skill's list_rules.py's and check_sort.py's, check_sort.py's
+  # and skill_check's, then tools/call_skill.py's, then tools/make_page.py's two; playwright runs a made page in Chrome
+  TOOLS_WITH: --with markdown-it-py==4.3.0 --with pyyaml==6.0.3 --with jsonschema==4.26.0 --with jinja2==3.1.6 --with defusedxml==0.7.1 --with playwright==1.66.0
+  # the tests' Python, with skill_check as it is now, not as a check's header names it
+  RUN: PYTHONPATH=skill_check/src uv run --no-project --python {{.PYTHON}} {{.TOOLS_WITH}}
+
+tasks:
+  validate:
+    desc: "Every check in order: lint, library, unit, coverage"
+    cmds:
+      - task: lint
+      - task: library
+      - task: unit
+      - task: coverage
+
+  lint:
+    desc: "Lint and format check: ruff with every rule on"
+    cmds:
+      - uvx ruff@{{.RUFF_VERSION}} check .
+      - uvx ruff@{{.RUFF_VERSION}} format --check .
+
+  library:
+    desc: "Written skills get skill_check as it is now: library.json's commit holds the same files"
+    cmds:
+      - |
+        pin=$(grep -oE '[0-9a-f]{40}' skills/write-skill/library.json)
+        git diff --exit-code --stat "$pin" -- skill_check/src skill_check/pyproject.toml \
+          || { echo "FAIL library: skill_check isn't as it was at $pin, or this clone hasn't that commit; commit skill_check, then put that commit in library.json"; exit 1; }
+
+  unit:
+    desc: "The unit tests of skill_check, the tools, then each skill: the cases of its check, tests/check_<output>.json, or tests/test_*.py; a check script with neither fails"
+    cmds:
+      - "{{.RUN}} python -m unittest discover -s skill_check/tests"
+      - "{{.RUN}} python -m unittest discover -s tools/tests -t ."
+      - |
+        for check in skills/*/scripts/check_*.py; do
+          tests="${check%/scripts/*}/tests"
+          name=$(basename "$check" .py)
+          if [ -f "$tests/$name.json" ]; then
+            {{.RUN}} python -m skill_check.testing "$check" || exit 1
+          elif [ ! -f "$tests/test_$name.py" ]; then
+            echo "FAIL unit: $check has no $tests/$name.json and no $tests/test_$name.py"
+            exit 1
+          fi
+        done
+        for tests in $(dirname skills/*/tests/test_*.py | sort -u); do
+          {{.RUN}} python -m unittest discover -s "$tests" || exit 1
+        done
+
+  coverage:
+    desc: "Line and branch coverage of skill_check, the tools and the skills' scripts by their unit tests, at least COVERAGE_MIN percent"
+    cmds:
+      - |
+        rm -f .coverage
+        {{.RUN}} --with coverage=={{.COVERAGE_VERSION}} \
+          python -m coverage run --append --branch --source skill_check/src -m unittest discover -s skill_check/tests -q || exit 1
+        {{.RUN}} --with coverage=={{.COVERAGE_VERSION}} \
+          python -m coverage run --append --branch --source tools --omit "tools/tests/*" \
+          -m unittest discover -s tools/tests -t . -q || exit 1
+        for check in skills/*/scripts/check_*.py; do
+          [ -f "${check%/scripts/*}/tests/$(basename "$check" .py).json" ] || continue
+          {{.RUN}} --with coverage=={{.COVERAGE_VERSION}} \
+            python -m coverage run --append --branch --source "$(dirname "$check")" -m skill_check.testing "$check" || exit 1
+        done
+        for tests in $(dirname skills/*/tests/test_*.py | sort -u); do
+          {{.RUN}} --with coverage=={{.COVERAGE_VERSION}} \
+            python -m coverage run --append --branch --source "${tests%/tests}/scripts" -m unittest discover -s "$tests" -q || exit 1
+        done
+        uv run --no-project --python {{.PYTHON}} --with coverage=={{.COVERAGE_VERSION}} \
+          python -m coverage report --show-missing --fail-under {{.COVERAGE_MIN}}
+
+  e2e:
+    desc: "write-skill on each made-up case in its tests/e2e, all at once, with the real claude; each lands in a plugin of its own in .e2e/"
+    cmds:
+      - |
+        ls skills/write-skill/tests/e2e | xargs -P 0 -I CASE sh -c '
+          rm -rf .e2e/CASE
+          mkdir -p .e2e/CASE/.claude-plugin
+          cp -r skills/write-skill/tests/e2e/CASE/. .e2e/CASE
+          echo "{\"name\": \"made\"}" > .e2e/CASE/.claude-plugin/plugin.json
+          tools/call_skill.py skills/write-skill sources=.e2e/CASE/sources out=.e2e/CASE/skills/CASE > .e2e/CASE/run.txt 2>&1
+          code=$?
+          { echo "e2e: CASE"; cat .e2e/CASE/run.txt; }
+          exit $code'
+
+  e2e-big:
+    desc: "write-skill on a made-up old skill as big as a real one, given no words, with the real claude; then what came of each rule planted in it"
+    vars:
+      CASE: skills/write-skill/tests/e2e-big/rewrite-big
+      PLUGIN: .e2e/rewrite-big
+    cmds:
+      - |
+        rm -rf {{.PLUGIN}}
+        mkdir -p {{.PLUGIN}}/.claude-plugin
+        cp -r {{.CASE}}/skills {{.PLUGIN}}
+        echo '{"name": "made"}' > {{.PLUGIN}}/.claude-plugin/plugin.json
+      - tools/call_skill.py skills/write-skill out={{.PLUGIN}}/skills/plan-garden
+      - skills/write-skill/tests/compare_planted.py {{.CASE}}/planted.json {{.PLUGIN}}/.sources/plan-garden {{.PLUGIN}}/skills/plan-garden

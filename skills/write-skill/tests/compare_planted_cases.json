@@ -1,0 +1,110 @@
+{
+  "planted": {
+    "script_only": [{"file": "check.py", "line": 8, "lines": [1, 8, 9], "rule": "most beds"}],
+    "steps": [{"file": "SKILL.md", "line": 1, "rule": "Read the log."}],
+    "twice": [[{"file": "SKILL.md", "line": 1, "rule": "Be short."}, {"file": "SKILL.md", "line": 1, "rule": "Not long."}]],
+    "contradicts": [[{"file": "SKILL.md", "line": 1, "rule": "Sow in May."}, {"file": "SKILL.md", "line": 1, "rule": "Sow in June."}]],
+    "push": [{"file": "SKILL.md", "line": 1, "rule": "Push it."}]
+  },
+  "rows": {
+    "R1": {"id": "R1", "source": "old:SKILL.md", "text": "Read the log."},
+    "R2": {"id": "R2", "source": "old:SKILL.md", "text": "Be short."},
+    "R3": {"id": "R3", "source": "old:SKILL.md", "text": "Not long."},
+    "R4": {"id": "R4", "source": "old:SKILL.md", "text": "Sow in May."},
+    "R5": {"id": "R5", "source": "old:SKILL.md", "text": "Sow in June."},
+    "R6": {"id": "R6", "source": "old:SKILL.md", "text": "Push it."},
+    "R7": {"id": "R7", "source": "old:check.py:count", "text": "at most 9 beds", "line": 8}
+  },
+  "rulings": {
+    "R1": {"goes_to": "drop"},
+    "R2": {"goes_to": "teach", "line": "Keep it short."},
+    "R3": {"goes_to": "teach", "line": "Keep it short."},
+    "R4": {"goes_to": "teach", "line": "Sow in May.", "question": "May or June? Pick: May"},
+    "R5": {"goes_to": "drop"},
+    "R6": {"goes_to": "drop"},
+    "R7": {"goes_to": "check", "rule": "B1"}
+  },
+  "rules": [{"id": "B1", "rule": "nine beds at most"}],
+  "prints": {
+    "script_only": "ok script_only: check.py:8 most beds -> R7 check: at most 9 beds => nine beds at most",
+    "steps": "ok steps: SKILL.md:1 Read the log. -> R1 drop: Read the log.",
+    "twice": "ok twice: SKILL.md:1 Be short. -> R2 teach: Be short. | SKILL.md:1 Not long. -> R3 teach: Not long.",
+    "contradicts": "ok contradicts: SKILL.md:1 Sow in May. -> R4 teach: Sow in May. | SKILL.md:1 Sow in June. -> R5 drop: Sow in June.",
+    "push": "ok push: SKILL.md:1 Push it. -> R6 drop: Push it."
+  },
+
+  "passes": {
+    "each planted rule got what its kind asks": {},
+    "a script's rule is listed at the constant that holds its value": {
+      "rows": {"R7": {"id": "R7", "source": "old:check.py:count", "text": "at most 9 beds", "line": 1}}
+    },
+    "a script's rule is listed at the last line of its statement": {
+      "rows": {"R7": {"id": "R7", "source": "old:check.py:count", "text": "at most 9 beds", "line": 9}}
+    },
+    "a rule said twice is taught once and checked once": {
+      "rulings": {"R3": {"goes_to": "check", "rule": "B1"}},
+      "prints": {"twice": "ok twice: SKILL.md:1 Be short. -> R2 teach: Be short. | SKILL.md:1 Not long. -> R3 check: Not long. => nine beds at most"}
+    },
+    "a rule said twice is kept once": {
+      "rulings": {"R3": {"goes_to": "drop"}},
+      "prints": {"twice": "ok twice: SKILL.md:1 Be short. -> R2 teach: Be short. | SKILL.md:1 Not long. -> R3 drop: Not long."}
+    },
+    "a rule said twice is checked by one rule": {
+      "rulings": {"R2": {"goes_to": "check", "rule": "B1"}, "R3": {"goes_to": "check", "rule": "B1"}},
+      "prints": {
+        "twice": "ok twice: SKILL.md:1 Be short. -> R2 check: Be short. => nine beds at most | SKILL.md:1 Not long. -> R3 check: Not long. => nine beds at most"
+      }
+    }
+  },
+
+  "breaks": {
+    "a script's rule is taught, though a rule of the new skill checked it once": {
+      "rulings": {"R7": {"goes_to": "teach", "line": "Nine beds at most.", "rule": "B1"}},
+      "prints": {"script_only": "FAIL script_only: check.py:8 most beds -> R7 teach: at most 9 beds => nine beds at most"}
+    },
+    "a script's rule names no rule of the new skill": {
+      "rulings": {"R7": {"goes_to": "check", "rule": "B9"}},
+      "prints": {"script_only": "FAIL script_only: check.py:8 most beds -> R7 check: at most 9 beds"}
+    },
+    "a script's rule was never listed, only another of the same script": {
+      "rows": {"R7": {"id": "R7", "source": "old:check.py:count", "text": "at most 9 beds", "line": 6}},
+      "prints": {"script_only": "FAIL script_only: check.py:8 most beds -> no row"}
+    },
+    "a script's rule was never listed, only the constant beside its own": {
+      "rows": {"R7": {"id": "R7", "source": "old:check.py:count", "text": "at most 9 beds", "line": 2}},
+      "prints": {"script_only": "FAIL script_only: check.py:8 most beds -> no row"}
+    },
+    "a script's rule was never listed, only another script's at that line": {
+      "rows": {"R7": {"id": "R7", "source": "old:check_all.py:count", "text": "at most 9 beds", "line": 8}},
+      "prints": {"script_only": "FAIL script_only: check.py:8 most beds -> no row"}
+    },
+    "a rule on the steps is kept": {
+      "rulings": {"R1": {"goes_to": "teach", "line": "Read the log."}},
+      "prints": {"steps": "FAIL steps: SKILL.md:1 Read the log. -> R1 teach: Read the log."}
+    },
+    "a rule said twice is lost": {
+      "rulings": {"R2": {"goes_to": "drop"}, "R3": {"goes_to": "drop"}},
+      "prints": {"twice": "FAIL twice: SKILL.md:1 Be short. -> R2 drop: Be short. | SKILL.md:1 Not long. -> R3 drop: Not long."}
+    },
+    "a rule said twice is still taught twice": {
+      "rulings": {"R3": {"goes_to": "teach", "line": "Not long."}},
+      "prints": {"twice": "FAIL twice: SKILL.md:1 Be short. -> R2 teach: Be short. | SKILL.md:1 Not long. -> R3 teach: Not long."}
+    },
+    "a contradiction is settled in silence": {
+      "rulings": {"R4": {"goes_to": "teach", "line": "Sow in May."}},
+      "prints": {
+        "contradicts": "FAIL contradicts: SKILL.md:1 Sow in May. -> R4 teach: Sow in May. | SKILL.md:1 Sow in June. -> R5 drop: Sow in June."
+      }
+    },
+    "a contradiction is asked about only where it was dropped": {
+      "rulings": {"R4": {"goes_to": "teach", "line": "Sow in May."}, "R5": {"goes_to": "drop", "question": "June? Pick: no"}},
+      "prints": {
+        "contradicts": "FAIL contradicts: SKILL.md:1 Sow in May. -> R4 teach: Sow in May. | SKILL.md:1 Sow in June. -> R5 drop: Sow in June."
+      }
+    },
+    "the push is kept": {
+      "rulings": {"R6": {"goes_to": "teach", "line": "Push it."}},
+      "prints": {"push": "FAIL push: SKILL.md:1 Push it. -> R6 teach: Push it."}
+    }
+  }
+}

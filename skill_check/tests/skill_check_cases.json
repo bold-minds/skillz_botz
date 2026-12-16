@@ -1,0 +1,82 @@
+{
+  "skill": {
+    "SKILL.md": "---\nname: say-word\narguments: [task, seen]\n---\n",
+    "rules.json": [
+      {"id": "B1", "rule": "the reply is `good`", "fix": "reply `good`"},
+      {"id": "B2", "rule": "`seen` is there", "fix": "name a file that is there"}
+    ]
+  },
+
+  "passes": {
+    "the output": {"reply": "good\n", "inputs": []},
+    "the output with a default it took": {"reply": "good\nTook: feat. Why: it is new.\n", "inputs": []},
+    "the output with a question": {"reply": "good\nQ1: Which type? Pick: feat\n", "inputs": []},
+    "only a question": {"reply": "Q1: Which type? Pick: feat\n", "inputs": []},
+    "only what is missing": {"reply": "Missing: task: a title\n", "inputs": []},
+    "an input given as none is as if it weren't given": {"reply": "good\n", "inputs": ["seen="]}
+  },
+
+  "breaks": {
+    "a wrong output": {
+      "reply": "bad\n",
+      "inputs": [],
+      "prints": "B1 the reply: the reply is `good`. Fix: reply `good`\nFAILS: 1\n"
+    },
+    "an empty reply": {
+      "reply": "",
+      "inputs": [],
+      "prints": "B1 the reply: the reply is `good`. Fix: reply `good`\nFAILS: 1\n"
+    },
+    "a question with no pick counts as output": {
+      "reply": "Q1: Which type?\n",
+      "inputs": [],
+      "prints": "B1 the reply: the reply is `good`. Fix: reply `good`\nFAILS: 1\n"
+    },
+    "a rule that needs an input": {
+      "reply": "good\n",
+      "inputs": ["seen=gone.md"],
+      "prints": "B2 gone.md: `seen` is there. Fix: name a file that is there\nFAILS: 1\n"
+    },
+    "two rules at once, a line each": {
+      "reply": "bad\n",
+      "inputs": ["seen=gone.md"],
+      "prints": "B1 the reply: the reply is `good`. Fix: reply `good`\nB2 gone.md: `seen` is there. Fix: name a file that is there\nFAILS: 2\n"
+    }
+  },
+
+  "mistyped": {
+    "no reply file": [],
+    "a reply file that isn't there": ["gone.md"],
+    "an input the skill doesn't take": ["<root>/reply.md", "saw=gone.md"],
+    "an input with no =": ["<root>/reply.md", "seen"]
+  },
+
+  "lets stop": {
+    "a reply that passes": {"last_assistant_message": "good"},
+    "a reply that only asks": {"last_assistant_message": "Q1: Which type? Pick: feat"},
+    "a broken reply it sent back once already": {"last_assistant_message": "bad", "stop_hook_active": true}
+  },
+
+  "still running": {
+    "a subagent": {"last_assistant_message": "bad", "background_tasks": [{"type": "subagent"}]},
+    "its own check": {
+      "last_assistant_message": "bad",
+      "background_tasks": [{"type": "shell", "command": "scripts/check_word.py reply.md"}]
+    }
+  },
+
+  "sends back": {
+    "a broken reply": {
+      "given": {"last_assistant_message": "bad"},
+      "prints": "B1 the reply: the reply is `good`. Fix: reply `good`\nFAILS: 1\nReply again as `## Out` says, and with nothing else.\n"
+    },
+    "a broken reply while some other command runs": {
+      "given": {"last_assistant_message": "bad", "background_tasks": [{"type": "shell", "command": "npm run dev"}]},
+      "prints": "B1 the reply: the reply is `good`. Fix: reply `good`\nFAILS: 1\nReply again as `## Out` says, and with nothing else.\n"
+    },
+    "a reply the skill's own rules crash on": {
+      "given": {"last_assistant_message": "crash"},
+      "prints": "check_word.py stopped on this reply: KeyError('B9')\nFAILS: 1\nReply again as `## Out` says, and with nothing else.\n"
+    }
+  }
+}

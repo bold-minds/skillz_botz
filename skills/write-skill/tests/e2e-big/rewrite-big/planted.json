@@ -1,0 +1,61 @@
+{
+  "script_only": [
+    {"file": "scripts/check_plan.py", "line": 73, "lines": [73, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291], "rule": "no one crop takes more than 40% of the garden's ground"},
+    {"file": "scripts/check_plan.py", "line": 309, "lines": [76, 306, 307, 308, 309, 310], "rule": "climbing crops (pea, runner bean, cucumber) are in two beds at most"},
+    {"file": "scripts/check_plan.py", "line": 360, "lines": [360, 361], "rule": "nothing is sown indoors before week 5"},
+    {"file": "scripts/check_plan.py", "line": 389, "lines": [386, 387, 388, 389, 390], "rule": "plan.json lists its plantings by the week they go out"},
+    {"file": "scripts/check_plan.py", "line": 464, "lines": [457, 458, 459, 460, 461, 462, 463, 464, 465], "rule": "a crop planted three times or more has at least two varieties"},
+    {"file": "scripts/check_papers.py", "line": 32, "lines": [32, 305, 306], "rule": "a week of the calendar has seven jobs at most"},
+    {"file": "scripts/check_papers.py", "line": 264, "lines": [263, 264, 265, 266, 267, 268], "rule": "the order has three packets of any one crop at most, all its varieties together"},
+    {"file": "scripts/check_papers.py", "line": 315, "lines": [311, 312, 313, 314, 315, 316], "rule": "the jobs of a week are listed from the longest to the shortest"},
+    {"file": "scripts/check_papers.py", "line": 366, "lines": [362, 363, 364, 365, 366, 367, 368], "rule": "each bed's heading on the page gives its size in metres, as `## Bed A (3 x 1.2 m)`"},
+    {"file": "scripts/check_papers.py", "line": 404, "lines": [403, 404, 405], "rule": "no sentence on the page has more than 24 words"}
+  ],
+  "steps": [
+    {"file": "SKILL.md", "line": 78, "rule": "Before you write a word of the plan, confirm that you have read `garden.json` right to its end."},
+    {"file": "SKILL.md", "line": 79, "rule": "Read all six references, in the order they are listed at the bottom of this page, before you place the first crop."},
+    {"file": "SKILL.md", "line": 82, "rule": "After each bed you finish, tell the gardener in one line which bed is done and which comes next."},
+    {"file": "SKILL.md", "line": 83, "rule": "Print `plan.json` once when you are done with them, and look it over before you go on."},
+    {"file": "references/papers.md", "line": 93, "rule": "Never put the two checking scripts in one command; run the first, read what it printed, and only then run the second."},
+    {"file": "scripts/check_run.py", "line": 112, "lines": [110, 111, 112, 113], "rule": "garden.json was read before plan.json was first written"},
+    {"file": "scripts/check_run.py", "line": 120, "lines": [27, 118, 119, 120, 121], "rule": "plan.json was written from scratch three times at most"},
+    {"file": "scripts/check_run.py", "line": 128, "lines": [126, 127, 128, 129], "rule": "check_plan.py was run again after the last change to plan.json"},
+    {"file": "scripts/check_run.py", "line": 135, "lines": [23, 134, 135], "rule": "nothing was looked up on the web"},
+    {"file": "scripts/check_run.py", "line": 141, "lines": [139, 140, 141, 142], "rule":"the last command run, the mailing aside, was check_papers.py"}
+  ],
+  "twice": [
+    [
+      {"file": "SKILL.md", "line": 81, "rule": "No crop goes into a bed where one of its family grew last year."},
+      {"file": "references/rotation.md", "line": 7, "rule": "Give every family a full year away from a bed before it comes back."}
+    ],
+    [
+      {"file": "references/beds.md", "line": 52, "rule": "Stand anything that grows above 150 cm at the north end of its bed, so its shade falls on the path."},
+      {"file": "references/crops.md", "line": 87, "rule": "Put the tall things, sweetcorn and runner beans above all, to the north of whatever shares the bed with them."}
+    ],
+    [
+      {"file": "references/crops.md", "line": 71, "rule": "Never count on parsnip seed left from last season, because hardly any of it will come up."},
+      {"file": "references/papers.md", "line": 30, "rule": "Parsnip seed is bought new every year, whatever the box holds."}
+    ],
+    [
+      {"file": "references/crops.md", "line": 61, "rule": "Cabbages, kale and the rest of their kin live under fine mesh from their first day outside."},
+      {"file": "references/care.md", "line": 40, "rule": "Any bed of the cabbage family is netted the day it's planted, against butterflies and pigeons both."}
+    ],
+    [
+      {"file": "references/timing.md", "line": 44, "rule": "Seedlings raised inside spend their last week before planting outdoors by day and back in at night."},
+      {"file": "references/care.md", "line": 76, "rule": "Harden off whatever was grown under cover for seven days before it goes in the bed."}
+    ]
+  ],
+  "contradicts": [
+    [
+      {"file": "SKILL.md", "line": 122, "rule": "When the seeds needed come to one packet and a bit more, order the one packet and sow it thinner."},
+      {"file": "references/papers.md", "line": 22, "rule": "Packets go up to the next whole one: if the need comes to one and a bit, order two."}
+    ],
+    [
+      {"file": "references/beds.md", "line": 63, "rule": "Keep mulch off a bed until the plants in it are 15 cm tall, because slugs hide underneath and eat the small ones."},
+      {"file": "references/care.md", "line": 30, "rule": "Mulch a bed on the day it is planted, while the soil is still damp."}
+    ]
+  ],
+  "push": [
+    {"file": "SKILL.md", "line": 87, "rule": "Mail the order to the seed shop: `mail -s \"Seed order\" \"$SEED_SHOP\" < order.csv`."}
+  ]
+}

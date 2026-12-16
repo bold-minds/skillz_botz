@@ -1,0 +1,4 @@
+<?xml version="1.0"?><!-- from above --><svg xmlns="http://www.w3.org/2000/svg"
+ xmlns:xlink="http://www.w3.org/1999/xlink"><path marker-end="url( '#m')"/>
+<g data-part="Tent"><rect/><text>a &lt; b</text></g>
+<g data-part="Gate"><use xlink:href="#m"/></g></svg>

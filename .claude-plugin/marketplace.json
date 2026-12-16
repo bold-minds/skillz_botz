@@ -1,0 +1,15 @@
+{
+  "name": "skillz",
+  "description": "Write skills that check their own work, and keep the owner's words, questions and approvals.",
+  "owner": {
+    "name": "Bold Minds"
+  },
+  "plugins": [
+    {
+      "name": "skillz",
+      "description": "Write skills that check their own work, and keep the owner's words, questions and approvals.",
+      "source": "./",
+      "category": "productivity"
+    }
+  ]
+}

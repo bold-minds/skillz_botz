@@ -2,7 +2,7 @@
 # Copyright 2026 Bold Minds
 # /// script
 # requires-python = "==3.14.*"
-# dependencies = ["skill-check @ git+https://github.com/bold-minds/skillz_botz@3e38439f9cd8ed245be836c57df6afc30ee26558#subdirectory=skill_check"]
+# dependencies = ["skill-check @ git+https://github.com/bold-minds/skillz_botz@8fb154fc1ce1c0976740906eb3aab3fb85166cb3#subdirectory=skill_check"]
 # ///
 """Check the result of settle-question, as the skill's `## Out` says it."""
 

@@ -16,6 +16,9 @@ Each case runs the check as its caller does, and all the check prints is held to
 no inputs runs as the hook too, since a hook gives none; so does every passing one, without its inputs. Every skill is
 tested on a reply that only says an input is missing, `only that <input> is missing`; a case of that name replaces it.
 
+A file that most cases need is given once, in a `files` beside `succeeds` and `fails`. A case has it unless its own
+`files` gives another, or null when it isn't there.
+
 It prints and exits as unittest does, or with a line for each thing that is wrong with the file.
 """
 
@@ -30,7 +33,7 @@ import tempfile
 import unittest
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 from unittest import mock
 
 from skill_check.check import Skill
@@ -48,8 +51,8 @@ class Case:
     r"""A reply, and what stands around it. In every text, `<root>` is the folder the case's files are in.
 
     `inputs` are the inputs given. `files` are what each file holds, by its path in the folder: its text, or anything
-    else, written as JSON. In a text, "\udcff" is a byte that isn't text, and one that starts with `#!` can be run, so
-    it can stand in for a command. `breaks` are the rules the reply breaks, in the order the check finds them: each
+    else but null, written as JSON. In a text, "\udcff" is a byte that isn't text, and one that starts with `#!` can be
+    run, so it can stand in for a command. `breaks` are the rules the reply breaks, in the order the check finds them: each
     one's id, and where. `env` sets environment variables: `{"PATH": ""}` is a machine without the linter the check
     runs, and `{"PATH": "<root>/bin:/usr/bin:/bin"}` one where the case's own `bin/` comes first.
     """
@@ -196,8 +199,10 @@ def once(pairs: list[tuple[str, object]]) -> dict[str, object]:
 def wrong(tables: object, rules: Container[str]) -> list[str]:
     """Say each thing that would keep a case from being run as its writer meant it."""
     if not isinstance(tables, dict) or not all(isinstance(cases, dict) for cases in tables.values()):
-        return ["must hold `succeeds` and `fails`, each an object of cases by their names"]
-    found = [f"holds `{table}`, which is neither `succeeds` nor `fails`" for table in tables if table not in MUST]
+        return ["must hold `succeeds` and `fails`, cases by their names, and may hold `files`, each of them an object"]
+    found = [
+        f"holds `{key}`, which isn't `files`, `succeeds` or `fails`" for key in tables if key not in {"files", *MUST}
+    ]
     for where, name, case in ((table, *pair) for table in MUST for pair in tables.get(table, {}).items()):
         if not isinstance(case, dict) or not MUST[where] <= case.keys() <= MUST[where] | MAY:
             must, may = (", ".join(f"`{key}`" for key in sorted(keys)) for keys in (MUST[where], MAY))
@@ -223,7 +228,14 @@ def load(path: Path, rules: Container[str]) -> list[dict[str, Case]]:
         sys.exit(f"{path}: can't be read as JSON: {error}")
     if found := wrong(tables, rules):
         sys.exit("\n".join(f"{path}: {what}" for what in found))
-    return [{name: Case(**case) for name, case in tables.get(table, {}).items()} for table in MUST]
+    every = tables.get("files", {})
+    return [{name: with_files(every, case) for name, case in tables.get(table, {}).items()} for table in MUST]
+
+
+def with_files(every: dict[str, object], case: dict[str, Any]) -> Case:
+    """Give a case with the files that every case has, less those it says aren't there."""
+    files = every | case.get("files", {})
+    return Case(**case | {"files": {path: held for path, held in files.items() if held is not None}})
 
 
 def main(argv: list[str] | None = None) -> None:

@@ -1,0 +1,158 @@
+{
+  "data": {
+    "title": "Fair",
+    "questions": [
+      {"id": "Q1", "question": "Cake?", "pick": "No", "why": "Rules"},
+      {"id": "Q2", "question": "A band?", "pick": "Yes", "why": "Asked for"}
+    ]
+  },
+
+  "with the store": {
+    "the first answer, then notes": {
+      "steps": [["wait", 3000], ["press", "Q1", "agree"], ["wait", 3000], ["note", "Q1", "Yes!"], ["wait", 3000]],
+      "has": {
+        "store": {"Q1": {"agree": true, "notes": "Yes!"}},
+        "browser": {},
+        "cards": ["Agree Yes!", ""],
+        "count": "1 of 2 answered",
+        "saved": "Saved. Claude reads your answers from here."
+      }
+    },
+    "notes written before the store is read leave the answer there": {
+      "steps": [["wait", 3000], ["press", "Q1", "agree"], ["wait", 3000], ["reload"], ["note", "Q1", "Yes!"], ["wait", 3000]],
+      "has": {
+        "store": {"Q1": {"agree": true, "notes": "Yes!"}},
+        "browser": {},
+        "cards": ["Agree Yes!", ""],
+        "count": "1 of 2 answered",
+        "saved": "Saved. Claude reads your answers from here."
+      }
+    },
+    "an answer changed before the store is read": {
+      "steps": [["wait", 3000], ["press", "Q1", "agree"], ["wait", 3000], ["reload"], ["press", "Q1", "disagree"], ["wait", 3000]],
+      "has": {
+        "store": {"Q1": {"agree": false}},
+        "browser": {},
+        "cards": ["Disagree ", ""],
+        "count": "1 of 2 answered",
+        "saved": "Saved. Claude reads your answers from here."
+      }
+    },
+    "an answer changed while the one before it is written": {
+      "steps": [
+        ["wait", 3000],
+        ["note", "Q2", "Bras"],
+        ["wait", 3000],
+        ["press", "Q1", "agree"],
+        ["wait", 300],
+        ["note", "Q2", "Brass"],
+        ["wait", 500],
+        ["press", "Q1", "disagree"],
+        ["wait", 3000]
+      ],
+      "has": {
+        "store": {"Q2": {"notes": "Brass"}, "Q1": {"agree": false}},
+        "browser": {},
+        "cards": ["Disagree ", "Brass"],
+        "count": "1 of 2 answered",
+        "saved": "Saved. Claude reads your answers from here."
+      }
+    },
+    "a tab opened earlier leaves what another gave": {
+      "steps": [
+        ["wait", 3000],
+        ["wait", 3000, "tab 2"],
+        ["press", "Q1", "agree", "tab 2"],
+        ["wait", 3000, "tab 2"],
+        ["note", "Q1", "Yes!"],
+        ["press", "Q2", "agree"],
+        ["wait", 3000],
+        ["reload"],
+        ["wait", 3000]
+      ],
+      "has": {
+        "store": {"Q1": {"agree": true, "notes": "Yes!"}, "Q2": {"agree": true}},
+        "browser": {},
+        "cards": ["Agree Yes!", "Agree "],
+        "count": "2 of 2 answered",
+        "saved": "Saved. Claude reads your answers from here."
+      }
+    },
+    "the store is back: it is sent by itself": {
+      "steps": [["wait", 3000], ["store", "down"], ["press", "Q1", "disagree"], ["wait", 3000], ["store", "up"], ["wait", 15000]],
+      "has": {
+        "store": {"Q1": {"agree": false}},
+        "browser": {},
+        "cards": ["Disagree ", ""],
+        "count": "1 of 2 answered",
+        "saved": "Saved. Claude reads your answers from here."
+      }
+    },
+    "the store is back when the page is opened again": {
+      "steps": [["wait", 3000], ["store", "down"], ["press", "Q1", "disagree"], ["wait", 3000], ["store", "up"], ["reload"], ["wait", 3000]],
+      "has": {
+        "store": {"Q1": {"agree": false}},
+        "browser": {},
+        "cards": ["Disagree ", ""],
+        "count": "1 of 2 answered",
+        "saved": "Saved. Claude reads your answers from here."
+      }
+    }
+  },
+
+  "with no store": {
+    "nothing given": {
+      "steps": [],
+      "has": {
+        "store": null,
+        "browser": {},
+        "cards": ["", ""],
+        "count": "0 of 2 answered",
+        "saved": "Kept in this browser only: not saved for Claude."
+      }
+    },
+    "agreed and disagreed, with notes": {
+      "steps": [["press", "Q1", "agree"], ["press", "Q2", "disagree"], ["note", "Q2", "Too loud"], ["reload"]],
+      "has": {
+        "store": null,
+        "browser": {"Q1": {"agree": true}, "Q2": {"agree": false, "notes": "Too loud"}},
+        "cards": ["Agree ", "Disagree Too loud"],
+        "count": "2 of 2 answered",
+        "saved": "Kept in this browser only: not saved for Claude."
+      }
+    },
+    "pressed again, so taken back": {
+      "steps": [["press", "Q1", "agree"], ["press", "Q1", "agree"], ["reload"]],
+      "has": {
+        "store": null,
+        "browser": {"Q1": {"agree": null}},
+        "cards": ["", ""],
+        "count": "0 of 2 answered",
+        "saved": "Kept in this browser only: not saved for Claude."
+      }
+    },
+    "one question, answered in one tab and noted in another": {
+      "steps": [["press", "Q1", "agree"], ["note", "Q1", "Yes!", "tab 2"], ["reload"]],
+      "has": {
+        "store": null,
+        "browser": {"Q1": {"agree": true, "notes": "Yes!"}},
+        "cards": ["Agree Yes!", ""],
+        "count": "1 of 2 answered",
+        "saved": "Kept in this browser only: not saved for Claude."
+      }
+    }
+  },
+
+  "with the store down": {
+    "an answer changed since it was saved": {
+      "steps": [["wait", 3000], ["press", "Q1", "agree"], ["wait", 3000], ["store", "down"], ["press", "Q1", "disagree"], ["wait", 3000]],
+      "has": {
+        "store": {"Q1": {"agree": true}},
+        "browser": {"Q1": {"agree": false}},
+        "cards": ["Disagree ", ""],
+        "count": "1 of 2 answered",
+        "saved": "Kept in this browser only: not saved for Claude."
+      }
+    }
+  }
+}

@@ -6,176 +6,152 @@ from typing import ClassVar
 from skill_check import testing
 from skill_check.testing import Case
 
-ASK = "Which color is the banner?"
-HEAD = f"Result: {{}}\nQuestion: {ASK}\n"
-NOTES = "intro\nthe banner is blue\nend\n"
-NOTES_FILES = {"notes.txt": NOTES}
-NOTES_INPUTS = {"question": ASK, "work": "<root>/notes.txt"}
-SETTLED = HEAD.format("settled") + "Answer: blue\n"
-DEFAULT = HEAD.format("default") + "Answer: blue\nWhy: easy to undo\n"
-PICK = HEAD.format("question") + "Pick: blue\nWhy: hard to undo\n"
-RETURNED = HEAD.format("returned") + "Missing: what the banner is for\n"
-NEW = "New question: which font; blocks: the banner text\n"
+ASKED = "Which format?"
+NOTES = {"notes.md": "first\nwe will use JSON here\n"}
+DEFAULT = "Result: default\nQuestion: q\nAnswer: a\nWhy: w"
+VALID = "Result: returned\nQuestion: q\nLacks: what waits for it"
 
 
 class TestCheck(testing.CheckTests):
     """Each reply, run on the check."""
 
     SUCCEEDS: ClassVar = {
-        "settled by a quote on its line": Case(
-            SETTLED + 'Source: "banner is blue" in notes.txt:2\n',
-            inputs=NOTES_INPUTS,
-            files=NOTES_FILES,
+        "only that work is missing": Case(VALID),
+        "only that words is missing": Case(VALID),
+        "only that question is missing": Case("Missing: question: what must be chosen"),
+        "settled by a quote": Case(
+            f'Result: settled\nQuestion: {ASKED}\nAnswer: JSON\nSource: "use JSON" in <root>/notes.md:2',
+            inputs={"question": ASKED},
+            files=NOTES,
         ),
-        "settled by a quote, the work a folder": Case(
-            SETTLED + 'Source: "banner is blue" in notes.txt:2\n',
-            inputs={"question": ASK, "work": "<root>"},
-            files=NOTES_FILES,
+        "settled by a file line": Case(
+            "Result: settled\nQuestion: q\nAnswer: JSON\nSource: <root>/notes.md:2", files=NOTES
         ),
-        "settled by a quote in the words file": Case(
-            SETTLED + 'Source: "banner is blue" in said.txt:2\n',
-            inputs={"question": ASK, "work": "<root>/other", "words": "<root>/said.txt"},
-            files={"said.txt": NOTES},
-        ),
-        "settled by a file and line": Case(SETTLED + "Source: notes.txt:2\n"),
-        "settled by a tool": Case(SETTLED + "Source: tool: ynab\n"),
+        "settled by a tool": Case("Result: settled\nQuestion: q\nAnswer: a\nSource: tool: grep"),
         "default": Case(DEFAULT),
-        "question": Case(PICK),
-        "returned": Case(RETURNED),
-        "question given with other spacing": Case(
-            "Result: returned\nQuestion:   Which  color is\tthe banner?\nMissing: a use\n",
-            inputs={"question": ASK},
+        "question with a pick": Case("Result: question\nQuestion: q\nPick: Use JSON.\nWhy: it is hard to undo"),
+        "returned": Case(VALID),
+        "question given with other spaces": Case(
+            "Result: default\nQuestion: Which   format?\nAnswer: a\nWhy: w", inputs={"question": ASKED}
         ),
-        "new questions after the lines": Case(RETURNED + NEW + "New question: which size; blocks: the layout\n"),
-        "new question with the question result": Case(PICK + NEW),
-        "new question after the default lines": Case(DEFAULT + "New question: a; blocks: b\n"),
+        "new questions after the lines": Case(
+            f"{DEFAULT}\nNew question: the colour; blocks: the theme\nNew question: the font; blocks: the page"
+        ),
+        "returned with a new question": Case(f"{VALID}\nNew question: the colour; blocks: the theme"),
     }
     FAILS: ClassVar = {
-        "empty reply": Case("", breaks=[("reply-exists", "the reply")]),
-        "no Result line": Case(f"Question: {ASK}\nMissing: a use\n", breaks=[("reply-has-result", "the reply")]),
-        "Result value not one of the four": Case(f"Result: maybe\nQuestion: {ASK}\n", breaks=[("result-value", "1")]),
-        "Question not second": Case("Result: returned\nMissing: a use\n", breaks=[("question-second", "2")]),
-        "lines out of order": Case(
-            HEAD.format("settled") + "Source: tool: ynab\nAnswer: blue\n", breaks=[("lines-in-order", "1")]
+        "no reply": Case("", breaks=[("result-first", "reply")]),
+        "text before the result": Case(
+            f"Here it is\n{DEFAULT}", breaks=[("result-first", "reply"), ("lines-in-order", "reply")]
         ),
-        "Result not first": Case(
-            f"Question: {ASK}\nResult: returned\nMissing: a use\n",
-            breaks=[("lines-in-order", "1"), ("question-second", "2")],
+        "question not second": Case(
+            "Result: default\nAnswer: a\nQuestion: q\nWhy: w",
+            breaks=[("result-first", "reply"), ("lines-in-order", "reply")],
         ),
-        "New question before Missing": Case(
-            f"Result: returned\nQuestion: {ASK}\n{NEW}Missing: a use\n", breaks=[("lines-in-order", "1")]
+        "code fence around the lines": Case(
+            f"```\n{DEFAULT}\n```", breaks=[("result-first", "reply"), ("lines-in-order", "reply")]
         ),
-        "key the skill doesn't have": Case(RETURNED + "Would answer: blue\n", breaks=[("line-form", "4")]),
-        "no space after the colon": Case(
-            HEAD.format("returned") + "Missing:a use\n",
-            breaks=[("line-form", "3"), ("result-lines-needed", "returned lacks Missing")],
+        "a would answer line": Case(
+            f"{DEFAULT}\nWould answer: some tool; a thing", breaks=[("lines-in-order", "reply")]
         ),
-        "key in lower case": Case(RETURNED + "why: because\n", breaks=[("line-form", "4")]),
-        "code fence around the reply": Case(
-            f"```\n{RETURNED}```\n",
-            breaks=[
-                ("no-stray-lines", "1"),
-                ("no-stray-lines", "5"),
-                ("lines-in-order", "1"),
-                ("question-second", "2"),
-            ],
+        "a new question before a line": Case(
+            "Result: default\nQuestion: q\nNew question: c; blocks: t\nAnswer: a\nWhy: w",
+            breaks=[("lines-in-order", "reply")],
         ),
-        "words that aren't a result line": Case(RETURNED + "That is all.\n", breaks=[("no-stray-lines", "4")]),
-        "same key twice": Case(PICK + "Why: again\n", breaks=[("once-each", "Why")]),
-        "Result twice": Case(
-            RETURNED + "Result: returned\n", breaks=[("lines-in-order", "1"), ("once-each", "Result")]
+        "why before answer": Case(
+            "Result: default\nQuestion: q\nWhy: w\nAnswer: a", breaks=[("lines-in-order", "reply")]
         ),
-        "settled lacks Answer": Case(
-            HEAD.format("settled") + "Source: tool: ynab\n", breaks=[("result-lines-needed", "settled lacks Answer")]
+        "result of another word": Case("Result: maybe\nQuestion: q\nAnswer: a", breaks=[("result-value", "maybe")]),
+        "a line with no value": Case(
+            "Result: default\nQuestion: q\nAnswer: a\nWhy:", breaks=[("line-has-value", "Why")]
         ),
-        "settled lacks Source": Case(SETTLED, breaks=[("result-lines-needed", "settled lacks Source")]),
-        "default lacks Answer": Case(
-            HEAD.format("default") + "Why: easy\n", breaks=[("result-lines-needed", "default lacks Answer")]
+        "answer twice": Case(
+            "Result: default\nQuestion: q\nAnswer: a\nAnswer: b\nWhy: w", breaks=[("line-once", "Answer")]
         ),
-        "default lacks Why": Case(
-            HEAD.format("default") + "Answer: blue\n", breaks=[("result-lines-needed", "default lacks Why")]
+        "question changed": Case(
+            "Result: default\nQuestion: Which colour?\nAnswer: a\nWhy: w",
+            inputs={"question": ASKED},
+            breaks=[("question-as-given", "Question")],
         ),
-        "question lacks Pick": Case(
-            HEAD.format("question") + "Why: hard\n", breaks=[("result-lines-needed", "question lacks Pick")]
+        "settled with no source": Case("Result: settled\nQuestion: q\nAnswer: a", breaks=[("settled-lines", "Source")]),
+        "settled with no answer": Case(
+            "Result: settled\nQuestion: q\nSource: tool: grep", breaks=[("settled-lines", "Answer")]
         ),
-        "question lacks Why": Case(
-            HEAD.format("question") + "Pick: blue\n", breaks=[("result-lines-needed", "question lacks Why")]
+        "default with no why": Case("Result: default\nQuestion: q\nAnswer: a", breaks=[("default-lines", "Why")]),
+        "question with no why": Case("Result: question\nQuestion: q\nPick: p", breaks=[("question-lines", "Why")]),
+        "returned with no lacks": Case("Result: returned\nQuestion: q", breaks=[("returned-lines", "Lacks")]),
+        "default takes a source": Case(
+            "Result: default\nQuestion: q\nAnswer: a\nSource: tool: grep\nWhy: w", breaks=[("own-lines", "Source")]
         ),
-        "returned lacks Missing": Case(
-            HEAD.format("returned"), breaks=[("result-lines-needed", "returned lacks Missing")]
+        "returned takes a pick": Case(
+            "Result: returned\nQuestion: q\nPick: p\nLacks: what waits for it", breaks=[("own-lines", "Pick")]
         ),
-        "Source in default": Case(
-            HEAD.format("default") + "Answer: blue\nSource: tool: ynab\nWhy: easy\n",
-            breaks=[("lines-fit-result", "4")],
+        "missing with a result": Case(
+            f"{VALID}\nMissing: question: a value", breaks=[("lacks-not-missing", "Missing: question: a value")]
         ),
-        "Answer in question": Case(
-            HEAD.format("question") + "Answer: blue\nPick: blue\nWhy: hard\n", breaks=[("lines-fit-result", "3")]
+        "missing of work": Case("Missing: work: a value", breaks=[("lacks-not-missing", "Missing: work: a value")]),
+        "a question line": Case(
+            "Q1: Which one? Pick: this", breaks=[("lacks-not-missing", "Q1: Which one? Pick: this")]
         ),
-        "Pick in default": Case(
-            HEAD.format("default") + "Answer: blue\nPick: blue\nWhy: easy\n", breaks=[("lines-fit-result", "4")]
+        "source of a relative file": Case(
+            'Result: settled\nQuestion: q\nAnswer: a\nSource: "x" in notes.md:2',
+            breaks=[("source-form", '"x" in notes.md:2')],
         ),
-        "Why in settled": Case(SETTLED + "Source: tool: ynab\nWhy: sure\n", breaks=[("lines-fit-result", "5")]),
-        "Missing in settled": Case(SETTLED + "Source: tool: ynab\nMissing: more\n", breaks=[("lines-fit-result", "5")]),
-        "empty value": Case(HEAD.format("default") + "Answer: blue\nWhy:\n", breaks=[("no-empty-value", "4")]),
-        "empty value after the colon and space": Case(
-            HEAD.format("default") + "Answer: blue\nWhy: \n", breaks=[("no-empty-value", "4")]
+        "source with no place": Case(
+            "Result: settled\nQuestion: q\nAnswer: a\nSource: the notes", breaks=[("source-form", "the notes")]
         ),
-        "New question without blocks": Case(
-            RETURNED + "New question: which font\n", breaks=[("new-question-form", "4")]
+        "source file not there": Case(
+            "Result: settled\nQuestion: q\nAnswer: a\nSource: <root>/gone.md:1",
+            breaks=[("source-quote-found", "<root>/gone.md")],
         ),
-        "New question with nothing blocked": Case(
-            RETURNED + "New question: which font; blocks: \n", breaks=[("new-question-form", "4")]
+        "source file not text": Case(
+            "Result: settled\nQuestion: q\nAnswer: a\nSource: <root>/raw.bin:1",
+            files={"raw.bin": "\udcff"},
+            breaks=[("source-quote-found", "<root>/raw.bin")],
         ),
-        "New question with nothing to choose": Case(
-            RETURNED + "New question: ; blocks: the text\n", breaks=[("new-question-form", "4")]
+        "source line past the file": Case(
+            "Result: settled\nQuestion: q\nAnswer: a\nSource: <root>/notes.md:3",
+            files=NOTES,
+            breaks=[("source-quote-found", "<root>/notes.md")],
         ),
-        "Source in no form": Case(SETTLED + "Source: somewhere\n", breaks=[("source-form", "4")]),
-        "Source file with no line": Case(SETTLED + "Source: notes.txt\n", breaks=[("source-form", "4")]),
-        "Source tool with no name": Case(SETTLED + "Source: tool:\n", breaks=[("source-form", "4")]),
-        "Source quote with no file": Case(SETTLED + 'Source: "blue"\n', breaks=[("source-form", "4")]),
-        "Question changed": Case(
-            "Result: returned\nQuestion: Which colour?\nMissing: a use\n",
-            inputs={"question": ASK},
-            breaks=[("question-as-given", "2")],
+        "source line is zero": Case(
+            "Result: settled\nQuestion: q\nAnswer: a\nSource: <root>/notes.md:0",
+            files=NOTES,
+            breaks=[("source-quote-found", "<root>/notes.md")],
         ),
-        "Question cut short": Case(
-            "Result: returned\nQuestion: Which color\nMissing: a use\n",
-            inputs={"question": ASK},
-            breaks=[("question-as-given", "2")],
+        "quote not on the line": Case(
+            'Result: settled\nQuestion: q\nAnswer: a\nSource: "use XML" in <root>/notes.md:2',
+            files=NOTES,
+            breaks=[("source-quote-found", "<root>/notes.md")],
         ),
-        "quote not on that line": Case(
-            SETTLED + 'Source: "banner is blue" in notes.txt:3\n',
-            inputs=NOTES_INPUTS,
-            files=NOTES_FILES,
-            breaks=[("quote-in-file", "4")],
+        "pick with a blank": Case(
+            "Result: question\nQuestion: q\nPick: use <format>\nWhy: w", breaks=[("pick-complete", "use <format>")]
         ),
-        "quote line past the end": Case(
-            SETTLED + 'Source: "banner is blue" in notes.txt:4\n',
-            inputs=NOTES_INPUTS,
-            files=NOTES_FILES,
-            breaks=[("quote-in-file", "4")],
+        "pick with underscores": Case(
+            "Result: question\nQuestion: q\nPick: use ___\nWhy: w", breaks=[("pick-complete", "use ___")]
         ),
-        "quote line zero": Case(
-            SETTLED + 'Source: "banner is blue" in notes.txt:0\n',
-            inputs=NOTES_INPUTS,
-            files=NOTES_FILES,
-            breaks=[("quote-in-file", "4")],
+        "pick with square brackets": Case(
+            "Result: question\nQuestion: q\nPick: use [format]\nWhy: w", breaks=[("pick-complete", "use [format]")]
         ),
-        "quote not in the file": Case(
-            SETTLED + 'Source: "banner is red" in notes.txt:2\n',
-            inputs=NOTES_INPUTS,
-            files=NOTES_FILES,
-            breaks=[("quote-in-file", "4")],
+        "pick left as to be decided": Case(
+            "Result: question\nQuestion: q\nPick: TBD\nWhy: w", breaks=[("pick-complete", "TBD")]
         ),
-        "quoted file missing": Case(
-            SETTLED + 'Source: "banner is blue" in gone.txt:2\n',
-            inputs={"question": ASK, "work": "<root>"},
-            breaks=[("quote-in-file", "4")],
+        "question with no pick": Case("Result: question\nQuestion: q\nWhy: w", breaks=[("question-lines", "Pick")]),
+        "default with no answer": Case("Result: default\nQuestion: q\nWhy: w", breaks=[("default-lines", "Answer")]),
+        "settled takes a why": Case(
+            "Result: settled\nQuestion: q\nAnswer: a\nSource: tool: grep\nWhy: w", breaks=[("own-lines", "Why")]
         ),
-        "quoted file not text": Case(
-            SETTLED + 'Source: "blue" in notes.txt:1\n',
-            inputs=NOTES_INPUTS,
-            files={"notes.txt": "blue \udcff\n"},
-            breaks=[("quote-in-file", "4")],
+        "default takes a lacks": Case(
+            "Result: default\nQuestion: q\nAnswer: a\nWhy: w\nLacks: x", breaks=[("own-lines", "Lacks")]
+        ),
+        "question takes an answer": Case(
+            "Result: question\nQuestion: q\nAnswer: a\nPick: p\nWhy: w", breaks=[("own-lines", "Answer")]
+        ),
+        "a question line beside a result": Case(
+            f"{VALID}\nQ1: Which one? Pick: this",
+            breaks=[("lacks-not-missing", "Q1: Which one? Pick: this")],
+        ),
+        "new question without blocks": Case(
+            f"{DEFAULT}\nNew question: the colour", breaks=[("new-question-form", "the colour")]
         ),
     }

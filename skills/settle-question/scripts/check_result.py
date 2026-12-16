@@ -4,7 +4,7 @@
 # requires-python = "==3.14.*"
 # dependencies = ["skill-check @ git+https://github.com/bold-minds/skillz_botz@fd8eb7eb60f6a263e39c7fb449512266c0c15de9#subdirectory=skill_check"]
 # ///
-"""Check a settled question's result, as the skill's `## Out` says it."""
+"""Check the result of settle-question, as the skill's `## Out` says it."""
 
 import re
 import sys
@@ -12,135 +12,110 @@ from pathlib import Path
 
 import skill_check
 
-KEYS = ["Result", "Question", "Answer", "Source", "Pick", "Why", "Missing", "New question"]
-RESULTS = ["settled", "default", "question", "returned"]
-NEEDS = {
-    "settled": ["Answer", "Source"],
-    "default": ["Answer", "Why"],
-    "question": ["Pick", "Why"],
-    "returned": ["Missing"],
+KEYS = ("Result", "Question", "Answer", "Source", "Pick", "Why", "Lacks", "New question")
+LINE = re.compile(rf"({'|'.join(KEYS)}):(?: (.*))?")
+ONCE = KEYS[:-1]  # every key but `New question`
+OWN_KEYS = ("Answer", "Source", "Pick", "Why", "Lacks")
+OWN = {
+    "settled": ("Answer", "Source"),
+    "default": ("Answer", "Why"),
+    "question": ("Pick", "Why"),
+    "returned": ("Lacks",),
 }
-FITS = {
-    "Answer": ["settled", "default"],
-    "Source": ["settled"],
-    "Pick": ["question"],
-    "Why": ["default", "question"],
-    "Missing": ["returned"],
-}
-KEY = "|".join(KEYS)
-RESULT_LINE = re.compile(rf"({KEY}):(?: (.*))?")
-LABELED = re.compile(r"[A-Za-z][A-Za-z ]{0,20}:")
-NEW_QUESTION = re.compile(r".*\S; blocks: \S.*")
-QUOTED = re.compile(r'"(.+)" in (.+):(\d+)')
-SOURCE = [QUOTED, re.compile(r".+:\d+"), re.compile(r"tool: \S.*")]
+FILE_SOURCE = re.compile(r'(?:"(?P<quote>.+)" in )?(?P<path>/.+):(?P<line>\d+)')
+TOOL_SOURCE = re.compile(r"tool: \S.*")
+BLANK = re.compile(r"<[^<>\s][^<>]*>|\[[^\[\]]+\]|_{3,}|\bTBD\b")
+NEW_QUESTION = re.compile(r".+; blocks: \S.*")
+
+type Broken = list[tuple[str, object]]
+type Parsed = list[tuple[str, str]]
 
 
-def parse(lines: list[str]) -> list[tuple[str, str] | None]:
-    """Read each line as a key and its value, None when it isn't a result line."""
-    parsed = []
-    for line in lines:
-        found = RESULT_LINE.fullmatch(line)
-        parsed.append((found.group(1), found.group(2) or "") if found else None)
-    return parsed
+def words(text: str) -> str:
+    """Give a text with its spaces made one."""
+    return " ".join(text.split())
 
 
-def candidates(name: str, inputs: dict[str, str]) -> list[Path]:
-    """List the places a quoted file may be: as named, in each work folder, or the words file."""
-    places = [Path(name)]
-    for work in inputs.get("work", "").split():
-        places += [Path(work) / name, Path(work)] if Path(work).is_dir() else [Path(work)]
-    if "words" in inputs:
-        places.append(Path(inputs["words"]))
-    return [place for place in places if place.is_file() and (place.name == Path(name).name)]
+def asked(output: list[str], asks: list[str]) -> Broken:
+    """Find what this skill never replies with: a `Q<n>:`, a `Missing:` of another input, or one beside a result."""
+    lines = [line for line in asks if not line.startswith("Missing: question:")]
+    lines += asks if output else []
+    lines += [line for line in output if line.startswith("Missing:")]
+    return [("lacks-not-missing", lines[0])] if lines else []
 
 
-def quoted(quote: str, name: str, number: int, inputs: dict[str, str]) -> bool:
-    """Tell whether the quote is on that line of that file."""
-    for place in candidates(name, inputs):
-        try:
-            lines = place.read_text(encoding="utf-8").splitlines()
-        except OSError, UnicodeDecodeError:
-            continue
-        if 0 < number <= len(lines) and quote in lines[number - 1]:
-            return True
-    return False
-
-
-Found = list[tuple[str, object]]
-Pairs = list[tuple[int, tuple[str, str]]]
-QUESTION_AT = 2
-
-
-def line_problems(lines: list[str], parsed: list[tuple[str, str] | None]) -> Found:
-    """Find each line that isn't a result line, or has no value."""
-    found: Found = []
-    for number, (line, pair) in enumerate(zip(lines, parsed, strict=True), 1):
-        if pair is None and LABELED.match(line):
-            found.append(("line-form", number))
-        elif pair is None:
-            found.append(("no-stray-lines", number))
-        elif not pair[1]:
-            found.append(("no-empty-value", number))
+def shape(output: list[str], parsed: Parsed) -> Broken:
+    """Find what is wrong with the lines as a whole: their keys, their order and their values."""
+    found: Broken = []
+    keys = [key for key, _ in parsed]
+    result = next((text for key, text in parsed if key == "Result"), "")
+    order = [KEYS.index(key) for key in keys]
+    if keys[:2] != ["Result", "Question"] or not output[0].startswith("Result:"):
+        found.append(("result-first", "reply"))
+    if len(parsed) < len(output) or order != sorted(order):
+        found.append(("lines-in-order", "reply"))
+    if result not in OWN:
+        found.append(("result-value", result or "reply"))
+    empty = [key for key, text in parsed if not text]
+    if empty:
+        found.append(("line-has-value", empty[0]))
+    twice = [key for key in ONCE if keys.count(key) > 1]
+    if twice:
+        found.append(("line-once", twice[0]))
     return found
 
 
-def order_problems(parsed: list[tuple[str, str] | None], pairs: Pairs) -> Found:
-    """Find a reply whose lines are out of order, or whose `Question:` isn't second."""
-    found: Found = []
-    order = [KEYS.index(key) for _, (key, _) in pairs]
-    if parsed[0] is None or parsed[0][0] != "Result" or order != sorted(order):
-        found.append(("lines-in-order", 1))
-    if len(parsed) < QUESTION_AT or parsed[1] is None or parsed[1][0] != "Question":
-        found.append(("question-second", QUESTION_AT))
+def own_lines(parsed: Parsed) -> Broken:
+    """Find the lines a result lacks of its own, and those it takes that aren't its own."""
+    keys = {key for key, _ in parsed}
+    result = next((text for key, text in parsed if key == "Result"), "")
+    if result not in OWN:
+        return []
+    lacking = [(f"{result}-lines", key) for key in OWN[result] if key not in keys]
+    foreign = [("own-lines", key) for key in OWN_KEYS if key in keys and key not in OWN[result]]
+    return lacking + foreign
+
+
+def quote_found(path: str, number: int, quote: str | None) -> bool:
+    """Tell whether a file can be read, has the line, and holds the quote on it."""
+    try:
+        lines = Path(path).read_text(encoding="utf-8").splitlines()
+    except OSError, UnicodeDecodeError:
+        return False
+    return 0 < number <= len(lines) and (quote is None or quote in lines[number - 1])
+
+
+def source(value: str) -> Broken:
+    """Find what is wrong with a `Source:` value: its form, then the file it names."""
+    found = FILE_SOURCE.fullmatch(value)
+    if found:
+        path, number, quote = found["path"], int(found["line"]), found["quote"]
+        return [] if quote_found(path, number, quote) else [("source-quote-found", path)]
+    return [] if TOOL_SOURCE.fullmatch(value) else [("source-form", value)]
+
+
+def values(parsed: Parsed, inputs: dict[str, str]) -> Broken:
+    """Find what is wrong with the values of the lines that have a form of their own."""
+    found: Broken = []
+    for key, text in parsed:
+        if key == "Question" and "question" in inputs and words(text) != words(inputs["question"]):
+            found.append(("question-as-given", "Question"))
+        if key == "Source" and text:
+            found.extend(source(text))
+        if key == "Pick" and BLANK.search(text):
+            found.append(("pick-complete", text))
+        if key == "New question" and text and not NEW_QUESTION.fullmatch(text):
+            found.append(("new-question-form", text))
     return found
 
 
-def result_problems(result: str, pairs: Pairs) -> Found:
-    """Find the lines a result lacks, and those that don't fit it."""
-    keys = [key for _, (key, _) in pairs if key != "New question"]
-    found: Found = [("once-each", key) for key in dict.fromkeys(keys) if keys.count(key) > 1]
-    if result in RESULTS:
-        found += [("result-lines-needed", f"{result} lacks {key}") for key in NEEDS[result] if key not in keys]
-        found += [("lines-fit-result", number) for number, (key, _) in pairs if key in FITS and result not in FITS[key]]
-    return found
-
-
-def value_problems(pairs: Pairs, inputs: dict[str, str]) -> Found:
-    """Find each value that isn't in its form, or isn't as given."""
-    found: Found = []
-    for number, (key, value) in pairs:
-        if value and key == "New question" and not NEW_QUESTION.fullmatch(value):
-            found.append(("new-question-form", number))
-        if value and key == "Source" and not any(form.fullmatch(value) for form in SOURCE):
-            found.append(("source-form", number))
-        if key == "Question" and "question" in inputs and value.split() != inputs["question"].split():
-            found.append(("question-as-given", number))
-        quote = QUOTED.fullmatch(value) if key == "Source" else None
-        has_files = "work" in inputs or "words" in inputs
-        if quote and has_files and not quoted(quote.group(1), quote.group(2), int(quote.group(3)), inputs):
-            found.append(("quote-in-file", number))
-    return found
-
-
-def broken(output: list[str], asks: list[str], inputs: dict[str, str]) -> Found:
+def broken(output: list[str], asks: list[str], inputs: dict[str, str]) -> Broken:
     """Find each rule the reply breaks: its id, and where."""
+    found = asked(output, asks)
     if not output:
-        return [] if asks else [("reply-exists", "the reply")]
-    lines = list(output)
-    missing = [ask for ask in asks if ask.startswith("Missing:")]
-    if missing:  # `Missing:` comes before the `New question:` lines
-        at = next((i for i, line in enumerate(lines) if line.startswith("New question:")), len(lines))
-        lines[at:at] = missing
-    parsed = parse(lines)
-    found = line_problems(lines, parsed)
-    pairs = [(number, pair) for number, pair in enumerate(parsed, 1) if pair]
-    results = [(number, value) for number, (key, value) in pairs if key == "Result"]
-    if not results:
-        return [*found, ("reply-has-result", "the reply")]
-    found += [("result-value", number) for number, value in results if value not in RESULTS]
-    found += order_problems(parsed, pairs)
-    found += result_problems(results[0][1], pairs)
-    return found + value_problems(pairs, inputs)
+        return found if asks else [("result-first", "reply")]
+    parsed = [(match[1], (match[2] or "").strip()) for line in output if (match := LINE.fullmatch(line))]
+    return [*found, *shape(output, parsed), *own_lines(parsed), *values(parsed, inputs)]
 
 
 if __name__ == "__main__":

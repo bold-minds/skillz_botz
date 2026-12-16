@@ -135,7 +135,7 @@
       "files": {
         "skill/skill.json": {"inputs": [], "steps": [{"type": "script", "cmd": "./many.sh", "fix": "work.md"}]},
         "skill/work.md": "Rule the rows.\n",
-        "many.sh": "#!/bin/sh\necho no price\necho no name\necho too long\ntest -e bin/claude.log && echo FAILS: 0 && exit\necho FAILS: 3\nexit 1\n"
+        "many.sh": "#!/bin/sh\necho no price\necho no name\necho too long\ntest -e bin/claude.log && echo FAILS: 0 && exit\necho FAILS: 12\nexit 1\n"
       },
       "given": [],
       "prints": [
@@ -143,7 +143,7 @@
         "  no price",
         "  no name",
         "  too long",
-        "  FAILS: 3",
+        "  FAILS: 12",
         "  fix: claude work.md: done, session s1; model m1, $0.250",
         "step 1 script: ./many.sh: success",
         "  no price",
@@ -153,7 +153,7 @@
         "call-skill: success"
       ],
       "prompts": [
-        ["new", "Rule the rows.\n\nInputs:\n- skill: <root>/skill\n\nMend ./many.sh:\nno price\nno name\nFAILS: 3"]
+        ["new", "Rule the rows.\n\nInputs:\n- skill: <root>/skill\n\nMend ./many.sh:\nno price\nno name\nFAILS: 12"]
       ]
     },
     "a script's question prints at the end, though what runs after it asks nothing": {

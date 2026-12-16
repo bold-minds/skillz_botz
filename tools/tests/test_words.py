@@ -4,13 +4,10 @@
 What a file holds, or what is printed, is a text as it is there; anything else there is written as `words` writes JSON.
 """
 
-import contextlib
 import errno
 import fcntl
-import io
 import json
 import os
-import shlex
 import tempfile
 import threading
 import unittest
@@ -20,6 +17,8 @@ from typing import Any
 from unittest import mock
 
 from tools import words
+from tools.tests import case_folder
+from tools.tests.case_folder import put, text, there
 
 CASES = json.loads(Path(__file__).with_name("words_cases.json").read_text(encoding="utf-8"))
 MENU, VERSION = CASES["menu"], CASES["version"]
@@ -27,32 +26,12 @@ NOON = datetime.fromisoformat("2027-01-05T12:00:00.000005-07:00")  # when every 
 APPROVE = "approve words.json --step write-menu --where chat --words go.txt --shown"
 
 
-def text(held: Any) -> str:  # ruff: ignore[any-type]: whatever JSON a case holds
-    """Give what a file holds: a text as it is, anything else as JSON."""
-    return held if isinstance(held, str) else json.dumps(held, indent=2, ensure_ascii=False) + "\n"
-
-
-def put(root: Path, files: dict[str, Any]) -> None:
-    """Write each file, with the folders it is in."""
-    for name, held in files.items():
-        (root / name).parent.mkdir(parents=True, exist_ok=True)
-        (root / name).write_bytes(text(held).encode(errors="surrogateescape"))  # "\udcff" is the byte ff
-
-
-def there(root: Path) -> dict[str, str]:
-    """Read every file in the folder, the hidden ones too."""
-    files = [path for path in root.rglob("*") if path.is_file()]
-    return {str(path.relative_to(root)): path.read_bytes().decode(errors="surrogateescape") for path in files}
-
-
 def run(root: Path, command: str, within: str = ".") -> tuple[int, str]:
     """Run main() in the folder, or one inside it, at noon; gives the exit code, and what it printed, less the root."""
-    printed = io.StringIO()
-    clock = mock.patch.object(words, "datetime")
-    with contextlib.chdir(root / within), contextlib.redirect_stdout(printed), clock as now:
+    with mock.patch.object(words, "datetime") as now:
         now.now.return_value.astimezone.return_value = NOON
-        code = words.main(shlex.split(command.replace("<root>", str(root))))
-    return code, printed.getvalue().replace(f"{root.resolve()}/", "")
+        code, printed = case_folder.run(words.main, root.resolve(), command, within)
+    return code, printed.replace("<root>/", "")
 
 
 class TestMain(unittest.TestCase):

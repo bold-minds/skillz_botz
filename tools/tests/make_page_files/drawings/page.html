@@ -1,0 +1,7 @@
+{% extends "skillz.html" %}
+{% from "parts.html" import drawing %}
+{% block title %}{{ name }}{% endblock %}
+{% block body %}
+{% for groups in days %}
+{{ drawing(drawings[loop.index0], '<b> & "c"', groups, 'Day') }}{% endfor %}
+{% endblock %}

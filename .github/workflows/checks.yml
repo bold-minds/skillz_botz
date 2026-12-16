@@ -1,16 +1,16 @@
-# The checks on every pull request, and on every push to main and rebuild: the same `task validate` a laptop runs, beside
+# The checks on every pull request, and on every push to main: the same `task validate` a laptop runs, beside
 # the plugin's own validation. Every action is pinned to a commit.
 name: checks
 
 "on":
   pull_request:
   push:
-    branches: [main, rebuild]
+    branches: [main]
 
 permissions:
   contents: read
 
-# A newer run on the same pull request cancels the older one; every push to main or rebuild runs to its verdict.
+# A newer run on the same pull request cancels the older one; every push to main runs to its verdict.
 concurrency:
   group: checks-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

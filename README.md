@@ -1,6 +1,16 @@
 # skillz
 
-Skills for writing skills.
+Skills for writing skills that check their own work, and the pieces any workflow of skills shares:
+
+- `write-skill` writes a skill from the owner's words, or rewrites an old one from itself.
+- `settle-question` settles a question before it reaches the owner, or hands it back with one pick.
+- `review-page` shows the owner what a skill made, and keeps what they decide, in their exact words.
+- `sort-words` sorts all the owner said into what stands now.
+- `make-page` makes the page the owner reads, and the form where they answer questions.
+- `words` keeps the owner's words and approvals, and knows whether an approval still stands.
+- `skill_check` is the library every written skill's check runs on.
+
+Each is used by hand, one at a time, as the sections below say.
 
 ## How a skill is built here
 
@@ -145,3 +155,5 @@ CI also runs `claude plugin validate --strict .`.
 claude plugin marketplace add bold-minds/skillz_botz
 claude plugin install skillz@skillz
 ```
+
+The skills' checks and `words` run with [uv](https://docs.astral.sh/uv/), which fetches the Python and packages they pin the first time each runs.

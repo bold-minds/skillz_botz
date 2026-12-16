@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 2.0.0 - 2026-12-16
+
+skillz is written anew. A skill is written from the owner's words, checks its own work, and keeps what the owner says about it.
 
 - `/write-skill out=<folder> [sources=<folder>]` writes a skill from the owner's words, or rewrites an old one from itself, with or without words to change it. The words go in any `.md` or `.txt` file of the working folder, `<plugin>/.sources/<name>` unless `sources` names another.
 - Every sentence, and every rule an old script enforces, is ruled teach, check or drop. A dropped one is listed in `dropped.md` with its reason and a pick, and an old rule about the steps Claude took is always dropped.

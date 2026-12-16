@@ -4,9 +4,9 @@
     {"name": "sources", "must": "the working folder, with the owner's words in any .md or .txt file; it may be empty when out holds a skill", "default": "{out.parent.parent}/.sources/{out.name}"}
   ],
   "steps": [
-    {"type": "script", "cmd": "{skill}/../../tools/list_rules.py {sources} {out}"},
+    {"type": "script", "cmd": "{skill}/scripts/list_rules.py {sources} {out}"},
     {"type": "script", "cmd": "{skill}/scripts/check_scripts.py {sources}", "fix": "work-scripts.md", "retry": 2},
-    {"type": "script", "cmd": "{skill}/../../tools/list_rules.py {sources} {out}"},
+    {"type": "script", "cmd": "{skill}/scripts/list_rules.py {sources} {out}"},
     {"type": "claude", "cmd": "work-sort.md"},
     {"type": "script", "cmd": "{skill}/scripts/check_sort.py {sources}", "fix": "work-sort.md", "retry": 2},
     {"type": "claude", "cmd": "work-compare.md"},

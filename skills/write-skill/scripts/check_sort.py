@@ -14,7 +14,7 @@ Usage (the first line runs it through uv, which fetches the pinned Python and pa
                                                each old file that is kept, nothing for a dropped row, and
                                                SKILL.md's frontmatter, hook, title and sections
 
-<sources>/sentences.json holds the rows, as tools/list_rules.py listed them, and <sources>/rulings.json a ruling for
+<sources>/sentences.json holds the rows, as list_rules.py listed them, and <sources>/rulings.json a ruling for
 each row's id and, under `settings`, the skill's model and effort; <out> is the skill's folder, in its plugin. Prints
 a line per broken rule, `<rule> <where>: <what the rule says>. Fix: <its fix>`, both from rules.json. With none
 broken, writes every dropped row to <sources>/dropped.md, with its question, under the reason it was dropped for, and
@@ -32,12 +32,9 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import list_rules
 import yaml
 from markdown_it import MarkdownIt
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[3]))  # the plugin's root, where tools/ is
-
-from tools import list_rules
 
 RULES = {
     rule["id"]: rule

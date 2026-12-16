@@ -21,8 +21,8 @@ Keep the working folder, one for each skill: it is what makes rulings stand on t
 
 `tools/call_skill.py` runs the steps of `skills/write-skill/skill.json` in order, printing each line as it happens. Scripts decide what is done; Claude does only the five judgment steps. What a check prints goes back to Claude to fix, the first hundred lines at a time, for as long as fewer rules are broken each time, so a long skill comes through whole.
 
-1. `tools/list_rules.py` copies the old skill, and lists every sentence of the owner's words and the old skill as a row, and every other file of the old skill too. It leaves out the old skill's `tests/` and Python's own files, and says how many. It also lists each part of the old skill's scripts: every function, and what is outside them.
-2. `scripts/check_scripts.py` fails a part with no rule, and no reason for having none. Claude reads the scripts and writes each rule they enforce, and whether it is about the output, the inputs or the steps Claude took (`work-scripts.md`). `tools/list_rules.py` then gives each rule a row.
+1. `scripts/list_rules.py` copies the old skill, and lists every sentence of the owner's words and the old skill as a row, and every other file of the old skill too. It leaves out the old skill's `tests/` and Python's own files, and says how many. It also lists each part of the old skill's scripts: every function, and what is outside them.
+2. `scripts/check_scripts.py` fails a part with no rule, and no reason for having none. Claude reads the scripts and writes each rule they enforce, and whether it is about the output, the inputs or the steps Claude took (`work-scripts.md`). `scripts/list_rules.py` then gives each rule a row.
 3. Claude rules each row with no ruling `teach`, `check` or `drop`, and a rule about the steps Claude took is always dropped (`work-sort.md`). A dropped row gets a reason, and a question with a pick. A kept row gets a question only when an action in it was left out. Claude also settles the skill's model and effort, and asks when no words give them.
 4. `scripts/check_sort.py` fails a row with no ruling, a drop with no reason or question, a kept rule about the steps, or no model and effort. Claude fixes what it prints.
 5. A fresh Claude compares the kept rows with each other (`work-compare.md`). Rows that say the same thing are to be said once, and `dropped.md` lists them, with the line that says them. Of two rows that contradict each other one is kept, with a question; the owner's always wins. A later run compares only what is new. `scripts/check_sort.py` runs again.
@@ -33,7 +33,7 @@ Keep the working folder, one for each skill: it is what makes rulings stand on t
 
 The run says how many rows were dropped and where they are listed, and ends with the other questions, then `call-skill: success` or the step it failed at. To overturn a ruling, change it in `rulings.json`, or say so in the owner's words, and run again. A sentence taken out of the owner's words is taken out of the skill too: its row stays, dropped, until the skill no longer says it.
 
-Each script's first lines say what it does and how to run it. The settings are in `tools/config/`: the runner's model, the shape of a `skill.json`, the old skill's files the listing skips, and the abbreviations that don't end a sentence. write-skill's own `SKILL.md` is one step that calls the runner.
+Each script's first lines say what it does and how to run it. The runner's settings are in `tools/config/`: its model, and the shape of a `skill.json`. write-skill's are in its `sort.json`: the old skill's files the listing skips, and the abbreviations that don't end a sentence. write-skill's own `SKILL.md` is one step that calls the runner.
 
 ## skill_check
 

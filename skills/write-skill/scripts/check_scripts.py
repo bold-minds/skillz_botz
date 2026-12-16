@@ -9,7 +9,7 @@
 Usage (the first line runs it through uv, which fetches the pinned Python and packages):
     check_scripts.py <sources>
 
-<sources>/old-units.json holds the parts, as tools/list_rules.py listed them, and <sources>/old-rules.json the rules.
+<sources>/old-units.json holds the parts, as list_rules.py listed them, and <sources>/old-rules.json the rules.
 Prints a line per broken rule, `<rule> <where>: <what the rule says>. Fix: <its fix>`, both from rules.json, then
 `FAILS: <n>`, unless the rules can't be read. Exits 0 at `FAILS: 0`, else 1.
 """

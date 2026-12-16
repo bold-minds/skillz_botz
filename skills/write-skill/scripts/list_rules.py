@@ -15,12 +15,12 @@ copies it to <sources>/old, and every run lists the old skill from there. In <pl
 a .gitignore that keeps it out of git, before anything else is done.
 
 Writes <sources>/sentences.json, a list of rows `{"id", "source", "text"}`, and prints the count. A row's source is
-its file, an old skill's after `old:`. The old skill's files that config/sort.json skips are left out, and counted.
+its file, an old skill's after `old:`. The old skill's files that sort.json skips are left out, and counted.
 
 A file of the owner's words, or a .md file of the old skill, gives a row for each sentence of its prose and of its
 frontmatter's lines, for each `#` heading and code block as written, and for each other line that holds a letter or a
 digit, such as a table's. A sentence ends at a word that ends in `.`, `!` or `?`, unless the word is one of
-config/sort.json's abbreviations. The frontmatter's `hooks:` give no row: every skill gets its hook anew.
+sort.json's abbreviations. The frontmatter's `hooks:` give no row: every skill gets its hook anew.
 
 Any other file of the old skill gives one row, naming it. A script, which is a .py file, one that starts `#!`, or any
 other file in `scripts/`, also gives a row for each of its rules in <sources>/old-rules.json, which work-scripts.md has
@@ -50,9 +50,7 @@ from typing import Any
 
 from markdown_it import MarkdownIt
 
-CONFIG: dict[str, Any] = json.loads(
-    (Path(__file__).resolve().parent / "config" / "sort.json").read_text(encoding="utf-8")
-)
+CONFIG: dict[str, Any] = json.loads((Path(__file__).resolve().parents[1] / "sort.json").read_text(encoding="utf-8"))
 # what the runs leave in the working folder, beside the owner's words
 SENTENCES, RULINGS, UNITS, OLD_RULES, DROPPED, OLD = OURS = (
     "sentences.json",

@@ -1,14 +1,17 @@
 # Copyright 2026 Bold Minds
-"""Unit tests for tools/list_rules.py: each case's files in a fresh folder, then all main() prints and writes."""
+"""Unit tests for scripts/list_rules.py: each case's files in a fresh folder, then all main() prints and writes."""
 
 import contextlib
 import io
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-from tools import list_rules
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+import list_rules
 
 JOB = "sources/job.md"
 PLUGIN = {"made/.claude-plugin/plugin.json": '{"name": "made"}'}

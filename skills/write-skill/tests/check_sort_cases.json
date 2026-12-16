@@ -370,7 +370,10 @@
         "broken": "W10 <root>/made/skills/name-branch/SKILL.md"
       },
       "there is no hook": {"SKILL.md": "no-hook.md", "broken": "W11 <root>/made/skills/name-branch/SKILL.md"},
-      "there is a second hook": {"SKILL.md": "two-hooks.md", "broken": "W11 <root>/made/skills/name-branch/SKILL.md"},
+      "there is a second hook": {
+        "edits": [["SKILL.md", "          once: true\n", "          once: true\n  PreToolUse: []\n"]],
+        "broken": "W11 <root>/made/skills/name-branch/SKILL.md"
+      },
       "a skill with a hook says its caller waits": {
         "edits": [["SKILL.md", "effort: low", "effort: low\nbackground: false"]],
         "broken": "W11 <root>/made/skills/name-branch/SKILL.md"
@@ -384,7 +387,7 @@
         "broken": "W11 <root>/made/skills/name-branch/SKILL.md"
       },
       "a skill that runs apart has a hook": {
-        "SKILL.md": "runs-apart-with-hook.md",
+        "edits": [["SKILL.md", "effort: low", "effort: low\ncontext: fork\nbackground: false"]],
         "broken": "W11 <root>/made/skills/name-branch/SKILL.md"
       },
       "a skill that runs apart doesn't say its caller waits": {

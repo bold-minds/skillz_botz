@@ -52,9 +52,9 @@ class Case:
 
     `inputs` are the inputs given. `files` are what each file holds, by its path in the folder: its text, or anything
     else but null, written as JSON. In a text, "\udcff" is a byte that isn't text, and one that starts with `#!` can be
-    run, so it can stand in for a command. `breaks` are the rules the reply breaks, in the order the check finds them: each
-    one's id, and where. `env` sets environment variables: `{"PATH": ""}` is a machine without the linter the check
-    runs, and `{"PATH": "<root>/bin:/usr/bin:/bin"}` one where the case's own `bin/` comes first.
+    run, so it can stand in for a command. `breaks` are the rules the reply breaks, in the order the check finds them:
+    each one's id, and where. `env` sets environment variables: `{"PATH": ""}` is a machine without the linter the
+    check runs, and `{"PATH": "<root>/bin:/usr/bin:/bin"}` one where the case's own `bin/` comes first.
     """
 
     reply: str

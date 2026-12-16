@@ -1,0 +1,115 @@
+{#
+  The page of questions: a card for each, with its pick to agree or disagree with, and notes either way. Its data is the
+  open-<output>.json that a skill leaves beside its output.
+
+  Each choice saves by itself, in the store of the page (claude.ai's `db`) at answers/<made-from>, as
+  {"Q1": {"agree": true, "notes": ""}}: agree once a button is pressed, and null when it is pressed again; notes once some
+  are written. The browser keeps what the store doesn't have: all of it when there is no store.
+#}
+{% extends "skillz.html" %}
+{% from "parts.html" import card %}
+{% block title %}Questions on {{ title }}{% endblock %}
+{% block body %}
+<p class="lede">Agree with the pick or not, and add notes if you want to. It all saves by itself.</p>
+{% for q in questions %}
+{% call card(q.id ~ ": " ~ q.question, q.id) %}
+<p class="pick">Pick: {{ q.pick }}</p>
+<p class="sub">{{ q.why }}</p>
+<div class="acts">
+<button type="button" class="agree" aria-pressed="false">Agree</button>
+<button type="button" class="disagree" aria-pressed="false">Disagree</button>
+</div>
+<label>Notes, if you want<textarea class="notes" rows="1"></textarea></label>
+{% endcall %}
+{% endfor %}
+<div class="bar"><div><p id="count"></p><p id="saved" role="status"></p></div></div>
+<script>
+{
+const KEY = "answers/" + document.querySelector("meta[name=made-from]").content;
+const SAVED = "Saved. Claude reads your answers from here.";
+const UNSAVED = "Kept in this browser only: not saved for Claude.";
+const cards = [...document.querySelectorAll(".card")];
+const fields = (card) => ["agree", "disagree", "notes"].map((name) => card.querySelector("." + name));
+const say = (words) => { document.getElementById("saved").textContent = words; };
+const unsent = {};  // what was given and the store doesn't have yet, by question
+let store = null;  // the page's document in claude.ai's db, once it has been read
+let sending = false;
+
+// what the browser keeps of a question, for all its tabs; some browsers refuse
+function browser(act, id, value) {
+  try { return localStorage[act](`${KEY}/${id}`, value); } catch { return null; }
+}
+
+function show(card, given) {
+  const [agree, disagree, notes] = fields(card);
+  if ("agree" in given) {
+    agree.ariaPressed = given.agree === true;
+    disagree.ariaPressed = given.agree === false;
+  }
+  if ("notes" in given && notes.value !== given.notes) notes.value = given.notes;
+  const done = cards.filter((each) => each.querySelector("[aria-pressed=true]")).length;
+  document.getElementById("count").textContent = `${done} of ${cards.length} answered`;
+}
+
+function give(card, given) {
+  unsent[card.id] = {...JSON.parse(browser("getItem", card.id)), ...unsent[card.id], ...given};
+  browser("setItem", card.id, JSON.stringify(unsent[card.id]));
+  show(card, given);
+  send();
+}
+
+// only what was given is sent, so nothing given on another device is undone; the first one makes the document
+async function write(given) {
+  try { await store.update(given); } catch (error) {
+    if (error.code !== "invalid_argument") throw error;
+    await store.set(given);
+  }
+}
+
+// one write at a time, each a moment after the last, until the store has it all
+async function send() {
+  if (!store || sending) return;
+  sending = true;
+  say("Saving…");
+  try {
+    while (Object.keys(unsent).length) {
+      await new Promise((done) => setTimeout(done, 600));
+      const sent = {...unsent};
+      await write(sent);
+      for (const id in sent) if (unsent[id] === sent[id]) {
+        delete unsent[id];
+        browser("removeItem", id);
+      }
+    }
+    say(SAVED);
+  } catch (error) {
+    say(UNSAVED);
+    if (error.code === "unavailable") setTimeout(send, 10_000);
+  }
+  sending = false;
+}
+
+// what the store never got stands over what it has
+async function restore() {
+  const db = await window.claude?.use?.("db");
+  if (!db) return;
+  const doc = db.doc(KEY), snap = await doc.get(), saved = snap.exists ? snap.data() : {};
+  for (const card of cards) show(card, {...saved[card.id], ...unsent[card.id]});
+  store = doc;
+  send();
+}
+
+for (const card of cards) {
+  const [agree, disagree, notes] = fields(card);
+  for (const [button, choice] of [[agree, true], [disagree, false]])
+    button.addEventListener("click", () => give(card, {agree: button.ariaPressed === "true" ? null : choice}));
+  notes.addEventListener("input", () => give(card, {notes: notes.value}));
+  const kept = JSON.parse(browser("getItem", card.id));
+  if (kept) unsent[card.id] = kept;
+  show(card, kept ?? {});
+}
+say(UNSAVED);
+restore().catch(() => say(UNSAVED));
+}
+</script>
+{% endblock %}

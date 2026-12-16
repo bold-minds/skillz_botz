@@ -1,0 +1,97 @@
+{#
+  What a page is made of: `{% from "parts.html" import card, facts, table, steps, code, quote, drawing %}`.
+
+  All data is escaped; only drawing lets markup through. A list with nothing in it shows as "None."
+#}
+
+{#
+  A box with a heading that links to itself. Its body is what the call wraps: {% call card(title, id) %}...{% endcall %}.
+  When the card is for a group of the page's drawings, place gives it that group's colour: 1 for the first.
+#}
+{% macro card(title, id, place=0) %}
+<section class="card{{ ' c%d' % place if place }}" id="{{ id }}">
+<h3><a href="#{{ id }}">{{ title }}</a></h3>
+{{ caller() }}
+</section>
+{% endmacro %}
+
+{# Short label and value lines. pairs: [[label, value], ...] #}
+{% macro facts(pairs) %}
+{% if pairs %}
+<dl class="facts">
+{% for label, value in pairs %}
+<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
+{% endfor %}
+</dl>
+{% else %}
+<p class="none">None.</p>
+{% endif %}
+{% endmacro %}
+
+{# A table; on a phone each row stacks, each value under its head. rows: a list of cells for each, in the heads' order #}
+{% macro table(heads, rows) %}
+{% if rows %}
+<table>
+<thead><tr>{% for head in heads %}<th scope="col">{{ head }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for row in rows %}
+<tr>{% for cell in row %}<td data-head="{{ heads[loop.index0] }}"><div>{{ cell }}</div></td>{% endfor %}</tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<p class="none">None.</p>
+{% endif %}
+{% endmacro %}
+
+{# A numbered list that links to cards. items: [{"title": ..., "id": ...}, ...], the title and id their cards have #}
+{% macro steps(items) %}
+{% if items %}
+<ol class="steps">
+{% for item in items %}
+<li><a href="#{{ item.id }}">{{ item.title }}</a></li>
+{% endfor %}
+</ol>
+{% else %}
+<p class="none">None.</p>
+{% endif %}
+{% endmacro %}
+
+{# An example, laid out as written, under what kind it is: a language, or a file's name #}
+{% macro code(text, kind) %}
+<figure class="code"><figcaption>{{ kind }}</figcaption><pre><code>{{ text }}</code></pre></figure>
+{% endmacro %}
+
+{# The owner's words, as they said them, and where they said them #}
+{% macro quote(words, where) %}
+<figure class="quote">
+<blockquote>{{ words }}</blockquote>
+<figcaption>The owner&rsquo;s words, {{ where }}</figcaption>
+</figure>
+{% endmacro %}
+
+{#
+  An SVG, no wider than the page, in the page's own colours and type. On a phone it shrinks to about 320 wide, its text
+  too, so draw it tall, not wide. It holds only shapes, text and arrows, with no style and no class: make-page names
+  anything else it finds.
+
+  A box that can be coloured is a <g data-part="<name>"> holding a shape. groups: {"<group>": ["<part>", ...], ...},
+  only parts this drawing has. A group's colour comes from its place, so give each drawing of a page every group, in the
+  same order, with no parts where it has none. There are eight colours; a part of a later group, or of none, stays plain.
+  key says what the colours mean, before the groups that have a part here. With no groups, {}, there is no key.
+#}
+{% macro drawing(svg, caption, groups, key) %}
+<figure class="drawing">
+{{ svg | paint(groups, caption) }}
+<figcaption>{{ caption }}</figcaption>
+{% if groups %}
+<ul class="key"><li>{{ key }}</li>
+{% for group, names in groups.items() %}
+{% if names %}
+<li class="c{{ loop.index }}">{{ group }}</li>
+{% endif %}
+{% endfor %}
+</ul>
+{% endif %}
+</figure>
+{% endmacro %}

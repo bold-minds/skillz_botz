@@ -455,6 +455,7 @@ class TestMain(unittest.TestCase):
             (Path(folder) / "menu" / "all").symlink_to("../kitchen")
             (Path(folder) / "menu" / "tea").symlink_to("../kitchen/tea.txt")
             (Path(folder) / "menu" / "up").symlink_to("..")
+            (Path(folder) / "kitchen" / "again").symlink_to(".")
             self.approve_then(Path(folder), Since({"kitchen/tea.txt": "Cold"}))
 
             # Act

@@ -149,7 +149,9 @@ def places(words: Path, paths: list[Path]) -> str:
 
 def covered(words: Path, path: Path) -> list[Path]:
     """Find each file at a path that a version covers; none when nothing is there."""
-    if path in {words, versions(words)} or path.resolve() in path.parents:  # a link back up would never end
+    if path in {words, versions(words)}:
+        return []
+    if path.resolve() in {each.resolve() for each in path.parents}:  # a link back up, which would never end
         return []
     if path.is_dir():
         return [file for each in path.iterdir() if not each.name.startswith(".") for file in covered(words, each)]

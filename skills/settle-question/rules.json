@@ -1,0 +1,77 @@
+[
+  {
+    "id": "reply-exists",
+    "rule": "the reply has a line",
+    "fix": "write the reply's lines, then check again"
+  },
+  {
+    "id": "reply-has-result",
+    "rule": "the reply has a line that starts with `Result:`",
+    "fix": "start the first line with `Result:`"
+  },
+  {
+    "id": "result-value",
+    "rule": "the `Result:` value is one of settled, default, question, returned",
+    "fix": "set the `Result:` value to one of the four"
+  },
+  {
+    "id": "question-second",
+    "rule": "`Question:` is the second line, right after `Result:`",
+    "fix": "put the `Question:` line right after the `Result:` line"
+  },
+  {
+    "id": "lines-in-order",
+    "rule": "the reply is only its result lines, `Result:` first, then in the order Result, Question, Answer, Source, Pick, Why, Missing, New question",
+    "fix": "put the first line as `Result:` and the rest in that order"
+  },
+  {
+    "id": "line-form",
+    "rule": "a result line has the form `<Key>: <value>`, the key one of Result, Question, Answer, Source, Pick, Why, Missing, New question, with the colon and a space right after it",
+    "fix": "write each line as `<Key>: <value>` with one of those keys; take out a line with another key, such as `Would answer:`"
+  },
+  {
+    "id": "no-stray-lines",
+    "rule": "every line of the reply is a result line, none a code fence or other words",
+    "fix": "take out each line that isn't a result line, a code fence included"
+  },
+  {
+    "id": "once-each",
+    "rule": "each key is given at most once, `New question:` as often as it needs",
+    "fix": "keep one line for each key, and only `New question:` more than once"
+  },
+  {
+    "id": "result-lines-needed",
+    "rule": "each result has its lines: settled has Answer and Source, default has Answer and Why, question has Pick and Why, returned has Missing",
+    "fix": "add the lines its result needs"
+  },
+  {
+    "id": "lines-fit-result",
+    "rule": "a result has only the lines that fit it: Answer in settled or default, Source in settled, Pick in question, Why in default or question, Missing in returned",
+    "fix": "take out each line the result doesn't take"
+  },
+  {
+    "id": "no-empty-value",
+    "rule": "no result line has an empty value",
+    "fix": "give each line its value, or take the line out"
+  },
+  {
+    "id": "new-question-form",
+    "rule": "a `New question:` value has the form `<what>; blocks: <what>`",
+    "fix": "write it as `<what must be chosen>; blocks: <what the work can't do until it is>`"
+  },
+  {
+    "id": "source-form",
+    "rule": "a `Source:` value is `\"<quote>\" in <file>:<line>`, `<file>:<line>` or `tool: <name>`",
+    "fix": "write the `Source:` value in one of those forms"
+  },
+  {
+    "id": "question-as-given",
+    "rule": "the `Question:` value is the `question` input as given",
+    "fix": "copy the `question` input into the `Question:` line unchanged, on one line"
+  },
+  {
+    "id": "quote-in-file",
+    "rule": "a quote in `Source:` is in that file, on that line",
+    "fix": "quote the words that are on that line of that file, or name another source"
+  }
+]

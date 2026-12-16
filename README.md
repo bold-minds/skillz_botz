@@ -40,6 +40,17 @@ To change the skill, change the owner's words and run again. A change made by ha
 
 Each script's first lines say what it does and how to run it. The runner's settings are in `tools/config/`: its model, and the shape of a `skill.json`. write-skill's are in its `sort.json`: the old skill's files the listing skips, and the abbreviations that don't end a sentence. write-skill's own `SKILL.md` is one step that calls the runner.
 
+## settle-question
+
+`/settle-question question=<...> work=<files> words=<file>` tries to settle one question before it reaches the owner. It only reads: the owner's words first, then the work, other files and the installed tools. It replies in one of four ways:
+
+- `settled`: the answer, and the line, file or tool it comes from.
+- `default`: an answer to take, when nothing settles it and it is easy to undo.
+- `question`: one pick for the owner, when nothing settles it and it would cost more than an hour to change later or somebody outside would see it, and always for what only the owner can say.
+- `returned`: what the question lacks.
+
+Another choice it runs into comes back as a `New question:` line, never answered. The skills that write-skill writes run it on each question they would ask.
+
 ## skill_check
 
 `skill_check/` is the Python library every written skill's check runs on. It holds what is the same in every skill: reading the reply, the inputs and the hook, printing what broke, and running the check's unit tests. What is about one skill's output, its rules and its examples, stays in the skill.

@@ -92,6 +92,16 @@ A skill brings only its template, in [Jinja2](https://jinja.palletsprojects.com/
 - Keep `<words.json>.versions/` beside `words.json`: it holds each approved file's hash, which is how `approved` names what changed.
 - Every command exits 0 when it did it or it is so, 1 with one line that says why not, and 2 with its usage when it is typed wrong.
 
+## review-page
+
+`/review-page page=<files> words=<words.json> step=<step> [approve=<files>] [questions=<open-<output>.json>]` shows the owner what a skill made and brings back what they said. It puts each page up as a private artifact on claude.ai, gives the links, and waits. When the owner says they have finished, it keeps every comment, answer and approval with `words`, and ends with whether the approval stands.
+
+- `page` is what `make-page` made, or a `whiteboard.json`, which becomes a private whiteboard. `questions` is what a skill left when it asked something.
+- When a comment could mean two things, or a Disagree doesn't say what instead, it asks. A question left unanswered is reported as open, never as agreed.
+- An approval of files that changed since they were shown isn't kept: `Not approved: changed since shown`.
+- Beside `words.json`, `pages.json` holds where each step's pages are and each version that was shown, and `pages/` what came back each time.
+- It needs a session with tools for artifacts. In any other it gives the file's path and takes the comments in chat.
+
 ## skill_check
 
 `skill_check/` is the Python library every written skill's check runs on. It holds what is the same in every skill: reading the reply, the inputs and the hook, printing what broke, and running the check's unit tests. What is about one skill's output, its rules and its examples, stays in the skill. The tests of `scripts/check_<output>.py` are cases in the skill's `tests/check_<output>.json`, and `python -m skill_check.testing <the check>` runs them; `skill_check/src/skill_check/testing.py` says what a case holds.

@@ -9,6 +9,12 @@
       "only that seen is missing": {"reply": "Missing: seen: a path"},
       "only that task is missing": {"reply": "Missing: task: a title"},
       "the word": {"reply": "good"},
+      "a file that holds JSON": {"reply": "[\"é\"]", "inputs": {"seen": "<root>/a.json"}, "files": {"a.json": ["é"]}, "env": {"WORD": "[\"é\"]"}},
+      "a command that stands in": {
+        "reply": "said",
+        "files": {"bin/say": "#!/bin/sh\necho said\n"},
+        "env": {"SAY": "say", "PATH": "<root>/bin:/usr/bin:/bin"}
+      },
       "the folder in every text": {"reply": "<root>", "inputs": {"seen": "<root>/in/a.md"}, "files": {"in/a.md": "<root>"}, "env": {"WORD": "<root>"}}
     },
     "fails": {

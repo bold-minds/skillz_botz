@@ -47,14 +47,16 @@ MAY = {"inputs", "files", "env"}  # and what it may
 class Case:
     r"""A reply, and what stands around it. In every text, `<root>` is the folder the case's files are in.
 
-    `inputs` are the inputs given. `files` are each file's text, by its path in the folder; in a file, "\udcff" is a
-    byte that isn't text. `breaks` are the rules the reply breaks, in the order the check finds them: each one's id, and
-    where. `env` sets environment variables: `{"PATH": ""}` is a machine without the linter the check runs.
+    `inputs` are the inputs given. `files` are what each file holds, by its path in the folder: its text, or anything
+    else, written as JSON. In a text, "\udcff" is a byte that isn't text, and one that starts with `#!` can be run, so
+    it can stand in for a command. `breaks` are the rules the reply breaks, in the order the check finds them: each
+    one's id, and where. `env` sets environment variables: `{"PATH": ""}` is a machine without the linter the check
+    runs, and `{"PATH": "<root>/bin:/usr/bin:/bin"}` one where the case's own `bin/` comes first.
     """
 
     reply: str
     inputs: dict[str, str] = field(default_factory=dict)
-    files: dict[str, str] = field(default_factory=dict)
+    files: dict[str, object] = field(default_factory=dict)
     breaks: list[list[str]] = field(default_factory=list)
     env: dict[str, str] = field(default_factory=dict)
 
@@ -84,9 +86,11 @@ class CheckTests(unittest.TestCase):
 
     def run_check(self, case: Case, root: Path, *, hook: bool = False) -> tuple[object, str, str]:
         """Write a case's files and run the check on its reply; gives the exit code and what each stream got."""
-        for name, text in case.files.items():
+        for name, held in case.files.items():
+            text = held if isinstance(held, str) else json.dumps(held, ensure_ascii=False)
             (root / name).parent.mkdir(parents=True, exist_ok=True)
             (root / name).write_text(text.replace("<root>", str(root)), encoding="utf-8", errors="surrogateescape")
+            (root / name).chmod(0o755 if text.startswith("#!") else 0o644)
         reply = case.reply.replace("<root>", str(root))
         out, err, code = io.StringIO(), io.StringIO(), None
         with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".txt") as file:

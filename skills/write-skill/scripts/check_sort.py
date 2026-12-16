@@ -32,18 +32,14 @@ import sys
 from pathlib import Path
 from typing import Any
 
-import list_rules
 import yaml
 from markdown_it import MarkdownIt
+from report import fail, load, report
+from rulings import places, still_said
 
-RULES = {
-    rule["id"]: rule
-    for rule in json.loads((Path(__file__).resolve().parents[1] / "rules.json").read_text(encoding="utf-8"))
-}
 KEPT = ("teach", "check")
 GOES_TO = (*KEPT, "drop")
 OLD_RULE = "another old rule says otherwise"  # a reason to drop a row, as work-compare.md words it
-UNREAD = ("S1 ", "W1 ", "T1 ", "T2 ")  # how a line starts for a file that isn't there or can't be read
 QUESTION = re.compile(r".+ Pick: \S.*")  # as tools/call_skill.py reads a question; one line, `.` stops at its end
 MARKDOWN = MarkdownIt("commonmark")
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---(?:\n|\Z)", re.DOTALL)
@@ -54,30 +50,6 @@ INPUTS = ["Input", "What it must hold"]  # the heads of the table under `## In`
 STEP = re.compile(r"\d+\. ")
 # the library every skill's check runs on, at its pinned version, as a check's header names it
 LIBRARY = json.loads((Path(__file__).resolve().parents[1] / "library.json").read_text(encoding="utf-8"))["skill_check"]
-
-
-def fail(rule: str, where: object) -> str:
-    """Write a broken rule's line: its id, where it broke, what it says and its fix."""
-    return f"{rule} {where}: {RULES[rule]['rule']}. Fix: {RULES[rule]['fix']}"
-
-
-def report(fails: list[str], told: list[str] | None = None, count: int | None = None) -> int:
-    """Print the broken rules' lines, or with none what there is to tell, then the count; gives the exit code.
-
-    The count is the lines', unless another is given. There is none when a file can't be read, since that hides how
-    much is broken: call_skill.py would take a 1 for progress, and the next count for a setback.
-    """
-    ends = [] if any(line.startswith(UNREAD) for line in fails) else [f"FAILS: {count or len(fails)}"]
-    sys.stdout.write("".join(f"{line}\n" for line in [*(fails or told or []), *ends]))
-    return int(bool(fails))
-
-
-def load(path: Path) -> Any:  # ruff: ignore[any-type]: whatever JSON the file holds
-    """Read a JSON file; None when it can't be read."""
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except OSError, ValueError:
-        return None
 
 
 def lines_of(path: Path) -> set[str] | None:
@@ -188,10 +160,10 @@ def paired(ruled: list[tuple[dict[str, str], dict[str, Any]]]) -> tuple[list[str
     Gives a line per row that names none it can share with, then per row said in another place than the one it names.
     A row the skill says and one its check holds are never in one place.
     """
-    rulings = {row["id"]: ruling for row, ruling in ruled if ruling.get("goes_to") in KEPT}
+    kept = {row["id"]: ruling for row, ruling in ruled if ruling.get("goes_to") in KEPT}
     loose, apart = [], []
-    for row, ruling in ((row, rulings[row["id"]]) for row, _ in ruled if "same_as" in rulings.get(row["id"], {})):
-        other = rulings.get(str(ruling["same_as"]), ruling)
+    for row, ruling in ((row, ruling) for row, ruling in ruled if row["id"] in kept and "same_as" in ruling):
+        other = kept.get(str(ruling["same_as"]), ruling)
         if "same_as" in other:
             loose.append(fail("S8", named(row)))
         elif ruling["goes_to"] == other["goes_to"] and place(ruling) != place(other):
@@ -202,7 +174,7 @@ def paired(ruled: list[tuple[dict[str, str], dict[str, Any]]]) -> tuple[list[str
 def place(ruling: dict[str, Any]) -> set[tuple[str, str]]:
     """Give where the skill says a kept row: its file and the line there, or its rule when it is checked."""
     names = ("rule",) if ruling["goes_to"] == "check" else ("file", "line")
-    return list_rules.places({name: ruling[name] for name in names if name in ruling})
+    return places({name: ruling[name] for name in names if name in ruling})
 
 
 def asks(ruling: dict[str, Any], *, needed: bool = False) -> bool:
@@ -218,26 +190,24 @@ def named(row: dict[str, str]) -> str:
     return f"{row['id']} {json.dumps(row['text'], ensure_ascii=False)}"
 
 
-def is_same(old: Path, new: Path) -> bool:
-    """Tell whether two files are there and hold the same."""
-    return old.is_file() and new.is_file() and filecmp.cmp(old, new, shallow=False)
+def rules_of(out: Path) -> dict[str, str]:
+    """Read the written skill's rules, each one's wording by its id; none when rules.json can't be read."""
+    rules = load(out / "rules.json")
+    listed = rules if isinstance(rules, list) else []
+    return {rule.get("id"): rule.get("rule") for rule in listed if isinstance(rule, dict)}
 
 
 def unwritten(
     sources: Path, out: Path, ruled: list[tuple[dict[str, str], dict[str, Any]]], settings: dict[str, Any]
 ) -> list[str]:
-    """Hold the written skill to the rulings, each paired with its row.
+    """Hold the written skill, its SKILL.md there, to the rulings, each paired with its row.
 
-    Gives a line when SKILL.md can't be read; else a line per teach row whose file doesn't hold its line, per check
-    row whose rule rules.json doesn't hold, per old file kept but not there as it was, per dropped row still written,
-    per reference file SKILL.md doesn't name, and for SKILL.md's shape.
+    Gives a line per teach row whose file doesn't hold its line, per check row whose rule rules.json doesn't hold, per
+    old file kept but not there as it was, per dropped row still written, per reference file SKILL.md doesn't name,
+    and for SKILL.md's shape.
     """
-    skill_md = lines_of(out / "SKILL.md")
-    if skill_md is None:
-        return [fail("W1", out / "SKILL.md")]
-    rules = load(out / "rules.json")
-    ids = {rule.get("id") for rule in rules if isinstance(rule, dict)} if isinstance(rules, list) else set()
-    said = list_rules.still_said(out, {row["id"]: ruling for row, ruling in ruled})
+    skill_md, rules = (out / "SKILL.md").read_text(encoding="utf-8"), rules_of(out)
+    said = still_said(out, {row["id"]: ruling for row, ruling in ruled})
     fails, references, kept = [], set(), set()
     for row, ruling in ruled:
         file, line, old = str(ruling.get("file", "SKILL.md")), ruling.get("line"), row["source"].removeprefix("old:")
@@ -247,19 +217,23 @@ def unwritten(
             broken["W2"] = not (isinstance(line, str) and line.strip() in (lines_of(out / file) or ()))
             if row["text"] == f"The file {old}":
                 kept.add(old)
-                broken["W17"] = not is_same(sources / "old" / old, out / old)
+                copy = sources / "old" / old
+                broken["W17"] = not ((out / old).is_file() and filecmp.cmp(copy, out / old, shallow=False))
         elif ruling.get("goes_to") == "check":
-            broken["W3"] = ruling.get("rule") not in ids
+            broken["W3"] = ruling.get("rule") not in rules
         fails += [fail(rule, named(row)) for rule, is_broken in broken.items() if is_broken]
-    unnamed = [file for file in sorted(references - {"SKILL.md"}) if not any(file in line for line in skill_md)]
+    unnamed = [file for file in sorted(references - {"SKILL.md"}) if file not in skill_md]
     return fails + [fail("W4", file) for file in unnamed] + misshapen(out, settings, kept)
 
 
-def tell(sources: Path, ruled: list[tuple[dict[str, str], dict[str, Any]]], settings: dict[str, Any]) -> list[str]:
+def tell(
+    sources: Path, ruled: list[tuple[dict[str, str], dict[str, Any]]], settings: dict[str, Any], rules: dict[str, str]
+) -> list[str]:
     """Write the dropped rows to dropped.md; gives the line that counts them, then the other rulings' questions.
 
     A dropped heading may have no reason and no question. Then come the kept rows that are said where another is, each
-    with that one and the line or rule that says both once it is written, and last the old scripts' parts with no row.
+    with that one and the line that says it or, of the written skill's `rules`, the wording of the one that holds it;
+    and last the old scripts' parts with no row.
     """
     path = sources / "dropped.md"
     dropped = [(row, ruling) for row, ruling in ruled if ruling["goes_to"] == "drop"]
@@ -272,8 +246,8 @@ def tell(sources: Path, ruled: list[tuple[dict[str, str], dict[str, Any]]], sett
     names = {row["id"]: named(row) for row, _ in ruled}
     for row, ruling in ruled:
         if "same_as" in ruling and ruling["goes_to"] in KEPT:
-            said = f": {ruling.get('rule') or ruling.get('line')}" if list_rules.places(ruling) else ""
-            line = f"- {named(row)}, in {row['source']}, as {names[ruling['same_as']]}{said}\n"
+            said = ruling.get("line") if ruling["goes_to"] == "teach" else rules.get(ruling.get("rule"))
+            line = f"- {named(row)}, in {row['source']}, as {names[ruling['same_as']]}{f': {said}' if said else ''}\n"
             reasons.setdefault("kept, and said once with another row", []).append(line)
     for entry in load(sources / "old-rules.json") or []:
         if "none" in entry:
@@ -286,15 +260,18 @@ def tell(sources: Path, ruled: list[tuple[dict[str, str], dict[str, Any]]], sett
     return [f"Dropped: {len(dropped)} of {len(ruled)}, in {path}", *questions]
 
 
-def check(sources: Path, out: Path | None) -> tuple[list[str], list[str]]:
+def check(sources: Path, out: Path | None) -> tuple[list[str], int | None]:
     """Hold the rulings to the rows and, given the skill's folder, the written skill to the rulings.
 
-    Gives a line per broken rule, or, with none broken, what the rulings have to tell.
+    Gives a line per broken rule, or, with none broken, what the rulings have to tell; and how many are broken, None
+    when a file can't be read.
     """
     rows, rulings = load(sources / "sentences.json"), load(sources / "rulings.json")
     for found, kind, name in ((rows, list, "sentences.json"), (rulings, dict, "rulings.json")):
         if not isinstance(found, kind):
-            return [fail("S1", sources / name)], []
+            return [fail("S1", sources / name)], None
+    if out and lines_of(out / "SKILL.md") is None:
+        return [fail("W1", out / "SKILL.md")], None
     ruled = [(row, ruling if isinstance(ruling := rulings.get(row["id"]), dict) else {}) for row in rows]
     fails = [fail(rule, named(row)) for row, ruling in ruled if (rule := unsorted(row, ruling))]
     settings = found if isinstance(found := rulings.get("settings"), dict) else {}
@@ -302,7 +279,7 @@ def check(sources: Path, out: Path | None) -> tuple[list[str], list[str]]:
         fails.append(fail("S7", sources / "rulings.json"))
     loose, apart = paired(ruled)
     fails += loose + (unwritten(sources, out, ruled, settings) + apart if out else [])
-    return fails, [] if fails else tell(sources, ruled, settings)
+    return fails or tell(sources, ruled, settings, rules_of(out) if out else {}), len(fails)
 
 
 def main(argv: list[str] | None = None) -> int:

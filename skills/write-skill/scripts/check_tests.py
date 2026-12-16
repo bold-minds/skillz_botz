@@ -2,17 +2,18 @@
 # Copyright 2026 Bold Minds
 # /// script
 # requires-python = "==3.14.*"
-# dependencies = ["markdown-it-py==4.3.0", "pyyaml==6.0.3"]
+# dependencies = []
 # ///
 """Check the unit tests of a written skill's check: they run on skill_check, and they pass.
 
-Usage (the first line runs it through uv, which fetches the pinned Python and packages):
+Usage (the first line runs it through uv, which fetches the pinned Python):
     check_tests.py <skill folder>
 
-The tests are run with the packages the check's own header pins, skill_check among them, which fails them when a rule
-has no case. Prints a line per broken rule, `<rule> <where>: <what the rule says>. Fix: <its fix>`, both from
-rules.json, with what the tests printed under T3's; then, when there are tests to run, `FAILS: <n>`, how many failed.
-Exits 0 at `FAILS: 0`, else 1. A skill that only starts a workflow has no check of its own, so nothing to test.
+The check is the one SKILL.md's hook runs; check_sort.py holds every skill to one, but for a skill that only starts a
+workflow, which has nothing to test. The tests are run with the packages the check's own header pins, skill_check among
+them, which fails them when a rule has no case. Prints a line per broken rule, `<rule> <where>: <what the rule says>.
+Fix: <its fix>`, both from rules.json, with what the tests printed under T3's; then, unless there are no tests to run,
+`FAILS: <n>`, how many failed. Exits 0 at `FAILS: 0`, else 1.
 """
 
 import argparse
@@ -21,7 +22,7 @@ import subprocess  # ruff: ignore[suspicious-subprocess-import]: runs the skill'
 import sys
 from pathlib import Path
 
-from check_sort import fail, report, split, starts
+from report import fail, report
 
 PYTHON = f"{sys.version_info.major}.{sys.version_info.minor}"
 FAILED = re.compile(r"(?:failures|errors)=(\d+)")  # in the last line unittest prints
@@ -38,21 +39,26 @@ def run(script: Path, tests: Path) -> tuple[bool, str]:
     return proc.returncode == 0, (proc.stdout + proc.stderr).strip()
 
 
-def check(out: Path) -> tuple[list[str], int]:
-    """Hold a written skill's tests to the rules; gives a line for the one that broke, and how many tests failed."""
+def check(out: Path) -> tuple[list[str], int | None]:
+    """Hold a written skill's tests to the rules; gives a line for the one that broke, and how many tests failed.
+
+    How many is None when there are no tests to run.
+    """
     skill_md = (out / "SKILL.md").read_text(encoding="utf-8")
-    if starts(out, split(skill_md)[0]):
+    # a skill may keep an old check script too, that no hook runs
+    hooked = [script for script in (out / "scripts").glob("check_*.py") if f"/{script.name} --hook" in skill_md]
+    if not hooked:
         return [], 0
-    # the one the hook runs, since a skill may keep an old check script too
-    script = next(script for script in (out / "scripts").glob("check_*.py") if f"/{script.name} --hook" in skill_md)
-    tests = out / "tests" / f"test_{script.name}"
+    tests = out / "tests" / f"test_{hooked[0].name}"
     if not tests.is_file():
-        return [fail("T1", tests)], 0
+        return [fail("T1", tests)], None
     if "(testing.CheckTests)" not in tests.read_text(encoding="utf-8"):
-        return [fail("T2", tests)], 0
-    passed, told = run(script, tests)
-    failed = sum(map(int, FAILED.findall(told.splitlines()[-1])))
-    return ([], 0) if passed else ([f"{fail('T3', tests)}\n{told}"], failed)
+        return [fail("T2", tests)], None
+    passed, told = run(hooked[0], tests)
+    if passed:
+        return [], 0
+    failed = sum(map(int, FAILED.findall(told.splitlines()[-1])))  # 0 when they couldn't be run at all
+    return [f"{fail('T3', tests)}\n{told}"], failed or 1
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -60,8 +66,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Check the unit tests of a written skill's check.")
     parser.add_argument("skill", type=Path, help="the skill's folder, in its plugin")
     args = parser.parse_args(argv)
-    fails, count = check(args.skill.resolve())
-    return report(fails, count=count)
+    return report(*check(args.skill.resolve()))
 
 
 if __name__ == "__main__":

@@ -2,11 +2,11 @@
 # Copyright 2026 Bold Minds
 # /// script
 # requires-python = "==3.14.*"
-# dependencies = ["markdown-it-py==4.3.0", "pyyaml==6.0.3"]
+# dependencies = []
 # ///
 """Check that the rules Claude read in an old skill's scripts cover every part of them.
 
-Usage (the first line runs it through uv, which fetches the pinned Python and packages):
+Usage (the first line runs it through uv, which fetches the pinned Python):
     check_scripts.py <sources>
 
 <sources>/old-units.json holds the parts, as list_rules.py listed them, and <sources>/old-rules.json the rules.
@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from check_sort import fail, load, report
+from report import fail, load, report
 
 READS = ("output", "inputs", "steps")
 
@@ -30,15 +30,16 @@ def says(entry: dict[str, Any]) -> bool:
     return isinstance(words, str) and bool(words.strip()) and ("none" in entry or entry.get("reads") in READS)
 
 
-def check(sources: Path) -> list[str]:
+def check(sources: Path) -> tuple[list[str], int | None]:
     """Hold the rules to the units; gives a line per unit that isn't covered, then per rule whose line isn't in one.
 
-    Two functions may share a name, so an entry is a unit's when its line is in it too.
+    Two functions may share a name, so an entry is a unit's when its line is in it too. Gives how many lines too, None
+    when the rules can't be read.
     """
     units, path = load(sources / "old-units.json"), sources / "old-rules.json"
     entries = load(path) if path.exists() else []
     if not (isinstance(entries, list) and all(isinstance(entry, dict) for entry in entries)):
-        return [fail("S1", path)]
+        return [fail("S1", path)], None
     fails, placed = [], []
     for unit in units:
         lines = range(unit["from"], unit["to"] + 1)
@@ -46,7 +47,8 @@ def check(sources: Path) -> list[str]:
         placed += within
         if not (within and all(map(says, within))):
             fails.append(fail("S4", f"{unit['unit']} line {unit['from']}"))
-    return fails + [fail("S5", f"{e.get('unit')} line {e.get('line')}") for e in entries if e not in placed]
+    fails += [fail("S5", f"{entry.get('unit')} line {entry.get('line')}") for entry in entries if entry not in placed]
+    return fails, len(fails)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -54,7 +56,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Check the rules read in an old skill's scripts.")
     parser.add_argument("sources", type=Path, help="the folder holding old-units.json and old-rules.json")
     args = parser.parse_args(argv)
-    return report(check(args.sources))
+    return report(*check(args.sources))
 
 
 if __name__ == "__main__":

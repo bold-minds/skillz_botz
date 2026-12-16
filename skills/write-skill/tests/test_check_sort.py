@@ -65,7 +65,8 @@ RUNS = f"""#!/usr/bin/env -S uv run --script
 # ///
 sys.exit(skill_check.main(__file__, broken))
 """  # a check, as far as check_sort.py reads one
-UNCHECKED = skill_md() | {f"{FOLDER}/rules.json": '[{"id": "B1"}]'}  # a written skill with no check
+# a written skill with no check
+UNCHECKED = skill_md() | {f"{FOLDER}/rules.json": '[{"id": "B1", "rule": "the name is one line"}]'}
 WRITTEN = UNCHECKED | {CHECK: RUNS}
 TEACH = {"goes_to": "teach", "line": STEP}
 ASKED = "Dropped the Tuesday sentence: it isn't about the work. Pick: leave it out"
@@ -101,45 +102,71 @@ KEPT = RULED | {
 }
 KEPT_ROW = f'R1 "The file {DRAW}"'
 OLD_DRAW = {f"sources/old/{DRAW}": "draw(1)\n"}
+SHARED = "# Dropped\n\n## kept, and said once with another row\n\n"  # dropped.md with no row dropped, to its first line
+NONE_DROPPED = "Dropped: 0 of 2, in {root}/sources/dropped.md\n"
+OLD_RULE = "another old rule says otherwise"
 
 # Each case: the command line's flags, the files, then what dropped.md holds and what is printed before the zero count.
 TELLS = {
-    "rows said once are listed with the one they share with, and its line or rule once it is written": (
+    "a taught row said with another is listed with the line that says both": (
         OUT,
-        rows(*TEXTS, "Give it a name.", "One line.", "A single line.")
-        | rulings(
-            TEACH,
-            DROP,
-            TEACH | {"line": f"  {STEP}", "same_as": "R1"},
-            CHECKED,
-            CHECKED | {"line": "Was taught.", "same_as": "R4"},
-        )
-        | WRITTEN,
-        f"""{DROPPED}
-## kept, and said once with another row
-
-- R3 "Give it a name.", in words.md, as {R1}:   {STEP}
-- R5 "A single line.", in words.md, as R4 "One line.": B1
-""",
-        "Dropped: 1 of 5, in {root}/sources/dropped.md\n",
+        rulings(TEACH, TEACH | {"line": f"  {STEP}", "same_as": "R1"}) | WRITTEN,
+        f"{SHARED}- {R2}, in words.md, as {R1}:   {STEP}\n",
+        NONE_DROPPED,
+    ),
+    "a checked row said with another is listed with the wording of the rule that holds both": (
+        OUT,
+        rulings(CHECKED, CHECKED | {"line": "Was taught.", "same_as": "R1"}) | WRITTEN,
+        f"{SHARED}- {R2}, in words.md, as {R1}: the name is one line\n",
+        NONE_DROPPED,
+    ),
+    "a taught row and a checked one that say the same are said in two places": (
+        OUT,
+        rulings(TEACH, CHECKED | {"same_as": "R1"}) | WRITTEN,
+        f"{SHARED}- {R2}, in words.md, as {R1}: the name is one line\n",
+        NONE_DROPPED,
     ),
     "a row to be said with another is listed before it is written": (
         [],
         rulings({"goes_to": "teach"}, {"goes_to": "teach", "same_as": "R1"}),
-        f"# Dropped\n\n## kept, and said once with another row\n\n- {R2}, in words.md, as {R1}\n",
-        "Dropped: 0 of 2, in {root}/sources/dropped.md\n",
+        f"{SHARED}- {R2}, in words.md, as {R1}\n",
+        NONE_DROPPED,
     ),
-    "dropped rows are listed under the reason they share, a heading under its own": (
+    "dropped rows are listed under the reason they share": (
         [],
-        rows(*TEXTS, "It was long.", "## Act") | rulings(TEACH, DROP, DROP, {"goes_to": "drop"}),
-        f'{DROPPED}- R3 "It was long.", in words.md: {ASKED}\n\n## a heading\n\n- R4 "## Act", in words.md\n',
-        "Dropped: 3 of 4, in {root}/sources/dropped.md\n",
+        rows(*TEXTS, "It was long.") | rulings(TEACH, DROP, DROP),
+        f'{DROPPED}- R3 "It was long.", in words.md: {ASKED}\n',
+        "Dropped: 2 of 3, in {root}/sources/dropped.md\n",
     ),
-    "a kept row's question prints, then the settings'": (
+    "a dropped heading needs no reason and no question": (
         [],
-        rulings(TEACH | {"question": "Q. Pick: a"}, TEACH, settings=SETTINGS | {"question": "S. Pick: b"}),
+        rows("## Act") | rulings({"goes_to": "drop"}),
+        '# Dropped\n\n## a heading\n\n- R1 "## Act", in words.md\n',
+        "Dropped: 1 of 1, in {root}/sources/dropped.md\n",
+    ),
+    "an old row may be dropped for what another old rule says": (
+        [],
+        rows(TEXTS[1], source="old:SKILL.md") | rulings(DROP | {"reason": OLD_RULE}),
+        f"# Dropped\n\n## {OLD_RULE}\n\n- R1 {json.dumps(TEXTS[1])}, in old:SKILL.md: {ASKED}\n",
+        "Dropped: 1 of 1, in {root}/sources/dropped.md\n",
+    ),
+    "a row put back may still have the reason it was dropped for": (
+        [],
+        rulings(TEACH, TEACH | {"reason": OLD_RULE}),
         "# Dropped\n",
-        "Dropped: 0 of 2, in {root}/sources/dropped.md\nQ1: Q. Pick: a\nQ2: S. Pick: b\n",
+        NONE_DROPPED,
+    ),
+    "a kept row's question prints": (
+        [],
+        rulings(TEACH | {"question": "Q. Pick: a"}, TEACH),
+        "# Dropped\n",
+        f"{NONE_DROPPED}Q1: Q. Pick: a\n",
+    ),
+    "the settings' question prints after the rows'": (
+        [],
+        rulings(TEACH, TEACH | {"question": "Q. Pick: a"}, settings=SETTINGS | {"question": "S. Pick: b"}),
+        "# Dropped\n",
+        f"{NONE_DROPPED}Q1: Q. Pick: a\nQ2: S. Pick: b\n",
     ),
     "each part of an old script that holds no rule is listed with why": (
         [],
@@ -165,9 +192,13 @@ TELLS = {
 PASSES = {
     "every row has a ruling": ([], RULED),
     "written: SKILL.md holds the teach row's line": (OUT, RULED | WRITTEN),
-    "written: a heading inside code, fenced or indented, doesn't count": (
+    "written: a heading inside fenced code doesn't count": (
         OUT,
-        RULED | WRITTEN | skill_md(step=f"{STEP}\n```\n## In\n```\n\n        # a comment"),
+        RULED | WRITTEN | skill_md(step=f"{STEP}\n```\n## In\n```"),
+    ),
+    "written: a comment in indented code is no heading": (
+        OUT,
+        RULED | WRITTEN | skill_md(step=f"{STEP}\n\n        # a comment"),
     ),
     "written: a SKILL.md may have no Think section": (
         OUT,
@@ -189,21 +220,25 @@ PASSES = {
         OUT,
         RULED | STARTS | {"made/workflows/name.py": ""},
     ),
-    "written: the reference a ruling names holds the teach row's line, and SKILL.md names the reference": (
+    "written: the reference a ruling names holds the teach row's line": (
         OUT,
         rulings(REFERRED, DROP) | WRITTEN | REFERENCE | LOADED,
     ),
     "written: rules.json holds the check row's rule": (
         OUT,
-        rulings({"goes_to": "check", "rule": "B1"}, DROP) | WRITTEN,
+        rulings(CHECKED, DROP) | WRITTEN,
     ),
-    "written: an old check script that is kept is there as it was, beside the new check": (
+    "written: an old check script that is kept is beside the new check": (
         OUT,
         KEPT | WRITTEN | OLD_DRAW | {f"{FOLDER}/{DRAW}": "draw(1)\n"},
     ),
-    "written: neither the line nor the rule a dropped row names is there any more": (
+    "written: the line a dropped row names is no longer there": (
         OUT,
-        rulings(TEACH, DROP | {"line": "2. Note the day.", "rule": "B2"}) | WRITTEN,
+        rulings(TEACH, DROP | {"line": "2. Note the day."}) | WRITTEN,
+    ),
+    "written: the rule a dropped row names is no longer there": (
+        OUT,
+        rulings(TEACH, DROP | {"rule": "B2"}) | WRITTEN,
     ),
     "written: a kept row names the line a dropped row names": (
         OUT,
@@ -247,6 +282,7 @@ BREAKS = {
     ),
     "S6: a rule on the steps is kept": ([], rows(TEXTS[0], reads="steps") | rulings(TEACH), "S6", R1),
     "S7: there are no settings": ([], rulings(TEACH, DROP, settings=None), "S7", RULINGS),
+    "S7: the settings give no model": ([], rulings(TEACH, DROP, settings={"effort": "low"}), "S7", RULINGS),
     "S7: the settings give no effort": ([], rulings(TEACH, DROP, settings={"model": "haiku"}), "S7", RULINGS),
     "S7: the settings' question has no pick": (
         [],
@@ -256,7 +292,7 @@ BREAKS = {
     ),
     "S9: a row of the owner's words is dropped for an old rule": (
         [],
-        rulings(TEACH, DROP | {"reason": "another old rule says otherwise"}),
+        rulings(TEACH, DROP | {"reason": OLD_RULE}),
         "S9",
         R2,
     ),
@@ -379,12 +415,19 @@ BREAKS = {
 }
 
 
-def write(root: Path, files: dict[str, str]) -> None:
-    """Write a case's files under its folder; one that starts `#!` can be run."""
-    for name, text in files.items():
+def run(root: Path, flags: list[str], files: dict[str, str]) -> tuple[int, str, list[str]]:
+    """Write a case's files, one that starts `#!` runnable, and run main() on them.
+
+    Gives the exit code, what it printed, and what dropped.md holds, when it is there.
+    """
+    for name, text in (ROWS | files).items():
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_text(text, encoding="utf-8")
         (root / name).chmod(0o755 if text.startswith("#!") else 0o644)
+    printed = io.StringIO()
+    with contextlib.redirect_stdout(printed):
+        code = check_sort.main([str(root / "sources"), *(flag.format(root=root) for flag in flags)])
+    return code, printed.getvalue(), [path.read_text(encoding="utf-8") for path in root.glob("sources/dropped.md")]
 
 
 class TestMain(unittest.TestCase):
@@ -396,16 +439,12 @@ class TestMain(unittest.TestCase):
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 # Arrange
                 root = Path(folder)
-                write(root, ROWS | files)
-                printed = io.StringIO()
 
                 # Act
-                with contextlib.redirect_stdout(printed):
-                    code = check_sort.main([str(root / "sources"), *(flag.format(root=root) for flag in flags)])
+                result = run(root, flags, files)
 
                 # Assert
-                dropped = (root / "sources" / "dropped.md").read_text(encoding="utf-8")
-                self.assertEqual((code, printed.getvalue(), dropped), (0, COUNTED.format(root=root), DROPPED))
+                self.assertEqual(result, (0, COUNTED.format(root=root), [DROPPED]))
 
     def test_main_succeeds_with_something_to_tell(self) -> None:
         """The dropped rows go in dropped.md and their count prints; every other question prints."""
@@ -413,34 +452,26 @@ class TestMain(unittest.TestCase):
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 # Arrange
                 root = Path(folder)
-                write(root, ROWS | files)
-                printed = io.StringIO()
 
                 # Act
-                with contextlib.redirect_stdout(printed):
-                    code = check_sort.main([str(root / "sources"), *(flag.format(root=root) for flag in flags)])
+                result = run(root, flags, files)
 
                 # Assert
-                dropped = (root / "sources" / "dropped.md").read_text(encoding="utf-8")
-                told = f"{lines.format(root=root)}FAILS: 0\n"
-                self.assertEqual((code, printed.getvalue(), dropped), (0, told, listed))
+                self.assertEqual(result, (0, f"{lines.format(root=root)}FAILS: 0\n", [listed]))
 
     def test_main_fails(self) -> None:
-        """A broken rule prints its id, where it broke, what it says and its fix, then the count; no question."""
+        """A broken rule prints its id, where it broke, what it says and its fix, then the count; nothing is told."""
         for name, (flags, files, rule, place) in BREAKS.items():
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 # Arrange
                 root = Path(folder)
-                write(root, ROWS | files)
                 line = f"{rule} {place.format(root=root)}: {RULES[rule]['rule']}. Fix: {RULES[rule]['fix']}\n"
-                printed = io.StringIO()
 
                 # Act
-                with contextlib.redirect_stdout(printed):
-                    code = check_sort.main([str(root / "sources"), *(flag.format(root=root) for flag in flags)])
+                result = run(root, flags, files)
 
                 # Assert
-                self.assertEqual((code, printed.getvalue()), (1, f"{line}FAILS: 1\n"))
+                self.assertEqual(result, (1, f"{line}FAILS: 1\n", []))
 
     def test_main_fails_with_a_file_it_cant_read(self) -> None:
         """A file that can't be read prints its line and no count, since what else is broken isn't known."""
@@ -448,16 +479,13 @@ class TestMain(unittest.TestCase):
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 # Arrange
                 root = Path(folder)
-                write(root, ROWS | files)
                 line = f"{rule} {place.format(root=root)}: {RULES[rule]['rule']}. Fix: {RULES[rule]['fix']}\n"
-                printed = io.StringIO()
 
                 # Act
-                with contextlib.redirect_stdout(printed):
-                    code = check_sort.main([str(root / "sources"), *(flag.format(root=root) for flag in flags)])
+                result = run(root, flags, files)
 
                 # Assert
-                self.assertEqual((code, printed.getvalue()), (1, line))
+                self.assertEqual(result, (1, line, []))
 
 
 if __name__ == "__main__":

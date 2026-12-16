@@ -24,8 +24,8 @@ ignore = [
 ]
 
 [lint.per-file-ignores]
-# unittest finds a skill's tests by their folder, so they need no __init__.py
-"skills/*/tests/*.py" = ["implicit-namespace-package"]
+# a skill's scripts, and unittest its tests, are found by their folder, so they need no __init__.py
+"skills/*/{scripts,tests}/*.py" = ["implicit-namespace-package"]
 
 [lint.isort]
 known-third-party = ["skill_check"] # to a skill it is a package from elsewhere, though its source is in this repo

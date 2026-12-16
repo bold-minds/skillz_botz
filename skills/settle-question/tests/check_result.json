@@ -32,6 +32,10 @@
       "breaks": [["result-first", "reply"], ["lines-in-order", "reply"]]
     },
     "why before answer": {"reply": "Result: default\nQuestion: q\nWhy: w\nAnswer: a", "breaks": [["lines-in-order", "reply"]]},
+    "a new question before a line": {
+      "reply": "Result: default\nQuestion: q\nNew question: c; blocks: t\nAnswer: a\nWhy: w",
+      "breaks": [["lines-in-order", "reply"]]
+    },
     "a line that isn't one of its own": {
       "reply": "Result: default\nQuestion: q\nAnswer: a\nWhy: w\nWould answer: some tool; a thing",
       "breaks": [["lines-in-order", "reply"]]
@@ -91,7 +95,7 @@
       "breaks": [["source-quote-found", "<root>/notes.md"]]
     },
     "quote not on the line": {
-      "reply": "Result: settled\nQuestion: q\nAnswer: a\nSource: \"use XML\" in <root>/notes.md:2",
+      "reply": "Result: settled\nQuestion: q\nAnswer: a\nSource: \"first\" in <root>/notes.md:2",
       "files": {"notes.md": "first\nwe will use JSON here\n"},
       "breaks": [["source-quote-found", "<root>/notes.md"]]
     },

@@ -90,22 +90,46 @@
   },
 
   "unusable": {
-    "it isn't there": {"files": {}, "says": "can't be read: No such file or directory"},
+    "it isn't there": {"files": {}, "says": ["can't be read: No such file or directory"]},
     "it isn't JSON": {
       "files": {"tests/check_word.json": "{\"succeeds\"\n"},
-      "says": "can't be read as JSON: Expecting ':' delimiter: line 2 column 1 (char 12)"
+      "says": ["can't be read as JSON: Expecting ':' delimiter: line 2 column 1 (char 12)"]
     },
     "two cases have one name": {
       "files": {"tests/check_word.json": "{\"succeeds\": {\"the word\": {\"reply\": \"good\"}, \"the word\": {\"reply\": \"bad\"}}}"},
-      "says": "can't be read as JSON: `the word` is given twice"
+      "says": ["can't be read as JSON: `the word` is given twice"]
     },
-    "a case has a key it doesn't know": {
+    "it is a list": {"files": {"tests/check_word.json": []}, "says": ["must hold `succeeds` and `fails`, each an object of cases by their names"]},
+    "a table is a list": {
+      "files": {"tests/check_word.json": {"succeeds": [{"reply": "good"}]}},
+      "says": ["must hold `succeeds` and `fails`, each an object of cases by their names"]
+    },
+    "a table has another name, and a case is only its reply": {
+      "files": {"tests/check_word.json": {"succeeds": {"the word": "good"}, "fails": {}, "success": {}}},
+      "says": [
+        "holds `success`, which is neither `succeeds` nor `fails`",
+        "the case `the word` in `succeeds` must hold `reply`, and may hold only `env`, `files`, `inputs` beside it"
+      ]
+    },
+    "a case has a key misspelt": {
       "files": {"tests/check_word.json": {"succeeds": {"the word": {"reply": "good", "input": {}}}}},
-      "says": "the case `the word` must hold `reply`, and may hold only inputs, files, breaks, env beside it"
+      "says": ["the case `the word` in `succeeds` must hold `reply`, and may hold only `env`, `files`, `inputs` beside it"]
     },
-    "a case has no reply": {
-      "files": {"tests/check_word.json": {"fails": {"another word": {"breaks": [["B1", "reply"]]}}}},
-      "says": "the case `another word` must hold `reply`, and may hold only inputs, files, breaks, env beside it"
+    "a case that passes breaks a rule": {
+      "files": {"tests/check_word.json": {"succeeds": {"the word": {"reply": "good", "breaks": [["B1", "reply"]]}}}},
+      "says": ["the case `the word` in `succeeds` must hold `reply`, and may hold only `env`, `files`, `inputs` beside it"]
+    },
+    "a case that fails breaks no rule": {
+      "files": {"tests/check_word.json": {"fails": {"another word": {"reply": "bad"}}}},
+      "says": ["the case `another word` in `fails` must hold `breaks`, `reply`, and may hold only `env`, `files`, `inputs` beside it"]
+    },
+    "what a case breaks isn't a list, doesn't say where, or is of no rule": {
+      "files": {"tests/check_word.json": {"fails": {"another word": {"reply": "bad", "breaks": ["B1", ["B1"], ["B9", "reply"]]}}}},
+      "says": [
+        "the case `another word`: each of its `breaks` must be a list of two texts, a rule's id and where",
+        "the case `another word`: each of its `breaks` must be a list of two texts, a rule's id and where",
+        "the case `another word` breaks `B9`, which isn't in rules.json"
+      ]
     }
   }
 }

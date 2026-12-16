@@ -104,7 +104,7 @@ A check names the library in its own first lines, at one commit of this repo, an
 
 - `task lint`: ruff with every rule on, preview rules included (`ruff.toml`). The only rules off clash with another rule or with unittest, or cost more than they give, each with its reason beside it.
 - `task library`: the commit in `library.json` holds `skill_check` as it is now.
-- `task unit`: the unit tests of `skill_check`, the tools, `tools/tests/test_*.py`, then each skill: `tests/check_<output>.json`, the cases of a check that runs on `skill_check`, or `tests/test_*.py`. A check script with neither fails.
+- `task unit`: the unit tests of `skill_check`, the tools, `tools/tests/test_*.py`, then each skill: `tests/check_<output>.json`, the cases of a check that runs on `skill_check`, or `tests/test_check_<output>.py`, beside the tests of its other scripts. A check script with neither fails.
 - `task coverage`: `skill_check`, the tools and the skills' scripts covered by their unit tests, lines and branches, at least 80%.
 
 CI also runs `claude plugin validate --strict .`.

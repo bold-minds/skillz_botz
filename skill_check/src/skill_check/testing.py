@@ -16,7 +16,7 @@ Each case runs the check as its caller does, and all the check prints is held to
 no inputs runs as the hook too, since a hook gives none; so does every passing one, without its inputs. Every skill is
 tested on a reply that only says an input is missing, `only that <input> is missing`; a case of that name replaces it.
 
-It prints and exits as unittest does, or with one line that says why the file can't be used.
+It prints and exits as unittest does, or with a line for each thing that is wrong with the file.
 """
 
 import argparse
@@ -28,14 +28,19 @@ import runpy
 import sys
 import tempfile
 import unittest
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar
 from unittest import mock
 
 from skill_check.check import Skill
 
+if TYPE_CHECKING:
+    from collections.abc import Container
+
 AGAIN = "Reply again as `## Out` says, and with nothing else.\n"
+MUST = {"succeeds": {"reply"}, "fails": {"reply", "breaks"}}  # what a case of each table must hold
+MAY = {"inputs", "files", "env"}  # and what it may
 
 
 @dataclass(frozen=True)
@@ -110,14 +115,11 @@ class CheckTests(unittest.TestCase):
 
     def test_unproven_succeeds(self) -> None:
         """The cases leave nothing unproven."""
-        # Arrange
-        nothing: list[str] = []
-
         # Act
         gaps = self.unproven()
 
         # Assert
-        self.assertEqual(gaps, nothing)
+        self.assertEqual(gaps, [])
 
     def test_check_succeeds(self) -> None:
         """A reply that breaks no rule prints the zero count."""
@@ -187,19 +189,37 @@ def once(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return dict(pairs)
 
 
-def load(path: Path) -> list[dict[str, Case]]:
-    """Read a skill's cases, those in `succeeds`, then those in `fails`; exits with one line when it can't."""
+def wrong(tables: object, rules: Container[str]) -> list[str]:
+    """Say each thing that would keep a case from being run as its writer meant it."""
+    if not isinstance(tables, dict) or not all(isinstance(cases, dict) for cases in tables.values()):
+        return ["must hold `succeeds` and `fails`, each an object of cases by their names"]
+    found = [f"holds `{table}`, which is neither `succeeds` nor `fails`" for table in tables if table not in MUST]
+    for where, name, case in ((table, *pair) for table in MUST for pair in tables.get(table, {}).items()):
+        if not isinstance(case, dict) or not MUST[where] <= case.keys() <= MUST[where] | MAY:
+            must, may = (", ".join(f"`{key}`" for key in sorted(keys)) for keys in (MUST[where], MAY))
+            found.append(f"the case `{name}` in `{where}` must hold {must}, and may hold only {may} beside it")
+            continue
+        for broken in case.get("breaks", []):
+            if not isinstance(broken, list) or [type(each) for each in broken] != [str, str]:
+                found.append(
+                    f"the case `{name}`: each of its `breaks` must be a list of two texts, a rule's id and where"
+                )
+            elif broken[0] not in rules:
+                found.append(f"the case `{name}` breaks `{broken[0]}`, which isn't in rules.json")
+    return found
+
+
+def load(path: Path, rules: Container[str]) -> list[dict[str, Case]]:
+    """Read a skill's cases, those in `succeeds`, then those in `fails`; exits with a line for each thing wrong."""
     try:
         tables = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=once)
     except OSError as error:
         sys.exit(f"{path}: can't be read: {error.strerror}")
     except ValueError as error:
         sys.exit(f"{path}: can't be read as JSON: {error}")
-    reply, *others = [key.name for key in fields(Case)]
-    for name, case in (pair for table in tables.values() for pair in table.items()):
-        if not {reply} <= case.keys() <= {reply, *others}:
-            sys.exit(f"{path}: the case `{name}` must hold `reply`, and may hold only {', '.join(others)} beside it")
-    return [{name: Case(**case) for name, case in tables.get(key, {}).items()} for key in ("succeeds", "fails")]
+    if found := wrong(tables, rules):
+        sys.exit("\n".join(f"{path}: {what}" for what in found))
+    return [{name: Case(**case) for name, case in tables.get(table, {}).items()} for table in MUST]
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -208,7 +228,9 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("check", type=Path, help="the check, scripts/check_<output>.py in its skill's folder")
     script = parser.parse_args(argv).check.resolve()
     CheckTests.skill = Skill(script)
-    CheckTests.succeeds, CheckTests.fails = load(script.parents[1] / "tests" / f"{script.stem}.json")
+    CheckTests.succeeds, CheckTests.fails = load(
+        script.parents[1] / "tests" / f"{script.stem}.json", CheckTests.skill.rules
+    )
     unittest.main(__name__, argv=[__file__])
 
 

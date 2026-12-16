@@ -90,7 +90,7 @@ class TestMain(unittest.TestCase):
                 self.assertIn(case["says"], printed)
 
     def test_main_fails_with_an_unusable_file(self) -> None:
-        """One line says what is wrong with the file of cases, and no test runs."""
+        """A line says each thing that is wrong with the file of cases, and no test runs."""
         for name, case in CASES["unusable"].items():
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 # Arrange
@@ -100,7 +100,7 @@ class TestMain(unittest.TestCase):
                 result = self.run_main(root, case["files"])
 
                 # Assert
-                self.assertEqual(result, (f"{root / TESTS}: {case['says']}", ""))
+                self.assertEqual(result, ("\n".join(f"{root / TESTS}: {line}" for line in case["says"]), ""))
 
 
 if __name__ == "__main__":

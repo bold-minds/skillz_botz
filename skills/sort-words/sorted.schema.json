@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "sorted.json",
+  "type": "object",
+  "required": ["through", "nothing", "asked"],
+  "additionalProperties": false,
+  "properties": {
+    "through": {"$ref": "#/$defs/id"},
+    "nothing": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+    "asked": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/id"}}
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^W[0-9]+$"}
+  }
+}

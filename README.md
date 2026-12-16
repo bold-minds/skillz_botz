@@ -110,6 +110,16 @@ The owner gives feedback on each kind in its own place:
 - Beside `words.json`, `pages.json` holds where each step's pages are and each version that was shown, and `pages/` what came back each time.
 - It needs a session with tools for artifacts. In any other it gives the file's path, and takes everything in the session.
 
+## sort-words
+
+`/sort-words words=<words.json> out=<folder>` reads everything the owner said and writes down what stands now, so a later step never builds from words they took back:
+
+- `wants.json`: `wants`, what they want now, each in a plain sentence with their exact words; `ruled_out`, what they said no to, with the words a later step must not use for it; and `replaced`, what they said first and later changed, with what replaced it.
+- `sorted.json`: how far it got, the words that hold no want, such as "thanks", and those a question is still open about.
+
+- Run again, it sorts only what is new. What stood before moves only to `replaced`, and the check holds it to the copy it kept. A file nothing changes is left byte for byte as it was, so nothing made from it is made again.
+- Later words about the same thing are a change of mind. When two things the owner said can't both stand, such as a want that needs what they ruled out, it asks them which, with a pick, in `open-wants.json`, and what stood before stands until they answer.
+
 ## skill_check
 
 `skill_check/` is the Python library every written skill's check runs on. It holds what is the same in every skill: reading the reply, the inputs and the hook, printing what broke, and running the check's unit tests. What is about one skill's output, its rules and its examples, stays in the skill. The tests of `scripts/check_<output>.py` are cases in the skill's `tests/check_<output>.json`, and `python -m skill_check.testing <the check>` runs them; `skill_check/src/skill_check/testing.py` says what a case holds.

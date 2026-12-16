@@ -1,0 +1,760 @@
+{
+  "files": {
+    "words.json": [
+      {"id": "W1", "kind": "said", "about": "", "words": "a page that shows today's chores for everyone in the house, no logins"},
+      {"id": "W2", "kind": "said", "about": "", "words": "text whoever is late at 8 in the evening"},
+      {"id": "W3", "kind": "said", "about": "", "words": "text them at 7 instead"},
+      {"id": "W4", "kind": "approval", "about": "", "words": "looks good"},
+      {"id": "W5", "kind": "said", "about": "", "words": "thanks"}
+    ],
+    "out/wants.json": {
+      "wants": [
+        {"want": "One page shows today's chores for everyone in the house", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+        {"want": "Whoever is late with a chore gets a text at 7 in the evening", "word": "W3", "quote": "text them at 7 instead"}
+      ],
+      "ruled_out": [
+        {"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login", "logins", "log in", "sign in"]}
+      ],
+      "replaced": [
+        {"was": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening", "by": "W3"}
+      ]
+    },
+    "out/sorted.json": {
+      "through": "W5",
+      "nothing": ["W5"],
+      "asked": []
+    }
+  },
+
+  "succeeds": {
+    "a first sorting": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"}
+    },
+    "a first sorting, with only out given": {"reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json", "inputs": {"out": "<root>/out"}},
+    "a second sorting that keeps what stood": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "out/.wants.json": {
+          "wants": [
+            {"want": "One page shows today's chores for everyone in the house", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+            {"want": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening"}
+          ],
+          "ruled_out": [{"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login", "logins", "log in", "sign in"]}],
+          "replaced": []
+        }
+      }
+    },
+    "only sorted.json written, wants as it was": {
+      "reply": "Wrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "out/.wants.json": {
+          "wants": [
+            {"want": "One page shows today's chores for everyone in the house", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+            {"want": "Whoever is late with a chore gets a text at 7 in the evening", "word": "W3", "quote": "text them at 7 instead"}
+          ],
+          "ruled_out": [{"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login", "logins", "log in", "sign in"]}],
+          "replaced": [{"was": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening", "by": "W3"}]
+        }
+      }
+    },
+    "a term grown into a longer name, for a new want that uses it": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "words.json": [
+          {"id": "W1", "kind": "said", "about": "", "words": "a page that shows today's chores for everyone in the house, no logins"},
+          {"id": "W2", "kind": "said", "about": "", "words": "text whoever is late at 8 in the evening"},
+          {"id": "W3", "kind": "said", "about": "", "words": "text them at 7 instead"},
+          {"id": "W4", "kind": "approval", "about": "", "words": "looks good"},
+          {"id": "W5", "kind": "said", "about": "", "words": "thanks"},
+          {"id": "W6", "kind": "said", "about": "", "words": "keep a log of when each chore was done"}
+        ],
+        "out/.wants.json": {
+          "wants": [
+            {"want": "One page shows today's chores for everyone in the house", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+            {"want": "Whoever is late with a chore gets a text at 7 in the evening", "word": "W3", "quote": "text them at 7 instead"}
+          ],
+          "ruled_out": [{"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login", "logins", "log", "sign in"]}],
+          "replaced": [{"was": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening", "by": "W3"}]
+        },
+        "out/wants.json": {
+          "wants": [
+            {"want": "One page shows today's chores for everyone in the house", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+            {"want": "Whoever is late with a chore gets a text at 7 in the evening", "word": "W3", "quote": "text them at 7 instead"},
+            {"want": "A log shows when each chore was done", "word": "W6", "quote": "keep a log of when each chore was done"}
+          ],
+          "ruled_out": [{"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login", "logins", "log in", "sign in"]}],
+          "replaced": [{"was": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening", "by": "W3"}]
+        },
+        "out/sorted.json": {"through": "W6", "nothing": ["W5"], "asked": []}
+      }
+    },
+    "a question under the lines": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json\nQ1: You said \"no logins\" and \"each person signs in to see their own chores\". Which stands? Pick: No logins: one list for the whole house",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "words.json": [
+          {"id": "W1", "kind": "said", "about": "", "words": "a page that shows today's chores for everyone in the house, no logins"},
+          {"id": "W2", "kind": "said", "about": "", "words": "text whoever is late at 8 in the evening"},
+          {"id": "W3", "kind": "said", "about": "", "words": "text them at 7 instead"},
+          {"id": "W4", "kind": "approval", "about": "", "words": "looks good"},
+          {"id": "W5", "kind": "said", "about": "", "words": "thanks"},
+          {"id": "W6", "kind": "said", "about": "", "words": "each person signs in to see their own chores"}
+        ],
+        "out/sorted.json": {"through": "W6", "nothing": ["W5"], "asked": ["W6"]},
+        "out/open-wants.json": {
+          "title": "Chores: wants",
+          "questions": [
+            {"id": "Q1", "question": "You said \"no logins\" and \"each person signs in to see their own chores\". Which stands?", "pick": "No logins: one list for the whole house", "why": "The page works for everyone without it"}
+          ]
+        }
+      }
+    },
+    "nothing new, a question still open": {
+      "reply": "Q1: You said \"no logins\" and \"each person signs in to see their own chores\". Which stands? Pick: No logins: one list for the whole house",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "words.json": [
+          {"id": "W1", "kind": "said", "about": "", "words": "a page that shows today's chores for everyone in the house, no logins"},
+          {"id": "W2", "kind": "said", "about": "", "words": "text whoever is late at 8 in the evening"},
+          {"id": "W3", "kind": "said", "about": "", "words": "text them at 7 instead"},
+          {"id": "W4", "kind": "approval", "about": "", "words": "looks good"},
+          {"id": "W5", "kind": "said", "about": "", "words": "thanks"},
+          {"id": "W6", "kind": "said", "about": "", "words": "each person signs in to see their own chores"}
+        ],
+        "out/sorted.json": {"through": "W6", "nothing": ["W5"], "asked": ["W6"]},
+        "out/open-wants.json": {
+          "title": "Chores: wants",
+          "questions": [
+            {"id": "Q1", "question": "You said \"no logins\" and \"each person signs in to see their own chores\". Which stands?", "pick": "No logins: one list for the whole house", "why": "The page works for everyone without it"}
+          ]
+        }
+      }
+    },
+    "nothing new": {"reply": "Nothing new since W5.", "inputs": {"words": "<root>/words.json", "out": "<root>/out"}},
+    "an approval after the last said": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "words.json": [
+          {"id": "W1", "kind": "said", "about": "", "words": "a page that shows today's chores for everyone in the house, no logins"},
+          {"id": "W2", "kind": "said", "about": "", "words": "text whoever is late at 8 in the evening"},
+          {"id": "W3", "kind": "said", "about": "", "words": "text them at 7 instead"},
+          {"id": "W4", "kind": "approval", "about": "", "words": "looks good"},
+          {"id": "W5", "kind": "said", "about": "", "words": "thanks"},
+          {"id": "W6", "kind": "approval", "about": "", "words": "yes, go"}
+        ]
+      }
+    },
+    "a want taken away by a no": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "words.json": [
+          {"id": "W1", "kind": "said", "about": "", "words": "a page that shows today's chores for everyone in the house, no logins"},
+          {"id": "W2", "kind": "said", "about": "", "words": "text whoever is late at 8 in the evening"},
+          {"id": "W3", "kind": "said", "about": "", "words": "text them at 7 instead"},
+          {"id": "W4", "kind": "approval", "about": "", "words": "looks good"},
+          {"id": "W5", "kind": "said", "about": "", "words": "thanks"},
+          {"id": "W6", "kind": "said", "about": "", "words": "drop the texts"}
+        ],
+        "out/wants.json": {
+          "wants": [{"want": "One page shows today's chores for everyone in the house", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"}],
+          "ruled_out": [
+            {"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login", "logins", "log in", "sign in"]},
+            {"thing": "Texts to whoever is late", "word": "W6", "quote": "drop the texts", "terms": ["text", "texts"]}
+          ],
+          "replaced": [
+            {"was": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening", "by": "W6"},
+            {"was": "Whoever is late with a chore gets a text at 7 in the evening", "word": "W3", "quote": "text them at 7 instead", "by": "W6"}
+          ]
+        },
+        "out/sorted.json": {"through": "W6", "nothing": ["W5"], "asked": []}
+      }
+    },
+    "going back to something replaced": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "words.json": [
+          {"id": "W1", "kind": "said", "about": "", "words": "a page that shows today's chores for everyone in the house, no logins"},
+          {"id": "W2", "kind": "said", "about": "", "words": "text whoever is late at 8 in the evening"},
+          {"id": "W3", "kind": "said", "about": "", "words": "text them at 7 instead"},
+          {"id": "W4", "kind": "approval", "about": "", "words": "looks good"},
+          {"id": "W5", "kind": "said", "about": "", "words": "thanks"},
+          {"id": "W6", "kind": "said", "about": "", "words": "text them at 8 after all"}
+        ],
+        "out/wants.json": {
+          "wants": [
+            {"want": "One page shows today's chores for everyone in the house", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+            {"want": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W6", "quote": "text them at 8 after all"}
+          ],
+          "ruled_out": [{"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login", "logins", "log in", "sign in"]}],
+          "replaced": [
+            {"was": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening", "by": "W6"},
+            {"was": "Whoever is late with a chore gets a text at 7 in the evening", "word": "W3", "quote": "text them at 7 instead", "by": "W6"}
+          ]
+        },
+        "out/sorted.json": {"through": "W6", "nothing": ["W5"], "asked": []}
+      }
+    },
+    "replaced by another part of the same entry": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "words.json": [
+          {"id": "W1", "kind": "said", "about": "", "words": "a page that shows today's chores for everyone in the house, no logins"},
+          {"id": "W2", "kind": "said", "about": "", "words": "text whoever is late at 8, no, at 7"}
+        ],
+        "out/wants.json": {
+          "wants": [
+            {"want": "One page shows today's chores for everyone in the house", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+            {"want": "Whoever is late with a chore gets a text at 7 in the evening", "word": "W2", "quote": "at 7"}
+          ],
+          "ruled_out": [{"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login", "logins", "log in", "sign in"]}],
+          "replaced": [{"was": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8", "by": "W2"}]
+        },
+        "out/sorted.json": {"through": "W2", "nothing": [], "asked": []}
+      }
+    },
+    "a term only inside longer words": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "words.json": [
+          {"id": "W1", "kind": "said", "about": "", "words": "a page that shows today's chores, no PINs"},
+          {"id": "W2", "kind": "said", "about": "", "words": "pinned chores stay at the top, and a wheel you spin picks who does the dishes"}
+        ],
+        "out/wants.json": {
+          "wants": [
+            {"want": "One page shows today's chores", "word": "W1", "quote": "a page that shows today's chores"},
+            {"want": "Pinned chores stay at the top", "word": "W2", "quote": "pinned chores stay at the top"},
+            {"want": "A wheel you spin picks who does the dishes", "word": "W2", "quote": "a wheel you spin picks who does the dishes"}
+          ],
+          "ruled_out": [{"thing": "PINs", "word": "W1", "quote": "no PINs", "terms": ["pin", "pins"]}],
+          "replaced": []
+        },
+        "out/sorted.json": {"through": "W2", "nothing": [], "asked": []}
+      }
+    },
+    "words missing, with out given": {
+      "reply": "Missing: words: the words.json that keeps what the owner said",
+      "inputs": {"out": "<root>/out"},
+      "files": {"out/wants.json": null, "out/sorted.json": null}
+    }
+  },
+
+  "fails": {
+    "a reply with no line": {"reply": "", "breaks": [["reply-form", "reply"]]},
+    "a line that is none of them": {"reply": "Done.", "breaks": [["reply-form", "reply"]]},
+    "a Missing line beside a Wrote line": {"reply": "Missing: out: a folder\nWrote: <root>/out/sorted.json", "breaks": [["reply-form", "reply"]]},
+    "a Missing line beside a question": {
+      "reply": "Missing: out: a folder\nQ1: You said \"no logins\" and \"each person signs in to see their own chores\". Which stands? Pick: No logins: one list for the whole house",
+      "breaks": [["reply-form", "reply"]]
+    },
+    "nothing new, and a question": {
+      "reply": "Nothing new since W5.\nQ1: You said \"no logins\" and \"each person signs in to see their own chores\". Which stands? Pick: No logins: one list for the whole house",
+      "breaks": [["reply-form", "reply"]]
+    },
+    "no wants line for a new wants.json": {
+      "reply": "Wrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "breaks": [["wrote-lines", "Wrote: <root>/out/sorted.json"]]
+    },
+    "a wants line for a wants.json left as it was": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "out/.wants.json": {
+          "wants": [
+            {"want": "One page shows today's chores for everyone in the house", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+            {"want": "Whoever is late with a chore gets a text at 7 in the evening", "word": "W3", "quote": "text them at 7 instead"}
+          ],
+          "ruled_out": [{"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login", "logins", "log in", "sign in"]}],
+          "replaced": [{"was": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening", "by": "W3"}]
+        }
+      },
+      "breaks": [["wrote-lines", "Wrote: <root>/out/wants.json"]]
+    },
+    "the lines in the wrong order": {
+      "reply": "Wrote: <root>/out/sorted.json\nWrote: <root>/out/wants.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "breaks": [["wrote-lines", "Wrote: <root>/out/sorted.json"]]
+    },
+    "the same line twice": {
+      "reply": "Wrote: <root>/out/sorted.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "out/.wants.json": {
+          "wants": [
+            {"want": "One page shows today's chores for everyone in the house", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+            {"want": "Whoever is late with a chore gets a text at 7 in the evening", "word": "W3", "quote": "text them at 7 instead"}
+          ],
+          "ruled_out": [{"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login", "logins", "log in", "sign in"]}],
+          "replaced": [{"was": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening", "by": "W3"}]
+        }
+      },
+      "breaks": [["wrote-lines", "Wrote: <root>/out/sorted.json"]]
+    },
+    "only wants.json written": {
+      "reply": "Wrote: <root>/out/wants.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "out/.wants.json": {
+          "wants": [
+            {"want": "One page shows today's chores for everyone in the house", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+            {"want": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening"}
+          ],
+          "ruled_out": [{"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login", "logins", "log in", "sign in"]}],
+          "replaced": []
+        }
+      },
+      "breaks": [["wrote-lines", "Wrote: <root>/out/wants.json"]]
+    },
+    "a line for a file outside out": {
+      "reply": "Wrote: <root>/other/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "out/.wants.json": {
+          "wants": [
+            {"want": "One page shows today's chores for everyone in the house", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+            {"want": "Whoever is late with a chore gets a text at 7 in the evening", "word": "W3", "quote": "text them at 7 instead"}
+          ],
+          "ruled_out": [{"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login", "logins", "log in", "sign in"]}],
+          "replaced": [{"was": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening", "by": "W3"}]
+        },
+        "other/sorted.json": {}
+      },
+      "breaks": [["wrote-lines", "Wrote: <root>/other/sorted.json"]]
+    },
+    "a line for another file in out": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/notes.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {"out/notes.json": {}},
+      "breaks": [["wrote-lines", "Wrote: <root>/out/wants.json"]]
+    },
+    "a file named that isn't there": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {"out/sorted.json": null},
+      "breaks": [["files-there", "<root>/out/sorted.json"], ["sorted-form", "<root>/out/sorted.json"]]
+    },
+    "a file named that isn't text": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {"out/sorted.json": "\udcff"},
+      "breaks": [["files-there", "<root>/out/sorted.json"], ["sorted-form", "<root>/out/sorted.json"]]
+    },
+    "wants.json without its replaced list": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "out/wants.json": {
+          "wants": [{"want": "One page shows today's chores for everyone in the house", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"}],
+          "ruled_out": []
+        }
+      },
+      "breaks": [["wants-form", "<root>/out/wants.json"]]
+    },
+    "sorted.json without asked": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {"out/sorted.json": {"through": "W5", "nothing": ["W5"]}},
+      "breaks": [["sorted-form", "<root>/out/sorted.json"]]
+    },
+    "words that aren't text": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "words.json": [
+          {"id": "W1", "kind": "said", "about": "", "words": 5},
+          {"id": "W2", "kind": "said", "about": "", "words": "text whoever is late at 8 in the evening"},
+          {"id": "W3", "kind": "said", "about": "", "words": "text them at 7 instead"},
+          {"id": "W4", "kind": "approval", "about": "", "words": "looks good"},
+          {"id": "W5", "kind": "said", "about": "", "words": "thanks"}
+        ]
+      },
+      "breaks": [["words-read", "<root>/words.json"]]
+    },
+    "a words.json that isn't a list": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {"words.json": {}},
+      "breaks": [["words-read", "<root>/words.json"]]
+    },
+    "nothing new since another id": {
+      "reply": "Nothing new since W4.",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "breaks": [["nothing-new-id", "Nothing new since W4."]]
+    },
+    "a question and no open-wants.json": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json\nQ1: You said \"no logins\" and \"each person signs in to see their own chores\". Which stands? Pick: No logins: one list for the whole house",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "breaks": [["open-form", "<root>/out/open-wants.json"]]
+    },
+    "a question whose pick differs in the file": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json\nQ1: You said \"no logins\" and \"each person signs in to see their own chores\". Which stands? Pick: Everyone has a list of their own",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "words.json": [
+          {"id": "W1", "kind": "said", "about": "", "words": "a page that shows today's chores for everyone in the house, no logins"},
+          {"id": "W2", "kind": "said", "about": "", "words": "text whoever is late at 8 in the evening"},
+          {"id": "W3", "kind": "said", "about": "", "words": "text them at 7 instead"},
+          {"id": "W4", "kind": "approval", "about": "", "words": "looks good"},
+          {"id": "W5", "kind": "said", "about": "", "words": "thanks"},
+          {"id": "W6", "kind": "said", "about": "", "words": "each person signs in to see their own chores"}
+        ],
+        "out/sorted.json": {"through": "W6", "nothing": ["W5"], "asked": ["W6"]},
+        "out/open-wants.json": {
+          "title": "Chores: wants",
+          "questions": [
+            {"id": "Q1", "question": "You said \"no logins\" and \"each person signs in to see their own chores\". Which stands?", "pick": "No logins: one list for the whole house", "why": "The page works for everyone without it"}
+          ]
+        }
+      },
+      "breaks": [["open-form", "<root>/out/open-wants.json"]]
+    },
+    "a question in the file that the reply hasn't": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json\nQ1: You said \"no logins\" and \"each person signs in to see their own chores\". Which stands? Pick: No logins: one list for the whole house",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "words.json": [
+          {"id": "W1", "kind": "said", "about": "", "words": "a page that shows today's chores for everyone in the house, no logins"},
+          {"id": "W2", "kind": "said", "about": "", "words": "text whoever is late at 8 in the evening"},
+          {"id": "W3", "kind": "said", "about": "", "words": "text them at 7 instead"},
+          {"id": "W4", "kind": "approval", "about": "", "words": "looks good"},
+          {"id": "W5", "kind": "said", "about": "", "words": "thanks"},
+          {"id": "W6", "kind": "said", "about": "", "words": "each person signs in to see their own chores"}
+        ],
+        "out/sorted.json": {"through": "W6", "nothing": ["W5"], "asked": ["W6"]},
+        "out/open-wants.json": {
+          "title": "Chores: wants",
+          "questions": [
+            {"id": "Q1", "question": "You said \"no logins\" and \"each person signs in to see their own chores\". Which stands?", "pick": "No logins: one list for the whole house", "why": "The page works for everyone without it"},
+            {"id": "Q2", "question": "Texts at 7?", "pick": "Yes", "why": "Said last"}
+          ]
+        }
+      },
+      "breaks": [["open-form", "<root>/out/open-wants.json"]]
+    },
+    "open-wants.json left when nothing is asked": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "out/open-wants.json": {
+          "title": "Chores: wants",
+          "questions": [
+            {"id": "Q1", "question": "You said \"no logins\" and \"each person signs in to see their own chores\". Which stands?", "pick": "No logins: one list for the whole house", "why": "The page works for everyone without it"}
+          ]
+        }
+      },
+      "breaks": [["asked-open", "asked"], ["open-form", "<root>/out/open-wants.json"]]
+    },
+    "an entry asked about and no open-wants.json": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "words.json": [
+          {"id": "W1", "kind": "said", "about": "", "words": "a page that shows today's chores for everyone in the house, no logins"},
+          {"id": "W2", "kind": "said", "about": "", "words": "text whoever is late at 8 in the evening"},
+          {"id": "W3", "kind": "said", "about": "", "words": "text them at 7 instead"},
+          {"id": "W4", "kind": "approval", "about": "", "words": "looks good"},
+          {"id": "W5", "kind": "said", "about": "", "words": "thanks"},
+          {"id": "W6", "kind": "said", "about": "", "words": "each person signs in to see their own chores"}
+        ],
+        "out/sorted.json": {"through": "W6", "nothing": ["W5"], "asked": ["W6"]},
+        "out/open-wants.json": null
+      },
+      "breaks": [["asked-open", "asked"]]
+    },
+    "through before the last said": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {"out/sorted.json": {"through": "W3", "nothing": [], "asked": []}},
+      "breaks": [["through-last", "W3"]]
+    },
+    "a said entry not placed": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {"out/sorted.json": {"through": "W5", "nothing": [], "asked": []}},
+      "breaks": [["all-placed", "['W5']"]]
+    },
+    "an id placed that words.json lacks": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {"out/sorted.json": {"through": "W5", "nothing": ["W5", "W9"], "asked": []}},
+      "breaks": [["all-placed", "['W9']"]]
+    },
+    "an approval placed": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {"out/sorted.json": {"through": "W5", "nothing": ["W4", "W5"], "asked": []}},
+      "breaks": [["left-out", "words"]]
+    },
+    "an entry in nothing placed too": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {"out/sorted.json": {"through": "W5", "nothing": ["W3", "W5"], "asked": []}},
+      "breaks": [["nothing-alone", "W3"]]
+    },
+    "a quote that isn't in its entry": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "out/wants.json": {
+          "wants": [
+            {"want": "One page shows today's chores for everyone in the house", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+            {"want": "Whoever is late with a chore gets a text at 7 in the evening", "word": "W3", "quote": "text them at seven"}
+          ],
+          "ruled_out": [{"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login", "logins", "log in", "sign in"]}],
+          "replaced": [{"was": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening", "by": "W3"}]
+        }
+      },
+      "breaks": [["quotes-exact", "W3"]]
+    },
+    "replaced by an earlier entry": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "out/wants.json": {
+          "wants": [
+            {"want": "One page shows today's chores for everyone in the house", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+            {"want": "Whoever is late with a chore gets a text at 7 in the evening", "word": "W3", "quote": "text them at 7 instead"}
+          ],
+          "ruled_out": [{"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login", "logins", "log in", "sign in"]}],
+          "replaced": [{"was": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening", "by": "W1"}]
+        }
+      },
+      "breaks": [["by-order", "W1"]]
+    },
+    "replaced by itself, with nothing else said in it": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "out/wants.json": {
+          "wants": [
+            {"want": "One page shows today's chores for everyone in the house", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+            {"want": "Whoever is late gets a text", "word": "W2", "quote": "text whoever is late at 8 in the evening"}
+          ],
+          "ruled_out": [{"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login", "logins", "log in", "sign in"]}],
+          "replaced": [{"was": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening", "by": "W2"}]
+        },
+        "out/sorted.json": {"through": "W5", "nothing": ["W3", "W5"], "asked": []}
+      },
+      "breaks": [["by-order", "W2"]]
+    },
+    "replaced by what doesn't stand": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "out/wants.json": {
+          "wants": [
+            {"want": "One page shows today's chores for everyone in the house", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+            {"want": "Whoever is late with a chore gets a text at 7 in the evening", "word": "W3", "quote": "text them at 7 instead"}
+          ],
+          "ruled_out": [{"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login", "logins", "log in", "sign in"]}],
+          "replaced": [{"was": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening", "by": "W5"}]
+        }
+      },
+      "breaks": [["by-stands", "W5"]]
+    },
+    "replaced and standing too": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "out/wants.json": {
+          "wants": [
+            {"want": "One page shows today's chores for everyone in the house", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+            {"want": "Whoever is late with a chore gets a text at 7 in the evening", "word": "W3", "quote": "text them at 7 instead"},
+            {"want": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8"}
+          ],
+          "ruled_out": [{"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login", "logins", "log in", "sign in"]}],
+          "replaced": [{"was": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening", "by": "W3"}]
+        }
+      },
+      "breaks": [["replaced-gone", "W2"]]
+    },
+    "a want that holds a term, in capitals": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "out/wants.json": {
+          "wants": [
+            {"want": "One page shows today's chores, with a Login button", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+            {"want": "Whoever is late with a chore gets a text at 7 in the evening", "word": "W3", "quote": "text them at 7 instead"}
+          ],
+          "ruled_out": [{"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login", "logins", "log in", "sign in"]}],
+          "replaced": [{"was": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening", "by": "W3"}]
+        }
+      },
+      "breaks": [["terms-absent", "W1"]]
+    },
+    "an earlier want gone": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "out/.wants.json": {
+          "wants": [
+            {"want": "One page shows today's chores for everyone in the house", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+            {"want": "Whoever is late with a chore gets a text at 7 in the evening", "word": "W3", "quote": "text them at 7 instead"}
+          ],
+          "ruled_out": [{"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login", "logins", "log in", "sign in"]}],
+          "replaced": [{"was": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening", "by": "W3"}]
+        },
+        "out/wants.json": {
+          "wants": [{"want": "Whoever is late with a chore gets a text at 7 in the evening", "word": "W3", "quote": "text them at 7 instead"}],
+          "ruled_out": [{"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login", "logins", "log in", "sign in"]}],
+          "replaced": [{"was": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening", "by": "W3"}]
+        }
+      },
+      "breaks": [["earlier-kept", "W1"]]
+    },
+    "an earlier thing reworded": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "out/.wants.json": {
+          "wants": [
+            {"want": "One page shows today's chores for everyone in the house", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+            {"want": "Whoever is late with a chore gets a text at 7 in the evening", "word": "W3", "quote": "text them at 7 instead"}
+          ],
+          "ruled_out": [{"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login", "logins", "log in", "sign in"]}],
+          "replaced": [{"was": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening", "by": "W3"}]
+        },
+        "out/wants.json": {
+          "wants": [
+            {"want": "One page shows today's chores for everyone in the house", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+            {"want": "Whoever is late with a chore gets a text at 7 in the evening", "word": "W3", "quote": "text them at 7 instead"}
+          ],
+          "ruled_out": [{"thing": "Logging in", "word": "W1", "quote": "no logins", "terms": ["login", "logins", "log in", "sign in"]}],
+          "replaced": [{"was": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening", "by": "W3"}]
+        }
+      },
+      "breaks": [["earlier-kept", "W1"]]
+    },
+    "an earlier replaced item reworded": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "out/.wants.json": {
+          "wants": [
+            {"want": "One page shows today's chores for everyone in the house", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+            {"want": "Whoever is late with a chore gets a text at 7 in the evening", "word": "W3", "quote": "text them at 7 instead"}
+          ],
+          "ruled_out": [{"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login", "logins", "log in", "sign in"]}],
+          "replaced": [{"was": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening", "by": "W3"}]
+        },
+        "out/wants.json": {
+          "wants": [
+            {"want": "One page shows today's chores for everyone in the house", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+            {"want": "Whoever is late with a chore gets a text at 7 in the evening", "word": "W3", "quote": "text them at 7 instead"}
+          ],
+          "ruled_out": [{"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login", "logins", "log in", "sign in"]}],
+          "replaced": [{"was": "A text at 8", "word": "W2", "quote": "text whoever is late at 8 in the evening", "by": "W3"}]
+        }
+      },
+      "breaks": [["earlier-kept", "W2"]]
+    },
+    "earlier terms cut short": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "out/.wants.json": {
+          "wants": [
+            {"want": "One page shows today's chores for everyone in the house", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+            {"want": "Whoever is late with a chore gets a text at 7 in the evening", "word": "W3", "quote": "text them at 7 instead"}
+          ],
+          "ruled_out": [{"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login", "logins", "log in", "sign in"]}],
+          "replaced": [{"was": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening", "by": "W3"}]
+        },
+        "out/wants.json": {
+          "wants": [
+            {"want": "One page shows today's chores for everyone in the house", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+            {"want": "Whoever is late with a chore gets a text at 7 in the evening", "word": "W3", "quote": "text them at 7 instead"}
+          ],
+          "ruled_out": [{"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login"]}],
+          "replaced": [{"was": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening", "by": "W3"}]
+        }
+      },
+      "breaks": [["earlier-kept", "W1"]]
+    },
+    "a term added that holds no earlier one": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "out/.wants.json": {
+          "wants": [
+            {"want": "One page shows today's chores for everyone in the house", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+            {"want": "Whoever is late with a chore gets a text at 7 in the evening", "word": "W3", "quote": "text them at 7 instead"}
+          ],
+          "ruled_out": [{"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login", "logins", "log in", "sign in"]}],
+          "replaced": [{"was": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening", "by": "W3"}]
+        },
+        "out/wants.json": {
+          "wants": [
+            {"want": "One page shows today's chores for everyone in the house", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+            {"want": "Whoever is late with a chore gets a text at 7 in the evening", "word": "W3", "quote": "text them at 7 instead"}
+          ],
+          "ruled_out": [{"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login", "logins", "log in", "sign in", "password"]}],
+          "replaced": [{"was": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening", "by": "W3"}]
+        }
+      },
+      "breaks": [["earlier-kept", "W1"]]
+    },
+    "a term grown into a word that only holds its letters": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "out/.wants.json": {
+          "wants": [
+            {"want": "One page shows today's chores for everyone in the house", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+            {"want": "Whoever is late with a chore gets a text at 7 in the evening", "word": "W3", "quote": "text them at 7 instead"}
+          ],
+          "ruled_out": [{"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login", "logins", "log", "sign in"]}],
+          "replaced": [{"was": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening", "by": "W3"}]
+        },
+        "out/wants.json": {
+          "wants": [
+            {"want": "One page shows today's chores for everyone in the house", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+            {"want": "Whoever is late with a chore gets a text at 7 in the evening", "word": "W3", "quote": "text them at 7 instead"}
+          ],
+          "ruled_out": [{"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login", "logins", "catalog", "sign in"]}],
+          "replaced": [{"was": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening", "by": "W3"}]
+        }
+      },
+      "breaks": [["earlier-kept", "W1"]]
+    },
+    "a term given to an earlier thing that had none": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "out/.wants.json": {
+          "wants": [
+            {"want": "One page shows today's chores for everyone in the house", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+            {"want": "Whoever is late with a chore gets a text at 7 in the evening", "word": "W3", "quote": "text them at 7 instead"}
+          ],
+          "ruled_out": [{"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": []}],
+          "replaced": [{"was": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening", "by": "W3"}]
+        },
+        "out/wants.json": {
+          "wants": [
+            {"want": "One page shows today's chores for everyone in the house", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+            {"want": "Whoever is late with a chore gets a text at 7 in the evening", "word": "W3", "quote": "text them at 7 instead"}
+          ],
+          "ruled_out": [{"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login"]}],
+          "replaced": [{"was": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening", "by": "W3"}]
+        }
+      },
+      "breaks": [["earlier-kept", "W1"]]
+    },
+    "a .wants.json not in its form": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {"out/.wants.json": {"wants": []}},
+      "breaks": [["earlier-kept", ".wants.json"]]
+    }
+  }
+}

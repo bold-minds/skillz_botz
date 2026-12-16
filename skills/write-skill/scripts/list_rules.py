@@ -10,9 +10,9 @@ Usage (the first line runs it through uv, which fetches the pinned Python and ma
     list_rules.py <sources> <out>
 
 <sources> is write-skill's working folder for one skill, made when it isn't there: the owner's words, in any .md or .txt
-file at its top, and what each run leaves. <out> is the skill's folder. When the first run finds a skill in it, it
-copies it to <sources>/old, and every run lists the old skill from there. In <plugin>/.sources, the working folder gets
-a .gitignore that keeps it out of git, before anything else is done.
+file at its top, and what each run leaves. <out> is the skill's folder. A skill found in it before any row is ruled is
+copied to <sources>/old, and every later run lists the old skill from there. In <plugin>/.sources, the working folder
+gets a .gitignore that keeps it out of git, before anything else is written.
 
 Writes <sources>/sentences.json, a list of rows `{"id", "source", "text"}`, and prints the count. A row's source is
 its file, an old skill's after `old:`. The old skill's files that sort.json skips are left out, and counted.
@@ -32,10 +32,10 @@ A row listed on an earlier run keeps its id, and <sources>/rulings.json keeps it
 `skill` the folder is for. A row that is no longer there goes, unless the skill still says it, where its ruling's
 `line` or `rule` names and no kept row's does: then it stays, ruled `drop`, until that is taken out.
 
-Stops, writing nothing, when <sources> holds a file that is neither words nor a run's, sits inside <out>, was used for
-another skill, never saw the skill in <out>, or has rulings but no rows; when <out> isn't named action-object or isn't
-in a plugin's skills folder; when there is no row to list; when a file of words isn't UTF-8 text; or when a run's JSON
-file can't be read.
+Stops, writing nothing, when <out> isn't named action-object or isn't in a plugin's skills folder. Stops, leaving no
+more than that .gitignore, when <sources> holds a file that is neither words nor a run's, sits inside <out>, was used
+for another skill, or has lost the rows or the old skill its rulings are for; when there is no row to list; when a
+file of words isn't UTF-8 text; when a run's JSON file can't be read; or when the old skill can't be copied whole.
 """
 
 import argparse
@@ -49,7 +49,7 @@ from pathlib import Path
 from typing import Any
 
 from markdown_it import MarkdownIt
-from rulings import carried, places
+from rulings import carried
 
 CONFIG: dict[str, Any] = json.loads((Path(__file__).resolve().parents[1] / "sort.json").read_text(encoding="utf-8"))
 # what the runs leave in the working folder, beside the owner's words
@@ -61,7 +61,9 @@ SENTENCES, RULINGS, UNITS, OLD_RULES, DROPPED, OLD = OURS = (
     "dropped.md",
     "old",
 )
-SKILL, SETTINGS = "skill", "settings"  # beside the rulings: whose they are, and the model and effort it runs on
+# beside the rulings: whose they are, and the model and effort it runs on
+SKILL, SETTINGS = "skill", "settings"
+BESIDE = {SKILL, SETTINGS}
 WORDS = (".md", ".txt")
 MARKDOWN = MarkdownIt("commonmark").enable("table").disable("html_block")
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---(?:\n|\Z)", re.DOTALL)
@@ -139,11 +141,11 @@ def units(name: str, script: Path) -> list[dict[str, Any]]:
 
 def old_files(old: Path) -> tuple[dict[str, Path], list[str]]:
     """Find the old skill's files to list, each by its path in it, in name order; and a line for those skipped."""
-    names = sorted(path.relative_to(old) for path in old.rglob("*") if path.is_file())
+    names = sorted(path.relative_to(old) for path in old.rglob("*", recurse_symlinks=True) if path.is_file())
     skipped = {pattern: [name for name in names if name.full_match(pattern)] for pattern in CONFIG["old_skipped"]}
     files = {name.as_posix(): old / name for name in names if not any(name in each for each in skipped.values())}
     return files, [
-        f"left out {len(each)} files in the old skill's {pattern}" for pattern, each in skipped.items() if each
+        f"left out {len(each)} of the old skill's files, in {pattern}" for pattern, each in skipped.items() if each
     ]
 
 
@@ -202,16 +204,8 @@ def listing(sources: Path, files: dict[str, Path], before: list[dict[str, Any]])
     return rows
 
 
-def misplaced(sources: Path, out: Path) -> str:
-    """Find what the sources folder holds, or sits in, that it must not, or a skill's folder that isn't named right.
-
-    Gives the line saying so, or nothing.
-    """
-    extra = sorted(path.name for path in sources.glob("[!.]*") if path.suffix not in WORDS and path.name not in OURS)
-    if extra:
-        return f"{sources} holds {', '.join(extra)}; it takes only .md and .txt files, so take them out"
-    if sources.resolve().is_relative_to(out.resolve()):
-        return f"{sources} is inside {out}; keep the sources outside the skill's folder"
+def misplaced(out: Path) -> str:
+    """Find why a folder can't be a skill's, by its name and where it is: the line saying so, or nothing."""
     if not NAME.fullmatch(out.resolve().name):
         return f"{out} isn't named action-object, two lowercase words and a hyphen; rename it"
     skills = out.resolve().parent
@@ -220,23 +214,24 @@ def misplaced(sources: Path, out: Path) -> str:
     return ""
 
 
-def unknown(sources: Path, out: Path, skill: str, before: list[dict[str, Any]], ruled: dict[str, Any]) -> str:
-    """Find why a working folder isn't this skill's, from its rows and rulings: the line saying so, or nothing."""
+def unfit(sources: Path, out: Path, skill: str, before: list[dict[str, Any]], ruled: dict[str, Any]) -> str:
+    """Find why a folder can't be the skill's working folder, by what it holds and where it is.
+
+    Gives the line saying so, or nothing.
+    """
+    extra = sorted(path.name for path in sources.glob("[!.]*") if path.suffix not in WORDS and path.name not in OURS)
+    if extra:
+        return f"{sources} holds {', '.join(extra)}; it takes only .md and .txt files, so take them out"
+    if sources.resolve().is_relative_to(out.resolve()):
+        return f"{sources} is inside {out}; keep the sources outside the skill's folder"
     if ruled.get(SKILL, skill) != skill:
         return f"{sources} was used for {ruled[SKILL]}, not {skill}; give each skill a working folder of its own"
-    if not before and ruled.keys() - {SKILL, SETTINGS}:
+    if not before and ruled.keys() - BESIDE:
         return (
             f"{sources / SENTENCES}, which says what each ruling is for, is gone; put it back, or delete {RULINGS} too"
         )
-    if not before or (sources / OLD).exists():
-        return ""
-    if any(row["source"].startswith(f"{OLD}:") for row in before):
+    if any(row["source"].startswith(f"{OLD}:") for row in before) and not (sources / OLD).exists():
         return f"{sources / OLD}, the copy of the old skill, is gone; put it back"
-    if (out / "SKILL.md").exists() and not any(map(places, ruled.values())):
-        return (
-            f"{out} holds a skill {sources} neither copied nor wrote; use another folder or, if a run died while"
-            f" writing it, delete {out / 'SKILL.md'} and run again"
-        )
     return ""
 
 
@@ -269,35 +264,36 @@ def list_all(sources: Path, out: Path) -> list[str]:
     """Write the old skill's copy, its scripts' units, the rows and their rulings; gives the lines saying how many.
 
     Raises:
-        ValueError: The listing stops, and why; nothing is written.
+        ValueError: The listing stops, and why.
+        OSError: The old skill can't be copied whole.
 
     """
-    plugin, ignore = out.resolve().parent.parent, sources / ".gitignore"
-    if sources.resolve().parent == plugin / ".sources" and plugin.is_dir() and not ignore.exists():
+    if stop := misplaced(out):
+        raise ValueError(stop)
+    plugin, ignore = out.resolve().parents[1], sources / ".gitignore"
+    if sources.resolve().parent == plugin / ".sources" and not ignore.exists():
         sources.mkdir(parents=True, exist_ok=True)
         ignore.write_text("*\n", encoding="utf-8")  # first of all: the owner's words never go in a public repo
-    if stop := misplaced(sources, out):
-        raise ValueError(stop)
     skill = f"{load(plugin / '.claude-plugin' / 'plugin.json', dict).get('name')}:{out.resolve().name}"
     before, ruled = load(sources / SENTENCES, list), load(sources / RULINGS, dict)
-    if stop := unknown(sources, out, skill, before, ruled):
+    if stop := unfit(sources, out, skill, before, ruled):
         raise ValueError(stop)
-    old, copy = sources / OLD, sources / ".old"  # the copy's name until it is whole
-    shutil.rmtree(copy, ignore_errors=True)
-    try:
-        if not before and not old.exists() and out.is_dir():
-            old = shutil.copytree(out, copy)
-        files, skipped = old_files(old)
-        parts = [unit for name, path in files.items() if is_script(name, path) for unit in units(name, path)]
-        rows = listing(sources, files, before)
-        if not rows:
-            stop = f"{out} holds no skill and {sources} no words; say there, in a .md file, what the skill is for"
-            raise ValueError(stop)
-        if copy.exists():
-            copy.rename(sources / OLD)
-    finally:
-        shutil.rmtree(copy, ignore_errors=True)
+    old = sources / OLD
+    # until a row is ruled no run has written in `out`, so a skill there is the old one
+    uncopied = out.is_dir() and not old.exists() and not ruled.keys() - BESIDE
+    files, skipped = old_files(out if uncopied else old)
+    parts = [unit for name, path in files.items() if is_script(name, path) for unit in units(name, path)]
+    rows = listing(sources, files, before)
+    if not rows:
+        stop = f"{out} holds no skill and {sources} no words; say there, in a .md file, what the skill is for"
+        raise ValueError(stop)
     rows, rulings = carried(out, rows, before, ruled)
+    if uncopied:
+        try:
+            shutil.copytree(out, old)
+        except OSError:
+            shutil.rmtree(old, ignore_errors=True)  # the next run would take half a copy for the whole
+            raise
     settings = {SETTINGS: ruled[SETTINGS]} if SETTINGS in ruled else {}
     sources.mkdir(parents=True, exist_ok=True)
     save(sources / UNITS, parts)

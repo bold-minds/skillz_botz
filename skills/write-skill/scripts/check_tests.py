@@ -22,10 +22,9 @@ import subprocess  # ruff: ignore[suspicious-subprocess-import]: runs the skill'
 import sys
 from pathlib import Path
 
-from report import fail, report
+from report import ENDS, fail, report
 
 PYTHON = f"{sys.version_info.major}.{sys.version_info.minor}"
-RUNS = re.compile(r"^\s*sys\.exit\(skill_check\.main\(", re.MULTILINE)  # how a skill's own check ends
 FAILED = re.compile(r"(?:failures|errors)=(\d+)")  # in the last line unittest prints
 
 
@@ -45,8 +44,7 @@ def check(out: Path) -> tuple[list[str], int | None]:
 
     How many is None when there are no tests to run.
     """
-    # a skill may keep an old check script too, which doesn't run on skill_check
-    checks = [script for script in (out / "scripts").glob("check_*.py") if RUNS.search(script.read_text("utf-8"))]
+    checks = [script for script in (out / "scripts").glob("check_*.py") if ENDS.search(script.read_text("utf-8"))]
     if not checks:
         return [], 0
     tests = out / "tests" / f"test_{checks[0].name}"

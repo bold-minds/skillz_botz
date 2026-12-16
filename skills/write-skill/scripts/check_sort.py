@@ -34,7 +34,7 @@ from typing import Any
 
 import yaml
 from markdown_it import MarkdownIt
-from report import fail, load, report
+from report import ENDS, fail, load, report
 from rulings import places, still_said
 
 KEPT = ("teach", "check")
@@ -117,8 +117,9 @@ def misfit(
         "W11": check is not None
         and not ((fields.get("hooks"), fields.get("background")) == wanted and os.access(check, os.X_OK)),
         "W12": check is None,
-        "W14": check is not None and f"scripts/{check.name}" not in last,
-        "W16": check is not None and not (f'"{LIBRARY}"' in code and "skill_check.main(__file__, broken)" in code),
+        "W14": check is not None
+        and not (f"${{CLAUDE_SKILL_DIR}}/scripts/{check.name}" in last and "never through `python`" in last),
+        "W16": check is not None and not (f'"{LIBRARY}"' in code and ENDS.search(code)),
     }
 
 

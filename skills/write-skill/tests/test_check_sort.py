@@ -48,7 +48,7 @@ NO_ROWS = "| Input | What it must hold |\n|---|---|"
 TABLE = f"{NO_ROWS}\n| `task` | A title and a few lines |"
 FIRST = "1. Check the task against `## In`."  # Act's first step
 STEP = "2. Name a git branch for the task."  # the line that says R1
-LAST = "3. Run `${CLAUDE_SKILL_DIR}/scripts/check_branch.py` on the reply and fix what it prints."
+LAST = "3. Run `${CLAUDE_SKILL_DIR}/scripts/check_branch.py <the file>` as it stands, never through `python`."
 
 
 def skill_md(front: str = FRONT, headings: tuple[str, ...] = HEADINGS, **parts: str) -> dict[str, str]:
@@ -231,7 +231,9 @@ PASSES = {
     ),
     "written: the last step may run over several lines": (
         OUT,
-        RULED | WRITTEN | skill_md(last="3. Check the reply:\n   `${CLAUDE_SKILL_DIR}/scripts/check_branch.py`."),
+        RULED
+        | WRITTEN
+        | skill_md(last="3. Check it:\n   `${CLAUDE_SKILL_DIR}/scripts/check_branch.py`,\n   never through `python`."),
     ),
     "written: a skill that runs apart has no hook": (OUT, RULED | WRITTEN | skill_md(FRONT.replace(HOOK, APART))),
     "written: a skill that only starts a workflow has no check, hook, model or effort": (
@@ -420,6 +422,10 @@ BREAKS = {
     "W13: an input has no row": shape("W13", skill_md(FRONT.replace("[task]", "[task, out]"))),
     "W13: a row isn't an input": shape("W13", skill_md(table=f"{TABLE}\n| `repo` | The repository |")),
     "W14: the last step doesn't run the check": shape("W14", skill_md(last=f"{LAST}\n4. Reply with the name.")),
+    "W14: the last step doesn't say how to start the check": shape(
+        "W14", skill_md(last="3. Run `${CLAUDE_SKILL_DIR}/scripts/check_branch.py` on the reply.")
+    ),
+    "W16: the check ends in another way": shape("W16", {CHECK: RUNS.replace("sys.exit(", "print(")}),
     "W15: an input's name follows a $": shape("W15", skill_md(step=f"{STEP}\nIts title is in $task.")),
     "W15: all the arguments are filled in": shape("W15", skill_md(step=f"{STEP}\nThe task: $ARGUMENTS")),
     "W15: the first argument is filled in": shape("W15", skill_md(step=f"{STEP}\nThe task: $0")),

@@ -54,12 +54,12 @@
         "b.json": {"tea": 2},
         "a.txt": "Shut <it>"
       },
-      "added": ["cost=b.json", "sign=a.txt", "all=a.txt", "all[]=b.json", "all[]=a.txt"],
+      "added": "cost=b.json sign=a.txt all=a.txt all[]=b.json all[]=a.txt",
       "page": "Fair 2 Shut &lt;it&gt; [{&#39;tea&#39;: 2}, &#39;Shut &lt;it&gt;&#39;]"
     },
-    "the stamp is the sha256 of the data and the added files, not of the template": {
+    "the stamp is of the data and the added files, not the template: the sha256 of {\"name\": \"Fair\", \"sign\": \"Shut it\"}": {
       "files": {"page.html": "{{ made_from }}", "data.json": {"name": "Fair"}, "a.txt": "Shut it"},
-      "added": ["sign=a.txt"],
+      "added": "sign=a.txt",
       "page": "366e2297184be47b88d5f80b6b1c8f002ad609b57941ac45c95960d4e55e56b4"
     }
   },
@@ -73,19 +73,24 @@
       "files": {"page.html": "", "data.json": []},
       "prints": "make-page: data.json: isn't a JSON object\n"
     },
+    "an added file isn't JSON": {
+      "files": {"page.html": "", "b.json": "\n\n"},
+      "added": "cost=b.json",
+      "prints": "make-page: b.json: Expecting value: line 3 column 1 (char 2)\n"
+    },
     "an added file isn't UTF-8": {
       "files": {"page.html": "", "a.txt": "\udcff"},
-      "added": ["sign=a.txt"],
+      "added": "sign=a.txt",
       "prints": "make-page: a.txt: 'utf-8' codec can't decode byte 0xff in position 0: invalid start byte\n"
     },
     "an added file isn't there": {
       "files": {"page.html": ""},
-      "added": ["sign=a.txt"],
+      "added": "sign=a.txt",
       "prints": "make-page: a.txt: No such file or directory\n"
     },
     "what is added names no file": {
       "files": {"page.html": ""},
-      "added": ["sign"],
+      "added": "sign",
       "prints": "make-page: 'sign' isn't <name>=<file>\n"
     },
     "a name the template uses isn't there": {
@@ -110,6 +115,10 @@
     "what isn't a shape, text or an arrow": {
       "svg": "<svg><g><foreignObject/></g></svg>",
       "prints": "make-page: page.html: the drawing 'The field' holds <foreignObject>, which isn't one of rect, circle, ellipse, line, polyline, polygon, path, text, tspan, svg, g, defs, marker, use, title, desc, line 2\n"
+    },
+    "a script": {
+      "svg": "<svg><SCRIPT/></svg>",
+      "prints": "make-page: page.html: the drawing 'The field' holds <SCRIPT>, which isn't one of rect, circle, ellipse, line, polyline, polygon, path, text, tspan, svg, g, defs, marker, use, title, desc, line 2\n"
     },
     "an on... attribute": {
       "svg": "<svg><g ONload=\"x()\"/></svg>",

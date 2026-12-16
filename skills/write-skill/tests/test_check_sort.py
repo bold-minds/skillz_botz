@@ -1,10 +1,10 @@
 # Copyright 2026 Bold Minds
 """Unit tests for scripts/check_sort.py: each case of check_sort_cases.json, then all main() prints and writes.
 
-Every case starts from the files at the top of the JSON, the SKILL.md in check_sort_files/ and the check below, which
-break no rule. A case names the files it has in their place, its `edits` to the skill's files, each
-`[<file>, <old>, <new>]`, the check's `mode` when it isn't 755, and what is `gone`. What it prints and leaves in
-dropped.md is what the top says, unless it has its own.
+What is at the top of the JSON breaks no rule, and is what a case has unless it says otherwise: the rows, their
+rulings, the settings beside them, the skill's rules, which file of check_sort_files/ is its SKILL.md, and what a check
+that passes prints and leaves in dropped.md. A case may also name other `files`, `edits` to the skill's, each
+`[<file>, <old>, <new>]`, the check's `mode` when it isn't 755, and what is `gone`.
 """
 
 import json
@@ -14,7 +14,9 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-from case_folder import SKILL, each, line, put, run, there
+from rule_line import SKILL, line
+
+from tools.tests.case_folder import each, put, run, there
 
 sys.path.insert(0, str(SKILL / "scripts"))
 
@@ -22,22 +24,26 @@ import check_sort
 
 CASES = json.loads(Path(__file__).with_name("check_sort_cases.json").read_text(encoding="utf-8"))
 FOLDER = "made/skills/name-branch"
+# a check, as far as check_sort.py reads one; it names the library's version, which changes, so it isn't in the JSON
 LIBRARY = json.loads((SKILL / "library.json").read_text(encoding="utf-8"))["skill_check"]
-WRITTEN = {
-    f"{FOLDER}/SKILL.md": (Path(__file__).parent / "check_sort_files" / "SKILL.md").read_text(encoding="utf-8"),
-    # a check, as far as check_sort.py reads one; it names the library's version, which changes
-    f"{FOLDER}/scripts/check_branch.py": f"""#!/usr/bin/env -S uv run --script
+CHECK = f"""#!/usr/bin/env -S uv run --script
 # /// script
 # dependencies = ["{LIBRARY}"]
 # ///
 sys.exit(skill_check.main(__file__, broken))
-""",
-}
+"""
 
 
 def arrange(root: Path, case: dict[str, Any]) -> dict[str, str]:
     """Write a case's files; gives all there are."""
-    files = WRITTEN | CASES["files"] | case.get("files", {})
+    has = CASES | case
+    files = {
+        "sources/sentences.json": has["rows"],
+        "sources/rulings.json": has["rulings"] | {"settings": has["settings"]},
+        f"{FOLDER}/rules.json": has["rules"],
+        f"{FOLDER}/SKILL.md": (Path(__file__).parent / "check_sort_files" / has["SKILL.md"]).read_text("utf-8"),
+        f"{FOLDER}/scripts/check_branch.py": CHECK,
+    } | case.get("files", {})
     for file, old, new in case.get("edits", []):
         before, after = files[f"{FOLDER}/{file}"].split(old)  # stops unless the old text is there once
         files[f"{FOLDER}/{file}"] = before + new + after
@@ -79,7 +85,8 @@ class TestMain(unittest.TestCase):
                 result = run(check_sort.main, Path(folder), command)
 
                 # Assert
-                self.assertEqual((result, there(Path(folder))), ((1, f"{line(case['broken'])}FAILS: 1\n"), files))
+                prints = case.get("prints") or f"{line(case['broken'])}FAILS: 1\n"
+                self.assertEqual((result, there(Path(folder))), ((1, prints), files))
 
     def test_main_fails_with_a_file_it_cant_read(self) -> None:
         """A file that can't be read prints its line and no count, since what else is broken isn't known."""

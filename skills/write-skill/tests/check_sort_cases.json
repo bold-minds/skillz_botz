@@ -1,107 +1,81 @@
 {
-  "files": {
-    "sources/sentences.json": [
-      {"id": "R1", "source": "words.md", "text": "Name a git branch for a task."},
-      {"id": "R2", "source": "words.md", "text": "I wrote this on a Tuesday."}
-    ],
-    "sources/rulings.json": {
-      "R1": {"goes_to": "teach", "line": "2. Name a git branch for the task."},
-      "R2": {"goes_to": "drop", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"},
-      "settings": {"model": "haiku", "effort": "low"}
-    },
-    "made/skills/name-branch/rules.json": [{"id": "B1", "rule": "the name is one line"}]
+  "rows": [
+    {"id": "R1", "source": "words.md", "text": "Name a git branch for a task."},
+    {"id": "R2", "source": "words.md", "text": "I wrote this on a Tuesday."}
+  ],
+  "rulings": {
+    "R1": {"goes_to": "teach", "line": "2. Name a git branch for the task."},
+    "R2": {"goes_to": "drop", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"}
   },
+  "settings": {"model": "haiku", "effort": "low"},
+  "rules": [{"id": "B1", "rule": "the name is one line"}],
+  "SKILL.md": "whole.md",
   "prints": "Dropped: 1 of 2, in <root>/sources/dropped.md\nFAILS: 0\n",
   "dropped.md": "# Dropped\n\n## not about the work\n\n- R2 \"I wrote this on a Tuesday.\", in words.md: Dropped the day. Pick: leave it out\n",
 
   "passes": {
     "<root>/sources": {
       "dropped rows are listed under the reason they share": {
-        "files": {
-          "sources/sentences.json": [
-            {"id": "R1", "source": "words.md", "text": "Name a git branch for a task."},
-            {"id": "R2", "source": "words.md", "text": "I wrote this on a Tuesday."},
-            {"id": "R3", "source": "words.md", "text": "It was long."}
-          ],
-          "sources/rulings.json": {
-            "R1": {"goes_to": "teach"},
-            "R2": {"goes_to": "drop", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"},
-            "R3": {"goes_to": "drop", "reason": "not about the work", "question": "Dropped its length. Pick: leave it out"},
-            "settings": {"model": "haiku", "effort": "low"}
-          }
+        "rows": [
+          {"id": "R1", "source": "words.md", "text": "Name a git branch for a task."},
+          {"id": "R2", "source": "words.md", "text": "I wrote this on a Tuesday."},
+          {"id": "R3", "source": "words.md", "text": "It was long."}
+        ],
+        "rulings": {
+          "R1": {"goes_to": "teach"},
+          "R2": {"goes_to": "drop", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"},
+          "R3": {"goes_to": "drop", "reason": "not about the work", "question": "Dropped its length. Pick: leave it out"}
         },
         "prints": "Dropped: 2 of 3, in <root>/sources/dropped.md\nFAILS: 0\n",
         "dropped.md": "# Dropped\n\n## not about the work\n\n- R2 \"I wrote this on a Tuesday.\", in words.md: Dropped the day. Pick: leave it out\n- R3 \"It was long.\", in words.md: Dropped its length. Pick: leave it out\n"
       },
       "a dropped heading needs no reason and no question": {
-        "files": {
-          "sources/sentences.json": [{"id": "R1", "source": "words.md", "text": "## Act"}],
-          "sources/rulings.json": {"R1": {"goes_to": "drop"}, "settings": {"model": "haiku", "effort": "low"}}
-        },
+        "rows": [{"id": "R1", "source": "words.md", "text": "## Act"}],
+        "rulings": {"R1": {"goes_to": "drop"}},
         "prints": "Dropped: 1 of 1, in <root>/sources/dropped.md\nFAILS: 0\n",
         "dropped.md": "# Dropped\n\n## a heading\n\n- R1 \"## Act\", in words.md\n"
       },
       "a rule on the steps Claude took is dropped": {
-        "files": {
-          "sources/sentences.json": [{"id": "R1", "source": "old:scripts/a.py:", "text": "The log was read.", "line": 4, "reads": "steps"}],
-          "sources/rulings.json": {
-            "R1": {"goes_to": "drop", "reason": "about the steps Claude took", "question": "Dropped the log. Pick: leave it out"},
-            "settings": {"model": "haiku", "effort": "low"}
-          }
+        "rows": [{"id": "R1", "source": "old:scripts/a.py:", "text": "The log was read.", "line": 4, "reads": "steps"}],
+        "rulings": {
+          "R1": {"goes_to": "drop", "reason": "about the steps Claude took", "question": "Dropped the log. Pick: leave it out"}
         },
         "prints": "Dropped: 1 of 1, in <root>/sources/dropped.md\nFAILS: 0\n",
         "dropped.md": "# Dropped\n\n## about the steps Claude took\n\n- R1 \"The log was read.\", in old:scripts/a.py:: Dropped the log. Pick: leave it out\n"
       },
       "an old row is dropped for what another old rule says": {
-        "files": {
-          "sources/sentences.json": [{"id": "R1", "source": "old:SKILL.md", "text": "Use five words."}],
-          "sources/rulings.json": {
-            "R1": {"goes_to": "drop", "reason": "another old rule says otherwise", "question": "Four or five words? Pick: four"},
-            "settings": {"model": "haiku", "effort": "low"}
-          }
+        "rows": [{"id": "R1", "source": "old:SKILL.md", "text": "Use five words."}],
+        "rulings": {
+          "R1": {"goes_to": "drop", "reason": "another old rule says otherwise", "question": "Four or five words? Pick: four"}
         },
         "prints": "Dropped: 1 of 1, in <root>/sources/dropped.md\nFAILS: 0\n",
         "dropped.md": "# Dropped\n\n## another old rule says otherwise\n\n- R1 \"Use five words.\", in old:SKILL.md: Four or five words? Pick: four\n"
       },
       "a row that was put back still has the reason it was dropped for": {
-        "files": {
-          "sources/rulings.json": {
-            "R1": {"goes_to": "teach"},
-            "R2": {"goes_to": "teach", "reason": "another old rule says otherwise"},
-            "settings": {"model": "haiku", "effort": "low"}
-          }
+        "rulings": {
+          "R1": {"goes_to": "teach"},
+          "R2": {"goes_to": "teach", "reason": "another old rule says otherwise"}
         },
         "prints": "Dropped: 0 of 2, in <root>/sources/dropped.md\nFAILS: 0\n",
         "dropped.md": "# Dropped\n"
       },
       "a dropped row still names one it said the same as, whatever came of that one": {
-        "files": {
-          "sources/rulings.json": {
-            "R1": {"goes_to": "teach"},
-            "R2": {"goes_to": "drop", "same_as": "R9", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"},
-            "settings": {"model": "haiku", "effort": "low"}
-          }
+        "rulings": {
+          "R1": {"goes_to": "teach"},
+          "R2": {"goes_to": "drop", "same_as": "R9", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"}
         }
       },
       "a row to be said with another is listed before either is written": {
-        "files": {
-          "sources/rulings.json": {
-            "R1": {"goes_to": "teach"},
-            "R2": {"goes_to": "teach", "same_as": "R1"},
-            "settings": {"model": "haiku", "effort": "low"}
-          }
-        },
+        "rulings": {"R1": {"goes_to": "teach"}, "R2": {"goes_to": "teach", "same_as": "R1"}},
         "prints": "Dropped: 0 of 2, in <root>/sources/dropped.md\nFAILS: 0\n",
         "dropped.md": "# Dropped\n\n## kept, and said once with another row\n\n- R2 \"I wrote this on a Tuesday.\", in words.md, as R1 \"Name a git branch for a task.\"\n"
       },
       "the questions of kept rows are printed, then the settings' question": {
-        "files": {
-          "sources/rulings.json": {
-            "R1": {"goes_to": "teach"},
-            "R2": {"goes_to": "teach", "question": "Dropped the push. Pick: leave it out"},
-            "settings": {"model": "haiku", "effort": "low", "question": "No words give the model. Pick: haiku"}
-          }
+        "rulings": {
+          "R1": {"goes_to": "teach"},
+          "R2": {"goes_to": "teach", "question": "Dropped the push. Pick: leave it out"}
         },
+        "settings": {"model": "haiku", "effort": "low", "question": "No words give the model. Pick: haiku"},
         "prints": "Dropped: 0 of 2, in <root>/sources/dropped.md\nQ1: Dropped the push. Pick: leave it out\nQ2: No words give the model. Pick: haiku\nFAILS: 0\n",
         "dropped.md": "# Dropped\n"
       },
@@ -115,90 +89,65 @@
         "dropped.md": "# Dropped\n\n## not about the work\n\n- R2 \"I wrote this on a Tuesday.\", in words.md: Dropped the day. Pick: leave it out\n\n## part of an old script with no rule\n\n- scripts/a.py:load, line 3: only reads the file\n"
       }
     },
-
     "<root>/sources --written <root>/made/skills/name-branch": {
       "SKILL.md holds the taught row's line": {},
       "the reference a ruling names holds the taught row's line": {
-        "files": {
-          "sources/rulings.json": {
-            "R1": {"goes_to": "teach", "file": "references/git.md", "line": "Name the branch `<type>/<slug>`."},
-            "R2": {"goes_to": "drop", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"},
-            "settings": {"model": "haiku", "effort": "low"}
-          },
-          "made/skills/name-branch/references/git.md": "# Git\n\nName the branch `<type>/<slug>`.\n"
+        "rulings": {
+          "R1": {"goes_to": "teach", "file": "references/git.md", "line": "Name the branch `<type>/<slug>`."},
+          "R2": {"goes_to": "drop", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"}
         },
+        "files": {"made/skills/name-branch/references/git.md": "# Git\n\nName the branch `<type>/<slug>`.\n"},
         "edits": [["SKILL.md", "2. Name a git branch for the task.", "2. Run `cat ${CLAUDE_SKILL_DIR}/references/git.md` and follow every rule it prints."]]
       },
       "two taught rows that say the same share a line, and dropped.md gives it": {
-        "files": {
-          "sources/rulings.json": {
-            "R1": {"goes_to": "teach", "line": "2. Name a git branch for the task."},
-            "R2": {"goes_to": "teach", "line": "  2. Name a git branch for the task.", "same_as": "R1"},
-            "settings": {"model": "haiku", "effort": "low"}
-          }
+        "rulings": {
+          "R1": {"goes_to": "teach", "line": "2. Name a git branch for the task."},
+          "R2": {"goes_to": "teach", "line": "  2. Name a git branch for the task.", "same_as": "R1"}
         },
         "prints": "Dropped: 0 of 2, in <root>/sources/dropped.md\nFAILS: 0\n",
         "dropped.md": "# Dropped\n\n## kept, and said once with another row\n\n- R2 \"I wrote this on a Tuesday.\", in words.md, as R1 \"Name a git branch for a task.\":   2. Name a git branch for the task.\n"
       },
       "two checked rows that say the same share a rule, and dropped.md gives its wording": {
-        "files": {
-          "sources/rulings.json": {
-            "R1": {"goes_to": "check", "rule": "B1"},
-            "R2": {"goes_to": "check", "rule": "B1", "line": "It was taught once.", "same_as": "R1"},
-            "settings": {"model": "haiku", "effort": "low"}
-          }
+        "rulings": {
+          "R1": {"goes_to": "check", "rule": "B1"},
+          "R2": {"goes_to": "check", "rule": "B1", "line": "It was taught once.", "same_as": "R1"}
         },
         "prints": "Dropped: 0 of 2, in <root>/sources/dropped.md\nFAILS: 0\n",
         "dropped.md": "# Dropped\n\n## kept, and said once with another row\n\n- R2 \"I wrote this on a Tuesday.\", in words.md, as R1 \"Name a git branch for a task.\": the name is one line\n"
       },
       "a taught row and a checked one that say the same are in two places": {
-        "files": {
-          "sources/rulings.json": {
-            "R1": {"goes_to": "teach", "line": "2. Name a git branch for the task."},
-            "R2": {"goes_to": "check", "rule": "B1", "same_as": "R1"},
-            "settings": {"model": "haiku", "effort": "low"}
-          }
+        "rulings": {
+          "R1": {"goes_to": "teach", "line": "2. Name a git branch for the task."},
+          "R2": {"goes_to": "check", "rule": "B1", "same_as": "R1"}
         },
         "prints": "Dropped: 0 of 2, in <root>/sources/dropped.md\nFAILS: 0\n",
         "dropped.md": "# Dropped\n\n## kept, and said once with another row\n\n- R2 \"I wrote this on a Tuesday.\", in words.md, as R1 \"Name a git branch for a task.\": the name is one line\n"
       },
       "the line and the rule a dropped row names are gone": {
-        "files": {
-          "sources/rulings.json": {
-            "R1": {"goes_to": "teach", "line": "2. Name a git branch for the task."},
-            "R2": {"goes_to": "drop", "line": "2. Note the day.", "rule": "B2", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"},
-            "settings": {"model": "haiku", "effort": "low"}
-          }
+        "rulings": {
+          "R1": {"goes_to": "teach", "line": "2. Name a git branch for the task."},
+          "R2": {"goes_to": "drop", "line": "2. Note the day.", "rule": "B2", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"}
         }
       },
       "a kept row names the line a dropped row names": {
-        "files": {
-          "sources/rulings.json": {
-            "R1": {"goes_to": "teach", "line": "2. Name a git branch for the task."},
-            "R2": {"goes_to": "drop", "line": "2. Name a git branch for the task.", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"},
-            "settings": {"model": "haiku", "effort": "low"}
-          }
+        "rulings": {
+          "R1": {"goes_to": "teach", "line": "2. Name a git branch for the task."},
+          "R2": {"goes_to": "drop", "line": "2. Name a git branch for the task.", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"}
         }
       },
       "an old check that is kept is beside the new one": {
-        "files": {
-          "sources/sentences.json": [
-            {"id": "R1", "source": "old:scripts/check_draw.py", "text": "The file scripts/check_draw.py"},
-            {"id": "R2", "source": "words.md", "text": "I wrote this on a Tuesday."}
-          ],
-          "sources/old/scripts/check_draw.py": "draw(1)\n",
-          "made/skills/name-branch/scripts/check_draw.py": "draw(1)\n"
-        }
+        "rows": [
+          {"id": "R1", "source": "old:scripts/check_draw.py", "text": "The file scripts/check_draw.py"},
+          {"id": "R2", "source": "words.md", "text": "I wrote this on a Tuesday."}
+        ],
+        "files": {"sources/old/scripts/check_draw.py": "draw(1)\n", "made/skills/name-branch/scripts/check_draw.py": "draw(1)\n"}
       },
       "a new file has the name of a dropped one": {
-        "files": {
-          "sources/sentences.json": [{"id": "R1", "source": "old:scripts/check_branch.py", "text": "The file scripts/check_branch.py"}],
-          "sources/rulings.json": {
-            "R1": {"goes_to": "drop", "reason": "the skill has a new one", "question": "Dropped the old check. Pick: leave it out"},
-            "settings": {"model": "haiku", "effort": "low"}
-          },
-          "sources/old/scripts/check_branch.py": "print('OK')\n"
+        "rows": [{"id": "R1", "source": "old:scripts/check_branch.py", "text": "The file scripts/check_branch.py"}],
+        "rulings": {
+          "R1": {"goes_to": "drop", "reason": "the skill has a new one", "question": "Dropped the old check. Pick: leave it out"}
         },
+        "files": {"sources/old/scripts/check_branch.py": "print('OK')\n"},
         "prints": "Dropped: 1 of 1, in <root>/sources/dropped.md\nFAILS: 0\n",
         "dropped.md": "# Dropped\n\n## the skill has a new one\n\n- R1 \"The file scripts/check_branch.py\", in old:scripts/check_branch.py: Dropped the old check. Pick: leave it out\n"
       },
@@ -210,20 +159,18 @@
         "edits": [["SKILL.md", "2. Name a git branch for the task.", "2. Name a git branch for the task.\n   A price is \\$100."]]
       },
       "the skill takes no inputs": {
-        "edits": [["SKILL.md", "arguments: [task]", "arguments: []"], ["SKILL.md", "| `task` | A title and a few lines |\n", ""]]
+        "edits": [
+          ["SKILL.md", "arguments: [task]", "arguments: []"],
+          ["SKILL.md", "| `task` | A title and a few lines |\n", ""]
+        ]
       },
       "the last step runs over several lines": {
         "edits": [["SKILL.md", "3. Run `${CLAUDE_SKILL_DIR}/scripts/check_branch.py <the file>` as it stands, ", "3. Check it:\n   `${CLAUDE_SKILL_DIR}/scripts/check_branch.py <the file>`,\n   "]]
       },
-      "a skill that runs apart has no hook": {
-        "edits": [["SKILL.md", "hooks:\n  Stop:\n    - hooks:\n        - type: command\n          command: '\"${CLAUDE_PLUGIN_ROOT}\"/skills/name-branch/scripts/check_branch.py --hook'\n          once: true", "context: fork\nbackground: false"]]
-      },
+      "a skill that runs apart has no hook": {"SKILL.md": "runs-apart.md"},
       "a skill that only starts a workflow has no check, hook, model or effort": {
         "files": {"made/workflows/name.py": ""},
-        "edits": [
-          ["SKILL.md", "model: haiku\neffort: low\nhooks:\n  Stop:\n    - hooks:\n        - type: command\n          command: '\"${CLAUDE_PLUGIN_ROOT}\"/skills/name-branch/scripts/check_branch.py --hook'\n          once: true", "metadata: {starts: workflows/name.py}"],
-          ["SKILL.md", "3. Run `${CLAUDE_SKILL_DIR}/scripts/check_branch.py <the file>` as it stands, never through `python`.", "3. Start it."]
-        ],
+        "SKILL.md": "starts-workflow.md",
         "gone": ["made/skills/name-branch/scripts/check_branch.py", "made/skills/name-branch/rules.json"]
       }
     }
@@ -231,163 +178,134 @@
 
   "breaks": {
     "<root>/sources": {
-      "a row has no ruling": {
-        "files": {"sources/rulings.json": {"R1": {"goes_to": "teach"}, "settings": {"model": "haiku", "effort": "low"}}},
-        "broken": "S2 R2 \"I wrote this on a Tuesday.\""
+      "a row has no ruling: the whole line, written out": {
+        "rulings": {"R1": {"goes_to": "teach"}},
+        "prints": "S2 R2 \"I wrote this on a Tuesday.\": every row has a ruling that goes to teach, check or drop. Fix: give the row's id a ruling whose goes_to is teach, check or drop\nFAILS: 1\n"
       },
       "a dropped row has no reason": {
-        "files": {
-          "sources/rulings.json": {
-            "R1": {"goes_to": "teach"},
-            "R2": {"goes_to": "drop", "question": "Dropped the day. Pick: leave it out"},
-            "settings": {"model": "haiku", "effort": "low"}
-          }
+        "rulings": {
+          "R1": {"goes_to": "teach"},
+          "R2": {"goes_to": "drop", "question": "Dropped the day. Pick: leave it out"}
         },
         "broken": "S3 R2 \"I wrote this on a Tuesday.\""
       },
       "a dropped row has no question": {
-        "files": {
-          "sources/rulings.json": {
-            "R1": {"goes_to": "teach"},
-            "R2": {"goes_to": "drop", "reason": "not about the work"},
-            "settings": {"model": "haiku", "effort": "low"}
-          }
-        },
+        "rulings": {"R1": {"goes_to": "teach"}, "R2": {"goes_to": "drop", "reason": "not about the work"}},
         "broken": "S3 R2 \"I wrote this on a Tuesday.\""
       },
       "a dropped comment in indented code has neither, and is no heading": {
-        "files": {
-          "sources/sentences.json": [{"id": "R1", "source": "words.md", "text": "    # send it\n    git push"}],
-          "sources/rulings.json": {"R1": {"goes_to": "drop"}, "settings": {"model": "haiku", "effort": "low"}}
-        },
+        "rows": [{"id": "R1", "source": "words.md", "text": "    # send it\n    git push"}],
+        "rulings": {"R1": {"goes_to": "drop"}},
         "broken": "S3 R1 \"    # send it\\n    git push\""
       },
       "a kept row's question has no pick": {
-        "files": {
-          "sources/rulings.json": {
-            "R1": {"goes_to": "teach", "question": "Dropped the push."},
-            "R2": {"goes_to": "teach"},
-            "settings": {"model": "haiku", "effort": "low"}
-          }
-        },
+        "rulings": {"R1": {"goes_to": "teach", "question": "Dropped the push."}, "R2": {"goes_to": "teach"}},
         "broken": "S3 R1 \"Name a git branch for a task.\""
       },
       "a rule on the steps Claude took is kept": {
-        "files": {
-          "sources/sentences.json": [{"id": "R1", "source": "old:scripts/a.py:", "text": "The log was read.", "line": 4, "reads": "steps"}],
-          "sources/rulings.json": {"R1": {"goes_to": "teach"}, "settings": {"model": "haiku", "effort": "low"}}
-        },
+        "rows": [{"id": "R1", "source": "old:scripts/a.py:", "text": "The log was read.", "line": 4, "reads": "steps"}],
+        "rulings": {"R1": {"goes_to": "teach"}},
         "broken": "S6 R1 \"The log was read.\""
       },
       "there are no settings": {
-        "files": {"sources/rulings.json": {"R1": {"goes_to": "teach"}, "R2": {"goes_to": "teach"}}},
+        "rulings": {"R1": {"goes_to": "teach"}, "R2": {"goes_to": "teach"}},
+        "settings": null,
         "broken": "S7 <root>/sources/rulings.json"
       },
       "the settings give no model": {
-        "files": {"sources/rulings.json": {"R1": {"goes_to": "teach"}, "R2": {"goes_to": "teach"}, "settings": {"effort": "low"}}},
+        "rulings": {"R1": {"goes_to": "teach"}, "R2": {"goes_to": "teach"}},
+        "settings": {"effort": "low"},
         "broken": "S7 <root>/sources/rulings.json"
       },
       "the settings give no effort": {
-        "files": {"sources/rulings.json": {"R1": {"goes_to": "teach"}, "R2": {"goes_to": "teach"}, "settings": {"model": "haiku"}}},
+        "rulings": {"R1": {"goes_to": "teach"}, "R2": {"goes_to": "teach"}},
+        "settings": {"model": "haiku"},
         "broken": "S7 <root>/sources/rulings.json"
       },
       "the settings' question has no pick": {
-        "files": {
-          "sources/rulings.json": {
-            "R1": {"goes_to": "teach"},
-            "R2": {"goes_to": "teach"},
-            "settings": {"model": "haiku", "effort": "low", "question": "No words give the model."}
-          }
-        },
+        "rulings": {"R1": {"goes_to": "teach"}, "R2": {"goes_to": "teach"}},
+        "settings": {"model": "haiku", "effort": "low", "question": "No words give the model."},
         "broken": "S7 <root>/sources/rulings.json"
       },
       "a row says the same as one that is dropped": {
-        "files": {
-          "sources/rulings.json": {
-            "R1": {"goes_to": "teach", "same_as": "R2"},
-            "R2": {"goes_to": "drop", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"},
-            "settings": {"model": "haiku", "effort": "low"}
-          }
+        "rulings": {
+          "R1": {"goes_to": "teach", "same_as": "R2"},
+          "R2": {"goes_to": "drop", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"}
         },
+        "broken": "S8 R1 \"Name a git branch for a task.\""
+      },
+      "a row says the same as one that isn't there": {
+        "rulings": {"R1": {"goes_to": "teach", "same_as": "R9"}, "R2": {"goes_to": "teach"}},
         "broken": "S8 R1 \"Name a git branch for a task.\""
       },
       "a row says the same as itself": {
-        "files": {
-          "sources/rulings.json": {
-            "R1": {"goes_to": "teach", "same_as": "R1"},
-            "R2": {"goes_to": "teach"},
-            "settings": {"model": "haiku", "effort": "low"}
-          }
-        },
+        "rulings": {"R1": {"goes_to": "teach", "same_as": "R1"}, "R2": {"goes_to": "teach"}},
         "broken": "S8 R1 \"Name a git branch for a task.\""
       },
       "a row says the same as one that points to a third": {
-        "files": {
-          "sources/sentences.json": [
-            {"id": "R1", "source": "words.md", "text": "Name a git branch for a task."},
-            {"id": "R2", "source": "words.md", "text": "Give the task's branch a name."},
-            {"id": "R3", "source": "words.md", "text": "Pick a name."}
-          ],
-          "sources/rulings.json": {
-            "R1": {"goes_to": "teach", "same_as": "R2"},
-            "R2": {"goes_to": "teach", "same_as": "R3"},
-            "R3": {"goes_to": "teach"},
-            "settings": {"model": "haiku", "effort": "low"}
-          }
+        "rows": [
+          {"id": "R1", "source": "words.md", "text": "Name a git branch for a task."},
+          {"id": "R2", "source": "words.md", "text": "Give the task's branch a name."},
+          {"id": "R3", "source": "words.md", "text": "Pick a name."}
+        ],
+        "rulings": {
+          "R1": {"goes_to": "teach", "same_as": "R2"},
+          "R2": {"goes_to": "teach", "same_as": "R3"},
+          "R3": {"goes_to": "teach"}
         },
         "broken": "S8 R1 \"Name a git branch for a task.\""
       },
       "a row of the owner's words is dropped for what an old rule says": {
-        "files": {
-          "sources/rulings.json": {
-            "R1": {"goes_to": "teach"},
-            "R2": {"goes_to": "drop", "reason": "another old rule says otherwise", "question": "Dropped the day. Pick: leave it out"},
-            "settings": {"model": "haiku", "effort": "low"}
-          }
+        "rulings": {
+          "R1": {"goes_to": "teach"},
+          "R2": {"goes_to": "drop", "reason": "another old rule says otherwise", "question": "Dropped the day. Pick: leave it out"}
         },
         "broken": "S9 R2 \"I wrote this on a Tuesday.\""
       },
       "a row of the owner's words is dropped as a step Claude took": {
-        "files": {
-          "sources/rulings.json": {
-            "R1": {"goes_to": "teach"},
-            "R2": {"goes_to": "drop", "reason": "about the steps Claude took", "question": "Dropped the day. Pick: leave it out"},
-            "settings": {"model": "haiku", "effort": "low"}
-          }
+        "rulings": {
+          "R1": {"goes_to": "teach"},
+          "R2": {"goes_to": "drop", "reason": "about the steps Claude took", "question": "Dropped the day. Pick: leave it out"}
         },
         "broken": "S9 R2 \"I wrote this on a Tuesday.\""
       }
     },
-
     "<root>/sources --written <root>/made/skills/name-branch": {
       "SKILL.md doesn't hold the taught row's line": {
         "edits": [["SKILL.md", "2. Name a git branch for the task.", "2. Name the branch."]],
         "broken": "W2 R1 \"Name a git branch for a task.\""
       },
+      "the reference a ruling names doesn't hold the taught row's line": {
+        "rulings": {
+          "R1": {"goes_to": "teach", "file": "references/git.md", "line": "2. Name the branch."},
+          "R2": {"goes_to": "drop", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"}
+        },
+        "files": {"made/skills/name-branch/references/git.md": "# Git\n\nName the branch `<type>/<slug>`.\n"},
+        "edits": [["SKILL.md", "2. Name a git branch for the task.", "2. Name the branch.\n   Run `cat ${CLAUDE_SKILL_DIR}/references/git.md` and follow every rule it prints."]],
+        "broken": "W2 R1 \"Name a git branch for a task.\""
+      },
       "rules.json doesn't hold the checked row's rule": {
-        "files": {
-          "sources/rulings.json": {
-            "R1": {"goes_to": "check", "rule": "B2"},
-            "R2": {"goes_to": "drop", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"},
-            "settings": {"model": "haiku", "effort": "low"}
-          }
+        "rulings": {
+          "R1": {"goes_to": "check", "rule": "B2"},
+          "R2": {"goes_to": "drop", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"}
         },
         "broken": "W3 R1 \"Name a git branch for a task.\""
       },
       "SKILL.md doesn't name the reference a ruling names": {
-        "files": {
-          "sources/rulings.json": {
-            "R1": {"goes_to": "teach", "file": "references/git.md", "line": "Name the branch `<type>/<slug>`."},
-            "R2": {"goes_to": "drop", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"},
-            "settings": {"model": "haiku", "effort": "low"}
-          },
-          "made/skills/name-branch/references/git.md": "# Git\n\nName the branch `<type>/<slug>`.\n"
+        "rulings": {
+          "R1": {"goes_to": "teach", "file": "references/git.md", "line": "Name the branch `<type>/<slug>`."},
+          "R2": {"goes_to": "drop", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"}
         },
+        "files": {"made/skills/name-branch/references/git.md": "# Git\n\nName the branch `<type>/<slug>`.\n"},
         "broken": "W4 references/git.md"
       },
       "SKILL.md's name isn't its folder's": {
         "edits": [["SKILL.md", "name: name-branch", "name: branch-name"]],
         "broken": "W5 <root>/made/skills/name-branch/SKILL.md"
+      },
+      "there is no title": {
+        "edits": [["SKILL.md", "# Name branch\n", ""]],
+        "broken": "W6 <root>/made/skills/name-branch/SKILL.md"
       },
       "a section stands where the title goes": {
         "edits": [["SKILL.md", "# Name branch", "## Purpose"]],
@@ -401,8 +319,12 @@
         "edits": [["SKILL.md", "## Out\n\n", ""]],
         "broken": "W6 <root>/made/skills/name-branch/SKILL.md"
       },
+      "there is another section": {
+        "edits": [["SKILL.md", "## Act\n", "## Notes\n\n## Act\n"]],
+        "broken": "W6 <root>/made/skills/name-branch/SKILL.md"
+      },
       "two sections have changed places": {
-        "edits": [["SKILL.md", "## Out\n\nOne line: the branch's name.\n\n## Think\n\n- Which type fits the task?", "## Think\n\n- Which type fits the task?\n\n## Out\n\nOne line: the branch's name."]],
+        "edits": [["SKILL.md", "## Out\n", ""], ["SKILL.md", "## In\n", "## Out\n\n## In\n"]],
         "broken": "W6 <root>/made/skills/name-branch/SKILL.md"
       },
       "there is no frontmatter": {
@@ -414,7 +336,10 @@
         "broken": "W7 <root>/made/skills/name-branch/SKILL.md"
       },
       "the description is under the frontmatter": {
-        "edits": [["SKILL.md", "description: Name a git branch for a task.\n", ""], ["SKILL.md", "## In\n\n", "## In\n\ndescription: Name a git branch for a task.\n\n"]],
+        "edits": [
+          ["SKILL.md", "description: Name a git branch for a task.\n", ""],
+          ["SKILL.md", "## In\n\n", "## In\n\ndescription: Name a git branch for a task.\n\n"]
+        ],
         "broken": "W7 <root>/made/skills/name-branch/SKILL.md"
       },
       "Think holds no question": {
@@ -430,7 +355,10 @@
         "broken": "W9 <root>/made/skills/name-branch/SKILL.md"
       },
       "the arguments aren't a list": {
-        "edits": [["SKILL.md", "arguments: [task]", "arguments: task"], ["SKILL.md", "| `task` | A title and a few lines |\n", ""]],
+        "edits": [
+          ["SKILL.md", "arguments: [task]", "arguments: task"],
+          ["SKILL.md", "| `task` | A title and a few lines |\n", ""]
+        ],
         "broken": "W10 <root>/made/skills/name-branch/SKILL.md"
       },
       "there is no model": {
@@ -441,12 +369,10 @@
         "edits": [["SKILL.md", "effort: low", "effort: high"]],
         "broken": "W10 <root>/made/skills/name-branch/SKILL.md"
       },
-      "there is no hook": {
-        "edits": [["SKILL.md", "hooks:\n  Stop:\n    - hooks:\n        - type: command\n          command: '\"${CLAUDE_PLUGIN_ROOT}\"/skills/name-branch/scripts/check_branch.py --hook'\n          once: true\n", ""]],
-        "broken": "W11 <root>/made/skills/name-branch/SKILL.md"
-      },
-      "there is a second hook": {
-        "edits": [["SKILL.md", "          once: true\n", "          once: true\n  PreToolUse: []\n"]],
+      "there is no hook": {"SKILL.md": "no-hook.md", "broken": "W11 <root>/made/skills/name-branch/SKILL.md"},
+      "there is a second hook": {"SKILL.md": "two-hooks.md", "broken": "W11 <root>/made/skills/name-branch/SKILL.md"},
+      "a skill with a hook says its caller waits": {
+        "edits": [["SKILL.md", "effort: low", "effort: low\nbackground: false"]],
         "broken": "W11 <root>/made/skills/name-branch/SKILL.md"
       },
       "the hook finds the check by the skill's folder": {
@@ -458,17 +384,15 @@
         "broken": "W11 <root>/made/skills/name-branch/SKILL.md"
       },
       "a skill that runs apart has a hook": {
-        "edits": [["SKILL.md", "effort: low", "effort: low\ncontext: fork\nbackground: false"]],
+        "SKILL.md": "runs-apart-with-hook.md",
         "broken": "W11 <root>/made/skills/name-branch/SKILL.md"
       },
       "a skill that runs apart doesn't say its caller waits": {
-        "edits": [["SKILL.md", "hooks:\n  Stop:\n    - hooks:\n        - type: command\n          command: '\"${CLAUDE_PLUGIN_ROOT}\"/skills/name-branch/scripts/check_branch.py --hook'\n          once: true", "context: fork"]],
+        "SKILL.md": "runs-apart.md",
+        "edits": [["SKILL.md", "background: false\n", ""]],
         "broken": "W11 <root>/made/skills/name-branch/SKILL.md"
       },
-      "the check can't be run": {
-        "mode": "644",
-        "broken": "W11 <root>/made/skills/name-branch/SKILL.md"
-      },
+      "the check can't be run": {"mode": "644", "broken": "W11 <root>/made/skills/name-branch/SKILL.md"},
       "there is no check": {
         "gone": ["made/skills/name-branch/scripts/check_branch.py"],
         "broken": "W12 <root>/made/skills/name-branch/SKILL.md"
@@ -491,7 +415,10 @@
         "broken": "W13 <root>/made/skills/name-branch/SKILL.md"
       },
       "the inputs are in another order": {
-        "edits": [["SKILL.md", "[task]", "[out, task]"], ["SKILL.md", "| `task` | A title and a few lines |", "| `task` | A title and a few lines |\n| `out` | A folder |"]],
+        "edits": [
+          ["SKILL.md", "[task]", "[out, task]"],
+          ["SKILL.md", "| `task` | A title and a few lines |", "| `task` | A title and a few lines |\n| `out` | A folder |"]
+        ],
         "broken": "W13 <root>/made/skills/name-branch/SKILL.md"
       },
       "an input has no row": {
@@ -526,92 +453,77 @@
         "edits": [["scripts/check_branch.py", "skill-check @ ", "skill-check @ old "]],
         "broken": "W16 <root>/made/skills/name-branch/SKILL.md"
       },
+      "the check prints what skill_check gives, and doesn't exit with it": {
+        "edits": [["scripts/check_branch.py", "sys.exit(", "print("]],
+        "broken": "W16 <root>/made/skills/name-branch/SKILL.md"
+      },
+      "the check is an old one, which names no library": {
+        "files": {"made/skills/name-branch/scripts/check_branch.py": "#!/usr/bin/env python3\nprint('OK')\n"},
+        "broken": "W16 <root>/made/skills/name-branch/SKILL.md"
+      },
       "the check doesn't end in skill_check": {
         "edits": [["scripts/check_branch.py", "skill_check.main", "main"]],
         "broken": "W16 <root>/made/skills/name-branch/SKILL.md"
       },
       "an old file that is kept isn't there": {
-        "files": {
-          "sources/sentences.json": [
-            {"id": "R1", "source": "old:scripts/draw.py", "text": "The file scripts/draw.py"},
-            {"id": "R2", "source": "words.md", "text": "I wrote this on a Tuesday."}
-          ],
-          "sources/old/scripts/draw.py": "draw(1)\n"
-        },
+        "rows": [
+          {"id": "R1", "source": "old:scripts/draw.py", "text": "The file scripts/draw.py"},
+          {"id": "R2", "source": "words.md", "text": "I wrote this on a Tuesday."}
+        ],
+        "files": {"sources/old/scripts/draw.py": "draw(1)\n"},
         "broken": "W17 R1 \"The file scripts/draw.py\""
       },
       "an old file that is kept was changed": {
-        "files": {
-          "sources/sentences.json": [
-            {"id": "R1", "source": "old:scripts/draw.py", "text": "The file scripts/draw.py"},
-            {"id": "R2", "source": "words.md", "text": "I wrote this on a Tuesday."}
-          ],
-          "sources/old/scripts/draw.py": "draw(1)\n",
-          "made/skills/name-branch/scripts/draw.py": "draw(2)\n"
-        },
+        "rows": [
+          {"id": "R1", "source": "old:scripts/draw.py", "text": "The file scripts/draw.py"},
+          {"id": "R2", "source": "words.md", "text": "I wrote this on a Tuesday."}
+        ],
+        "files": {"sources/old/scripts/draw.py": "draw(1)\n", "made/skills/name-branch/scripts/draw.py": "draw(2)\n"},
         "broken": "W17 R1 \"The file scripts/draw.py\""
       },
       "an old file that is dropped is still there": {
-        "files": {
-          "sources/sentences.json": [
-            {"id": "R1", "source": "words.md", "text": "Name a git branch for a task."},
-            {"id": "R2", "source": "old:.gitignore", "text": "The file .gitignore"}
-          ],
-          "sources/old/.gitignore": "*.log\n",
-          "made/skills/name-branch/.gitignore": "*.log\n"
-        },
+        "rows": [
+          {"id": "R1", "source": "words.md", "text": "Name a git branch for a task."},
+          {"id": "R2", "source": "old:.gitignore", "text": "The file .gitignore"}
+        ],
+        "files": {"sources/old/.gitignore": "*.log\n", "made/skills/name-branch/.gitignore": "*.log\n"},
         "broken": "W17 R2 \"The file .gitignore\""
       },
       "SKILL.md still says a dropped row": {
-        "files": {
-          "sources/rulings.json": {
-            "R1": {"goes_to": "teach", "line": "2. Name a git branch for the task."},
-            "R2": {"goes_to": "drop", "line": "1. Check the task against `## In`.", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"},
-            "settings": {"model": "haiku", "effort": "low"}
-          }
+        "rulings": {
+          "R1": {"goes_to": "teach", "line": "2. Name a git branch for the task."},
+          "R2": {"goes_to": "drop", "line": "1. Check the task against `## In`.", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"}
         },
         "broken": "W18 R2 \"I wrote this on a Tuesday.\""
       },
       "a reference still says a dropped row": {
-        "files": {
-          "sources/rulings.json": {
-            "R1": {"goes_to": "teach", "line": "2. Name a git branch for the task."},
-            "R2": {"goes_to": "drop", "file": "references/git.md", "line": "Note the day.", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"},
-            "settings": {"model": "haiku", "effort": "low"}
-          },
-          "made/skills/name-branch/references/git.md": "# Git\n\nNote the day.\n"
+        "rulings": {
+          "R1": {"goes_to": "teach", "line": "2. Name a git branch for the task."},
+          "R2": {"goes_to": "drop", "file": "references/git.md", "line": "Note the day.", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"}
         },
+        "files": {"made/skills/name-branch/references/git.md": "# Git\n\nNote the day.\n"},
         "broken": "W18 R2 \"I wrote this on a Tuesday.\""
       },
       "a rule still holds a dropped row": {
-        "files": {
-          "sources/rulings.json": {
-            "R1": {"goes_to": "teach", "line": "2. Name a git branch for the task."},
-            "R2": {"goes_to": "drop", "rule": "B1", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"},
-            "settings": {"model": "haiku", "effort": "low"}
-          }
+        "rulings": {
+          "R1": {"goes_to": "teach", "line": "2. Name a git branch for the task."},
+          "R2": {"goes_to": "drop", "rule": "B1", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"}
         },
         "broken": "W18 R2 \"I wrote this on a Tuesday.\""
       },
       "two rows that say the same are said on two lines": {
-        "files": {
-          "sources/rulings.json": {
-            "R1": {"goes_to": "teach", "line": "2. Name a git branch for the task."},
-            "R2": {"goes_to": "teach", "line": "1. Check the task against `## In`.", "same_as": "R1"},
-            "settings": {"model": "haiku", "effort": "low"}
-          }
+        "rulings": {
+          "R1": {"goes_to": "teach", "line": "2. Name a git branch for the task."},
+          "R2": {"goes_to": "teach", "line": "1. Check the task against `## In`.", "same_as": "R1"}
         },
         "broken": "W19 R2 \"I wrote this on a Tuesday.\""
       },
       "two rows that say the same are held by two rules": {
-        "files": {
-          "sources/rulings.json": {
-            "R1": {"goes_to": "check", "rule": "B1"},
-            "R2": {"goes_to": "check", "rule": "B2", "same_as": "R1"},
-            "settings": {"model": "haiku", "effort": "low"}
-          },
-          "made/skills/name-branch/rules.json": [{"id": "B1", "rule": "the name is one line"}, {"id": "B2", "rule": "the name is short"}]
+        "rulings": {
+          "R1": {"goes_to": "check", "rule": "B1"},
+          "R2": {"goes_to": "check", "rule": "B2", "same_as": "R1"}
         },
+        "rules": [{"id": "B1", "rule": "the name is one line"}, {"id": "B2", "rule": "the name is short"}],
         "broken": "W19 R2 \"I wrote this on a Tuesday.\""
       }
     }
@@ -619,7 +531,10 @@
 
   "unread": {
     "<root>/sources": {
-      "sentences.json isn't JSON": {"files": {"sources/sentences.json": "["}, "broken": "S1 <root>/sources/sentences.json"},
+      "sentences.json isn't JSON": {
+        "files": {"sources/sentences.json": "["},
+        "broken": "S1 <root>/sources/sentences.json"
+      },
       "rulings.json isn't there": {"gone": ["sources/rulings.json"], "broken": "S1 <root>/sources/rulings.json"}
     },
     "<root>/sources --written <root>/made/skills/name-branch": {

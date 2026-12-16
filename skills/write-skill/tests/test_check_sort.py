@@ -1,10 +1,12 @@
 # Copyright 2026 Bold Minds
 """Unit tests for scripts/check_sort.py: each case of check_sort_cases.json, then all main() prints and writes.
 
-What is at the top of the JSON breaks no rule, and is what a case has unless it says otherwise: the rows, their
-rulings, the settings beside them, the skill's rules, which file of check_sort_files/ is its SKILL.md, and what a check
-that passes prints and leaves in dropped.md. A case may also name other `files`, `edits` to the skill's, each
-`[<file>, <old>, <new>]`, the check's `mode` when it isn't 755, and what is `gone`.
+check_sort.py checks a written skill, so every case has one: the made-up skill in check_sort_files/SKILL.md, which
+breaks no rule. A case says what is different in its own by `edits`, each `[<file>, <old>, <new>]`.
+
+What is at the top of the JSON breaks no rule either, and is what a case has unless it says otherwise: the rows, their
+rulings, the settings beside them, the skill's rules, and what a check that passes prints and leaves in dropped.md. A
+case may also name other `files`, the check's `mode` when it isn't 755, and what is `gone`.
 """
 
 import json
@@ -24,6 +26,7 @@ import check_sort
 
 CASES = json.loads(Path(__file__).with_name("check_sort_cases.json").read_text(encoding="utf-8"))
 FOLDER = "made/skills/name-branch"
+MADE_UP = (Path(__file__).parent / "check_sort_files" / "SKILL.md").read_text(encoding="utf-8")
 # a check, as far as check_sort.py reads one; it names the library's version, which changes, so it isn't in the JSON
 LIBRARY = json.loads((SKILL / "library.json").read_text(encoding="utf-8"))["skill_check"]
 CHECK = f"""#!/usr/bin/env -S uv run --script
@@ -41,7 +44,7 @@ def arrange(root: Path, case: dict[str, Any]) -> dict[str, str]:
         "sources/sentences.json": has["rows"],
         "sources/rulings.json": has["rulings"] | {"settings": has["settings"]},
         f"{FOLDER}/rules.json": has["rules"],
-        f"{FOLDER}/SKILL.md": (Path(__file__).parent / "check_sort_files" / has["SKILL.md"]).read_text("utf-8"),
+        f"{FOLDER}/SKILL.md": MADE_UP,
         f"{FOLDER}/scripts/check_branch.py": CHECK,
     } | case.get("files", {})
     for file, old, new in case.get("edits", []):

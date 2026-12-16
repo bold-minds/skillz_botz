@@ -9,7 +9,6 @@
   },
   "settings": {"model": "haiku", "effort": "low"},
   "rules": [{"id": "B1", "rule": "the name is one line"}],
-  "SKILL.md": "whole.md",
   "prints": "Dropped: 1 of 2, in <root>/sources/dropped.md\nFAILS: 0\n",
   "dropped.md": "# Dropped\n\n## not about the work\n\n- R2 \"I wrote this on a Tuesday.\", in words.md: Dropped the day. Pick: leave it out\n",
 
@@ -167,10 +166,16 @@
       "the last step runs over several lines": {
         "edits": [["SKILL.md", "3. Run `${CLAUDE_SKILL_DIR}/scripts/check_branch.py <the file>` as it stands, ", "3. Check it:\n   `${CLAUDE_SKILL_DIR}/scripts/check_branch.py <the file>`,\n   "]]
       },
-      "a skill that runs apart has no hook": {"SKILL.md": "runs-apart.md"},
+      "a skill that runs apart has no hook": {
+        "edits": [["SKILL.md", "hooks:\n  Stop:\n    - hooks:\n        - type: command\n          command: '\"${CLAUDE_PLUGIN_ROOT}\"/skills/name-branch/scripts/check_branch.py --hook'\n          once: true\n", "context: fork\nbackground: false\n"]]
+      },
       "a skill that only starts a workflow has no check, hook, model or effort": {
         "files": {"made/workflows/name.py": ""},
-        "SKILL.md": "starts-workflow.md",
+        "edits": [
+          ["SKILL.md", "model: haiku\neffort: low\n", "metadata: {starts: workflows/name.py}\n"],
+          ["SKILL.md", "hooks:\n  Stop:\n    - hooks:\n        - type: command\n          command: '\"${CLAUDE_PLUGIN_ROOT}\"/skills/name-branch/scripts/check_branch.py --hook'\n          once: true\n", ""],
+          ["SKILL.md", "3. Run `${CLAUDE_SKILL_DIR}/scripts/check_branch.py <the file>` as it stands, never through `python`.", "3. Start the workflow."]
+        ],
         "gone": ["made/skills/name-branch/scripts/check_branch.py", "made/skills/name-branch/rules.json"]
       }
     }
@@ -369,7 +374,10 @@
         "edits": [["SKILL.md", "effort: low", "effort: high"]],
         "broken": "W10 <root>/made/skills/name-branch/SKILL.md"
       },
-      "there is no hook": {"SKILL.md": "no-hook.md", "broken": "W11 <root>/made/skills/name-branch/SKILL.md"},
+      "there is no hook": {
+        "edits": [["SKILL.md", "hooks:\n  Stop:\n    - hooks:\n        - type: command\n          command: '\"${CLAUDE_PLUGIN_ROOT}\"/skills/name-branch/scripts/check_branch.py --hook'\n          once: true\n", ""]],
+        "broken": "W11 <root>/made/skills/name-branch/SKILL.md"
+      },
       "there is a second hook": {
         "edits": [["SKILL.md", "          once: true\n", "          once: true\n  PreToolUse: []\n"]],
         "broken": "W11 <root>/made/skills/name-branch/SKILL.md"
@@ -391,8 +399,7 @@
         "broken": "W11 <root>/made/skills/name-branch/SKILL.md"
       },
       "a skill that runs apart doesn't say its caller waits": {
-        "SKILL.md": "runs-apart.md",
-        "edits": [["SKILL.md", "background: false\n", ""]],
+        "edits": [["SKILL.md", "hooks:\n  Stop:\n    - hooks:\n        - type: command\n          command: '\"${CLAUDE_PLUGIN_ROOT}\"/skills/name-branch/scripts/check_branch.py --hook'\n          once: true\n", "context: fork\n"]],
         "broken": "W11 <root>/made/skills/name-branch/SKILL.md"
       },
       "the check can't be run": {"mode": "644", "broken": "W11 <root>/made/skills/name-branch/SKILL.md"},

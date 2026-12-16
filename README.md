@@ -30,7 +30,7 @@ Keep the working folder, one for each skill: it is what makes rulings stand on t
 7. `scripts/check_sort.py` runs again, on what that changed.
 8. Claude writes the skill by the rules in `references/skill.md`, what makes a good skill: `SKILL.md`, a reference file for each area of the work, and a check script with its `rules.json` (`work-write.md`). The script runs on the library `skill_check`, so Claude writes only what its rules decide. The first run writes every file anew; a later one changes only what new or changed rulings ask for.
 9. `scripts/check_sort.py --written` holds the written skill to the rulings and to its shape: each kept row is in it, rows that say the same are said in one place, each old file it still uses is there as it was, each it doesn't is gone, and it no longer says what a dropped row's ruling names. `skills/write-skill/rules.json` lists every rule it fails, with its fix. Claude fixes what it prints.
-10. Claude writes the check's unit tests (`work-tests.md`): replies that must pass and, for every rule, replies that must fail, which `skill_check` runs. Where a test shows the check doesn't do what its rule says, Claude fixes the check.
+10. Claude writes the check's unit tests (`work-tests.md`), a JSON file of cases that `skill_check` runs: replies that must pass and, for every rule, one reply for each way it can be broken. Where a test shows the check doesn't do what its rule says, Claude fixes the check.
 11. `scripts/check_tests.py` runs those tests, and fails a check with no tests, or with tests that fail, as they do when a rule has no case. Claude fixes what it prints.
 12. `scripts/check_sort.py --written` runs once more, since the check may have changed.
 
@@ -94,7 +94,7 @@ A skill brings only its template, in [Jinja2](https://jinja.palletsprojects.com/
 
 ## skill_check
 
-`skill_check/` is the Python library every written skill's check runs on. It holds what is the same in every skill: reading the reply, the inputs and the hook, printing what broke, and running the check's unit tests. What is about one skill's output, its rules and its examples, stays in the skill.
+`skill_check/` is the Python library every written skill's check runs on. It holds what is the same in every skill: reading the reply, the inputs and the hook, printing what broke, and running the check's unit tests. What is about one skill's output, its rules and its examples, stays in the skill. The tests of `scripts/check_<output>.py` are cases in the skill's `tests/check_<output>.json`, and `python -m skill_check.testing <the check>` runs them; `skill_check/src/skill_check/testing.py` says what a case holds.
 
 A check names the library in its own first lines, at one commit of this repo, and uv fetches it from GitHub the first time it runs on a machine; after that it needs no network. Until it has been fetched, a hook with no network, or no git, can't check the reply. A skill keeps its version until its check names another. To change the library, commit the change, then put that commit in `skills/write-skill/library.json`; merge with a merge commit, so it stays in the history.
 
@@ -104,7 +104,7 @@ A check names the library in its own first lines, at one commit of this repo, an
 
 - `task lint`: ruff with every rule on, preview rules included (`ruff.toml`). The only rules off clash with another rule or with unittest, or cost more than they give, each with its reason beside it.
 - `task library`: the commit in `library.json` holds `skill_check` as it is now.
-- `task unit`: the unit tests of `skill_check`, the tools, `tools/tests/test_*.py`, then each skill, `skills/<name>/tests/test_*.py`. A skill with a check script and no tests fails.
+- `task unit`: the unit tests of `skill_check`, the tools, `tools/tests/test_*.py`, then each skill: `tests/check_<output>.json`, the cases of a check that runs on `skill_check`, or `tests/test_check_<output>.py`, beside the tests of its other scripts. A check script with neither fails.
 - `task coverage`: `skill_check`, the tools and the skills' scripts covered by their unit tests, lines and branches, at least 80%.
 
 CI also runs `claude plugin validate --strict .`.

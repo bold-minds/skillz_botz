@@ -1,5 +1,5 @@
 # Copyright 2026 Bold Minds
-"""Unit tests for scripts/check_tests.py: a written skill with its tests in a fresh folder, then all main() prints.
+"""Unit tests for scripts/check_tests.py: a written skill with each test file of check_tests_cases.json.
 
 The skill's tests are run for real, on this repo's own skill_check.
 """
@@ -11,16 +11,16 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 
 SKILL = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SKILL / "scripts"))
 
 import check_tests  # ruff: ignore[module-import-not-at-top-of-file]: needs the path set above
 
+CASES = json.loads(Path(__file__).with_name("check_tests_cases.json").read_text(encoding="utf-8"))
 RULES = {rule["id"]: rule for rule in json.loads((SKILL / "rules.json").read_text(encoding="utf-8"))}
-FOLDER = "skills/say-word"  # the skill's, in its plugin
-TESTS = f"{FOLDER}/tests/test_check_word.py"
-
+TESTS = "tests/check_word.json"
 CHECK = f"""# /// script
 # requires-python = "==3.14.*"
 # dependencies = ["skill-check @ {(SKILL.parents[1] / "skill_check").as_uri()}"]
@@ -34,60 +34,16 @@ def broken(output, asks, inputs):
 if __name__ == "__main__":
     sys.exit(skill_check.main(__file__, broken))
 """
-UNTESTED = {
-    f"{FOLDER}/SKILL.md": "---\nname: say-word\narguments: [seen]\n---\n",
-    f"{FOLDER}/rules.json": '[{"id": "B1", "rule": "the reply is `good`", "fix": "reply `good`"}]',
-    f"{FOLDER}/scripts/check_word.py": CHECK,
-}
-CASES = """from skill_check import testing
-from skill_check.testing import Case
-
-class TestCheck(testing.CheckTests):
-    SUCCEEDS = {"good": Case("good")}
-    FAILS = {"bad": Case("bad", breaks=[("B1", "reply")])}
-"""
-WRITTEN = UNTESTED | {TESTS: CASES}
-
-# Each case: the skill's files.
-PASSES = {
-    "its tests pass": WRITTEN,
-    "a helper of the skill's, with tests of its own, is left alone": WRITTEN
-    | {f"{FOLDER}/tests/test_list_words.py": "import not_a_package\n"},
-    "an old check script that is kept needs no tests": WRITTEN | {f"{FOLDER}/scripts/check_old.py": "print('OK')\n"},
-    "a script that only names skill_check, as in a skill that only starts a workflow, needs no tests": {
-        f"{FOLDER}/scripts/check_word.py": 'WANTED = "sys.exit(skill_check.main(__file__, broken))"\n',
-    },
-}
-# Each case: the skill's files, then the rule broken.
-BREAKS = {
-    "there are no tests": (UNTESTED, "T1"),
-    "the tests are another check's": (UNTESTED | {f"{FOLDER}/tests/test_check_old.py": CASES}, "T1"),
-    "the tests don't run on skill_check": (UNTESTED | {TESTS: "import unittest\n"}, "T2"),
-}
-# Each case: the skill's files, then words of what its tests print, and how many fail.
-UNPROVEN = {
-    "a case isn't what the check finds, alone and as the hook": (
-        UNTESTED | {TESTS: CASES.replace('Case("bad"', 'Case("good"')},
-        "test_check_fails) [bad]",
-        2,
-    ),
-    "a rule has no case": (
-        UNTESTED | {TESTS: CASES.replace('"bad": Case("bad", breaks=[("B1", "reply")])', "")},
-        "no case in FAILS breaks B1",
-        1,
-    ),
-    "the tests aren't Python": (UNTESTED | {TESTS: f"{CASES}}}"}, "SyntaxError", 1),
-}
 
 
-def run(root: Path, files: dict[str, str]) -> tuple[int, str]:
-    """Write the skill's files and run main() on it; gives the exit code and what it printed."""
-    for name, text in files.items():
-        (root / name).parent.mkdir(parents=True, exist_ok=True)
-        (root / name).write_text(text, encoding="utf-8")
+def run(root: Path, files: dict[str, Any]) -> tuple[int, str]:
+    """Write the made-up skill with these files and run main() on it; gives the exit code and what it printed."""
+    for name, held in ({"scripts/check_word.py": CHECK} | CASES["skill"] | files).items():
+        (root / name).parent.mkdir(exist_ok=True)
+        (root / name).write_text(held if isinstance(held, str) else json.dumps(held), encoding="utf-8")
     printed = io.StringIO()
     with contextlib.redirect_stdout(printed):
-        code = check_tests.main([str(root / FOLDER)])
+        code = check_tests.main([str(root)])
     return code, printed.getvalue()
 
 
@@ -96,7 +52,7 @@ class TestMain(unittest.TestCase):
 
     def test_main_succeeds(self) -> None:
         """Tests that pass print the zero count."""
-        for name, files in PASSES.items():
+        for name, files in CASES["passes"].items():
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 # Arrange
                 root = Path(folder).resolve()
@@ -107,34 +63,34 @@ class TestMain(unittest.TestCase):
                 # Assert
                 self.assertEqual(result, (0, "FAILS: 0\n"))
 
-    def test_main_fails(self) -> None:
+    def test_main_fails_with_no_tests(self) -> None:
         """With no tests to run, the line says so, and no count follows."""
-        for name, (files, rule) in BREAKS.items():
+        with tempfile.TemporaryDirectory() as folder:
+            # Arrange
+            root = Path(folder).resolve()
+
+            # Act
+            result = run(root, CASES["only another check's tests"])
+
+            # Assert
+            line = f"T1 {root / TESTS}: {RULES['T1']['rule']}. Fix: {RULES['T1']['fix']}\n"
+            self.assertEqual(result, (1, line))
+
+    def test_main_fails(self) -> None:
+        """Tests that fail print T2's line, then what they printed, so Claude sees which case, then the count."""
+        for name, case in CASES["fails"].items():
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 # Arrange
                 root = Path(folder).resolve()
-                line = f"{rule} {root / TESTS}: {RULES[rule]['rule']}. Fix: {RULES[rule]['fix']}\n"
 
                 # Act
-                result = run(root, files)
+                code, printed = run(root, case["files"])
 
-                # Assert
-                self.assertEqual(result, (1, line))
-
-    def test_main_fails_with_failing_tests(self) -> None:
-        """Tests that fail print T3's line, then what they printed, so Claude sees which case, then the count."""
-        for name, (files, words, count) in UNPROVEN.items():
-            with self.subTest(name), tempfile.TemporaryDirectory() as folder:
-                # Arrange
-                root = Path(folder).resolve()
-                line = f"T3 {root / TESTS}: {RULES['T3']['rule']}. Fix: {RULES['T3']['fix']}\n"
-
-                # Act
-                code, printed = run(root, files)
-
-                # Assert: what unittest prints between the two holds timings and temporary paths
-                self.assertEqual((code, printed[: len(line)], printed[-9:]), (1, line, f"FAILS: {count}\n"))
-                self.assertIn(words, printed)
+                # Assert: what the tests print between the two holds timings and temporary paths
+                line = f"T2 {root / TESTS}: {RULES['T2']['rule']}. Fix: {RULES['T2']['fix']}"
+                first, *told, last = printed.splitlines()
+                self.assertEqual((code, first, last), (1, line, f"FAILS: {case['count']}"))
+                self.assertIn(case["says"], "\n".join(told))
 
 
 if __name__ == "__main__":

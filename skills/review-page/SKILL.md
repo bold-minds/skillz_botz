@@ -55,18 +55,19 @@ When an input is missing or short, a `Missing: <input>: <what it must hold>` lin
 
 - A `Q<n>:` line is the answer's kept words on one line, then `: ` and what the owner said instead, when it had to ask.
 - A line that starts `Q<n>: Agree` or `Q<n>: Disagree` is always an answer, never a question, whatever comes after it.
-- `Open:` names the questions the owner left unanswered.
+- `Open:` names every question with no answer yet, also one left open in an earlier review. It is never taken as agreed.
+- An approval from an earlier review that still stands, by `words approved`, is `Approved:` with its id, unless the owner took it back.
 - The last line is `No approval asked` exactly when `approve` is none.
 - Its own questions are only for this chat, so it writes no `open-review.json`.
 - Every entry of the newest `pages/<step>-<n>.json` is in `words.json`, the same in all six of `where`, `step`, `kind`, `about`, `version` and `words`.
 - `where` is `page`, `whiteboard` or `chat`.
-- An id in the reply is in `words.json`, and an `Approved:` one is an approval that still stands, by `words approved`.
+- An id in the reply is in `words.json`, and an `Approved:` one is an approval of a version the owner was shown.
 
 ## Act
 
 1. Check each input against `## In`. When `words` or `step` is missing, or neither `page` nor `questions` is given, write nothing and reply `Missing:`.
-2. Commit the folder the page is in first, when it is in a local git repo that has no remote, so every version the owner saw is kept.
-3. With `questions`, make `pages/` beside `words.json`, run `make-page questions.html <questions> <that folder>/<step>-questions.html` from where you are, and show that page too.
+2. With `questions`, make `pages/` beside `words.json`, run `make-page questions.html <questions> <that folder>/<step>-questions.html` from where you are, and show that page too.
+3. Commit the folder each page is in, when it is in a local git repo that has no remote, so every version the owner saw is kept.
 4. Publish each page as a private artifact. When one was published for this step before, publish a new version of that one. Give a questions page the page store, the `db` capability, so the owner's answers save.
 5. Show a `whiteboard.json` the same way: make a private whiteboard, and write its `ops` to its store, in order.
 6. When what it shows has changed, bring back what the owner wrote on the old whiteboard, then make a new one, so one with comments on it is never drawn over.
@@ -84,14 +85,13 @@ When an input is missing or short, a `Missing: <input>: <what it must hold>` lin
 18. Notes with no button pressed are a comment with an answer's `about`, and the question stays open.
 19. For a comment, `about` is the title of the card or heading it sits under, or else the page's title, then `: ` and the text it marks when it marks any. On a whiteboard it is the title of the picture, or the text of the block.
 20. `version` is the `made-from` stamp of the version that was shown when the owner wrote it, the last one in `pages.json` before its time.
-21. What the owner says about the page in chat is kept the same way. When there is a questions page, `Q<n>` in chat means its question, unless you have just asked what they meant.
-22. When a comment could mean two things, or sits on a whole screen and could mean any part of it, ask the owner which. When they disagree without a note and the pick wasn't a yes or no, ask what they want instead. Keep the comments first, then ask all of it at once.
+21. What the owner says about the page in chat is kept the same way, `about` the card or block it names. A message that says several things is an entry for each, cut between them and nowhere else, so together they are all of it. When there is a questions page, `Q<n>` in chat means its question, unless you have just asked what they meant.
+22. When a comment could mean two things, or sits on a whole screen and could mean any part of it, ask the owner which. When they disagree without a note and the pick wasn't a yes or no, ask what they want instead. Keep the approval first when there is one, then the comments and answers, and only then ask, all of it at once.
 23. What the owner answers is kept as a `comment`, `where` `chat`, with the `about` and `version` of what it was asked about.
 24. Never answer a comment, and never change the work.
 25. Only the owner's own words are an approval. No comments isn't one, and agreeing with every question isn't one.
 26. When the owner approves, keep it first, with `words approve` and the version of `approve` that `pages.json` says they were shown when they wrote it, and only then add their comments, so a comment that came with an approval is still worked in.
-27. Words that only approve are the approval's, and not a comment too. A message that does both is kept whole, as both.
+27. Words that only approve are the approval's, and not a comment too. A sentence that does both is kept whole, as both.
 28. When `words approve` says the files changed since they were shown, keep the comments, keep no approval, and end the reply with `Not approved: changed since shown`.
 29. With `approve` none, words that approve are a comment.
-30. A question the owner left unanswered is never taken as agreed.
-31. Write the reply to a new file from `mktemp`. Run `${CLAUDE_SKILL_DIR}/scripts/check_review.py <the file> <input>=<value> ...` as it stands, never through `python`: its first line starts it. Quote each value so the shell takes it as written, with its apostrophes, backticks and `$`. Fix what it prints until it prints `FAILS: 0`. Then reply with what the file holds, word for word, with no code fence around it and nothing else.
+30. Write the reply to a new file from `mktemp`. Run `${CLAUDE_SKILL_DIR}/scripts/check_review.py <the file> <input>=<value> ...` as it stands, never through `python`: its first line starts it. Quote each value so the shell takes it as written, with its apostrophes, backticks and `$`. Fix what it prints until it prints `FAILS: 0`. Then reply with what the file holds, word for word, with no code fence around it and nothing else.

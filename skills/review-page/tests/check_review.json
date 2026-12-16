@@ -8,34 +8,36 @@
     "two questions with their picks": {
       "reply": "Q1: \"make it smaller\": the title or the photo? Pick: the photo\nQ2: \"more red\": the wall or the door? Pick: the door"
     },
-    "finished with nothing to say": {"reply": "No approval asked", "inputs": {"words": "<root>/words.json", "step": "soup"}},
+    "finished with nothing to say": {
+      "reply": "No approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup"},
+      "files": {
+        "pages.json": {"soup": {"read": "2027-01-05T10:00:01Z", "pages": {"soup.html": {"shown": [{"at": "2027-01-05T09:00:00Z", "approve": "a1"}, {"at": "2027-01-05T10:00:00Z", "approve": "a2"}]}}}}
+      }
+    },
     "finished with every line": {
       "reply": "Kept: W1\nQ1: Agree\nQ2: Disagree: yes, weekly\nOpen: Q3, Q4\nNo approval asked",
       "inputs": {"words": "<root>/words.json", "step": "soup"},
       "files": {
         "words.json": [{"id": "W1", "where": "page", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}],
-        "pages/soup-1.json": [{"where": "page", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}]
+        "pages/soup-1.json": [{"where": "page", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}],
+        "pages.json": {"soup": {"read": "2027-01-05T10:00:01Z", "pages": {"soup.html": {"shown": [{"at": "2027-01-05T09:00:00Z", "approve": "a1"}, {"at": "2027-01-05T10:00:00Z", "approve": "a2"}]}}}}
       }
     },
-    "finished, only kept words": {
-      "reply": "Kept: W1\nNo approval asked",
-      "inputs": {"words": "<root>/words.json", "step": "soup"},
-      "files": {
-        "words.json": [{"id": "W1", "where": "page", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}],
-        "pages/soup-1.json": [{"where": "page", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}]
-      }
-    },
-    "finished, only open questions": {"reply": "Open: Q3\nNo approval asked", "inputs": {"words": "<root>/words.json", "step": "soup"}},
     "finished, not approved": {
       "reply": "Q1: Disagree\nNot approved",
-      "inputs": {"words": "<root>/words.json", "step": "soup", "approve": "<root>/soup.html"}
+      "inputs": {"words": "<root>/words.json", "step": "soup", "approve": "<root>/soup.html"},
+      "files": {
+        "pages.json": {"soup": {"read": "2027-01-05T10:00:01Z", "pages": {"soup.html": {"shown": [{"at": "2027-01-05T09:00:00Z", "approve": "a1"}, {"at": "2027-01-05T10:00:00Z", "approve": "a2"}]}}}}
+      }
     },
     "finished, changed since shown": {
       "reply": "Kept: W1\nNot approved: changed since shown",
       "inputs": {"words": "<root>/words.json", "step": "soup", "approve": "<root>/soup.html"},
       "files": {
         "words.json": [{"id": "W1", "where": "page", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}],
-        "pages/soup-1.json": [{"where": "page", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}]
+        "pages/soup-1.json": [{"where": "page", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}],
+        "pages.json": {"soup": {"read": "2027-01-05T10:00:01Z", "pages": {"soup.html": {"shown": [{"at": "2027-01-05T09:00:00Z", "approve": "a1"}, {"at": "2027-01-05T10:00:00Z", "approve": "a2"}]}}}}
       }
     },
     "newest page file is the highest number, not the last in order": {
@@ -44,31 +46,65 @@
       "files": {
         "words.json": [{"id": "W1", "where": "page", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}],
         "pages/soup-2.json": [{"where": "email", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}],
-        "pages/soup-10.json": [{"where": "page", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}]
+        "pages/soup-10.json": [{"where": "page", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}],
+        "pages.json": {"soup": {"read": "2027-01-05T10:00:01Z", "pages": {"soup.html": {"shown": [{"at": "2027-01-05T09:00:00Z", "approve": "a1"}, {"at": "2027-01-05T10:00:00Z", "approve": "a2"}]}}}}
       }
     },
     "page file of another step is not looked at": {
       "reply": "No approval asked",
       "inputs": {"words": "<root>/words.json", "step": "soup"},
       "files": {
-        "pages/tea-1.json": [{"where": "email", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}]
+        "pages/tea-1.json": [{"where": "email", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}],
+        "pages.json": {"soup": {"read": "2027-01-05T10:00:01Z", "pages": {"soup.html": {"shown": [{"at": "2027-01-05T09:00:00Z", "approve": "a1"}, {"at": "2027-01-05T10:00:00Z", "approve": "a2"}]}}}}
       }
     },
-    "finished, and the approval stands": {
+    "waiting, and not read yet": {
+      "reply": "Page: https://x.test/p1\nQ1: Have you finished? Say so here when you have. Pick: finished",
+      "inputs": {"words": "<root>/words.json", "step": "soup"},
+      "files": {
+        "pages.json": {"soup": {"read": "", "pages": {"soup.html": {"shown": [{"at": "2027-01-05T09:00:00Z", "approve": "a1"}, {"at": "2027-01-05T10:00:00Z", "approve": "a2"}]}}}}
+      }
+    },
+    "an answer whose notes look like a question": {"reply": "Kept: W1\nQ1: Disagree: no. Pick: the other one\nOpen: Q2\nNo approval asked"},
+    "a comment from a whiteboard and one from chat": {
+      "reply": "Kept: W1, W2\nNo approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup"},
+      "files": {
+        "words.json": [{"id": "W1", "where": "whiteboard", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}, {"id": "W2", "where": "chat", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}],
+        "pages/soup-1.json": [{"where": "whiteboard", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}, {"where": "chat", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}],
+        "pages.json": {"soup": {"read": "2027-01-05T10:00:01Z", "pages": {"soup.html": {"shown": [{"at": "2027-01-05T09:00:00Z", "approve": "a1"}, {"at": "2027-01-05T10:00:00Z", "approve": "a2"}]}}}}
+      }
+    },
+    "an answer, then what the owner said instead, and the question they left": {
+      "reply": "Q1: Disagree: yes, weekly: on Mondays\nOpen: Q2\nNo approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup", "questions": "<root>/open-menu.json"},
+      "files": {
+        "open-menu.json": {"title": "Soup", "questions": [{"id": "Q1", "question": "Can it change?", "pick": "No", "why": "w"}, {"id": "Q2", "question": "Is it hot?", "pick": "Yes", "why": "w"}]},
+        "words.json": [
+          {"id": "W1", "where": "page", "step": "soup", "kind": "answer", "about": "Can it change? Pick: No", "version": "v1", "words": "Disagree: yes,\nweekly"},
+          {"id": "W2", "where": "chat", "step": "soup", "kind": "comment", "about": "Can it change? Pick: No", "version": "v1", "words": "on Mondays"}
+        ],
+        "pages.json": {"soup": {"read": "2027-01-05T10:00:01Z", "pages": {"soup.html": {"shown": [{"at": "2027-01-05T09:00:00Z", "approve": "a1"}, {"at": "2027-01-05T10:00:00Z", "approve": "a2"}]}}}}
+      }
+    },
+    "a question answered in an earlier review needs no line": {
+      "reply": "Open: Q2\nNo approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup", "questions": "<root>/open-menu.json"},
+      "files": {
+        "open-menu.json": {"title": "Soup", "questions": [{"id": "Q1", "question": "Can it change?", "pick": "No", "why": "w"}, {"id": "Q2", "question": "Is it hot?", "pick": "Yes", "why": "w"}]},
+        "words.json": [{"id": "W1", "where": "page", "step": "soup", "kind": "answer", "about": "Can it change? Pick: No", "version": "v1", "words": "Disagree: yes,\nweekly"}],
+        "pages.json": {"soup": {"read": "2027-01-05T10:00:01Z", "pages": {"soup.html": {"shown": [{"at": "2027-01-05T09:00:00Z", "approve": "a1"}, {"at": "2027-01-05T10:00:00Z", "approve": "a2"}]}}}}
+      }
+    },
+    "an approval of a version that was shown, and stands": {
       "reply": "Approved: W1",
       "inputs": {"words": "<root>/words.json", "step": "soup", "approve": "<root>/soup.html"},
       "files": {
-        "words.json": [{"id": "W1", "where": "page", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}],
-        "bin/words": "#!/bin/sh\necho 'Approved: W1'\n"
+        "words.json": [{"id": "W1", "where": "chat", "step": "soup", "kind": "approval", "about": "soup.html", "version": "a2", "words": "go"}],
+        "bin/words": "#!/bin/sh\n[ \"$*\" = 'approved <root>/words.json --step soup <root>/soup.html' ] && echo 'Approved: W1'\n",
+        "pages.json": {"soup": {"read": "2027-01-05T10:00:01Z", "pages": {"soup.html": {"shown": [{"at": "2027-01-05T09:00:00Z", "approve": "a1"}, {"at": "2027-01-05T10:00:00Z", "approve": "a2"}]}}}}
       },
       "env": {"PATH": "<root>/bin:/usr/bin:/bin"}
-    },
-    "finished, and read after the page was last shown": {
-      "reply": "No approval asked",
-      "inputs": {"words": "<root>/words.json", "step": "soup"},
-      "files": {
-        "pages.json": {"soup": {"read": "2027-01-05T10:00:01Z", "pages": {"soup.html": {"shown": [{"at": "2027-01-05T09:00:00Z"}, {"at": "2027-01-05T10:00:00Z"}]}}}}
-      }
     }
   },
   "fails": {
@@ -95,20 +131,27 @@
     "finished lines out of order": {"reply": "Open: Q3\nKept: W1\nNo approval asked", "breaks": [["finished-lines", "reply"]]},
     "a line among the finished lines that is none of them": {"reply": "Kept: W1\nthanks\nNo approval asked", "breaks": [["finished-lines", "reply"]]},
     "kept twice": {"reply": "Kept: W1\nKept: W2\nNo approval asked", "breaks": [["finished-lines", "reply"]]},
+    "open twice": {"reply": "Open: Q1\nOpen: Q2\nNo approval asked", "breaks": [["finished-lines", "reply"]]},
     "no approval line": {"reply": "Kept: W1", "breaks": [["finished-lines", "reply"]]},
     "two approval lines": {"reply": "No approval asked\nNot approved", "breaks": [["finished-lines", "reply"]]},
     "answer that is not agree or disagree": {"reply": "Q1: Maybe\nNo approval asked", "breaks": [["answer-lines", "reply"]]},
-    "answer with a pick": {"reply": "Q1: Agree Pick: yes\nNo approval asked", "breaks": [["reply-form", "reply"], ["answer-lines", "reply"]]},
+    "answer with a pick": {"reply": "Q1: Agree Pick: yes\nNo approval asked", "breaks": [["reply-form", "reply"]]},
     "open names something that is not a question": {"reply": "Open: soon\nNo approval asked", "breaks": [["open-lines", "Open: soon"]]},
     "open names an answered question": {"reply": "Q1: Agree\nOpen: Q1\nNo approval asked", "breaks": [["open-lines", "Open: Q1"]]},
     "no approval asked, but approve is given": {
       "reply": "No approval asked",
       "inputs": {"words": "<root>/words.json", "step": "soup", "approve": "<root>/soup.html"},
+      "files": {
+        "pages.json": {"soup": {"read": "2027-01-05T10:00:01Z", "pages": {"soup.html": {"shown": [{"at": "2027-01-05T09:00:00Z", "approve": "a1"}, {"at": "2027-01-05T10:00:00Z", "approve": "a2"}]}}}}
+      },
       "breaks": [["approval-line", "No approval asked"]]
     },
     "an approval line, but approve is none": {
       "reply": "Not approved",
       "inputs": {"words": "<root>/words.json", "step": "soup"},
+      "files": {
+        "pages.json": {"soup": {"read": "2027-01-05T10:00:01Z", "pages": {"soup.html": {"shown": [{"at": "2027-01-05T09:00:00Z", "approve": "a1"}, {"at": "2027-01-05T10:00:00Z", "approve": "a2"}]}}}}
+      },
       "breaks": [["approval-line", "Not approved"]]
     },
     "an open-review.json is there": {
@@ -123,7 +166,8 @@
       "reply": "Kept: W1\nNo approval asked",
       "inputs": {"words": "<root>/words.json", "step": "soup"},
       "files": {
-        "words.json": [{"id": "W1", "where": "page", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}]
+        "words.json": [{"id": "W1", "where": "page", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}],
+        "pages.json": {"soup": {"read": "2027-01-05T10:00:01Z", "pages": {"soup.html": {"shown": [{"at": "2027-01-05T09:00:00Z", "approve": "a1"}, {"at": "2027-01-05T10:00:00Z", "approve": "a2"}]}}}}
       },
       "breaks": [["entries-kept", "pages"]]
     },
@@ -132,7 +176,8 @@
       "inputs": {"words": "<root>/words.json", "step": "soup"},
       "files": {
         "words.json": [{"id": "W1", "where": "page", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}],
-        "pages/soup-1.json": "\udcff"
+        "pages/soup-1.json": "\udcff",
+        "pages.json": {"soup": {"read": "2027-01-05T10:00:01Z", "pages": {"soup.html": {"shown": [{"at": "2027-01-05T09:00:00Z", "approve": "a1"}, {"at": "2027-01-05T10:00:00Z", "approve": "a2"}]}}}}
       },
       "breaks": [["entries-kept", "<root>/pages/soup-1.json"]]
     },
@@ -141,7 +186,8 @@
       "inputs": {"words": "<root>/words.json", "step": "soup"},
       "files": {
         "words.json": [{"id": "W1", "where": "page", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}],
-        "pages/soup-1.json": [{"where": "page", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "big"}]
+        "pages/soup-1.json": [{"where": "page", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "big"}],
+        "pages.json": {"soup": {"read": "2027-01-05T10:00:01Z", "pages": {"soup.html": {"shown": [{"at": "2027-01-05T09:00:00Z", "approve": "a1"}, {"at": "2027-01-05T10:00:00Z", "approve": "a2"}]}}}}
       },
       "breaks": [["entries-kept", "<root>/pages/soup-1.json"]]
     },
@@ -150,7 +196,8 @@
       "inputs": {"words": "<root>/words.json", "step": "soup"},
       "files": {
         "words.json": [{"id": "W1", "where": "page", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}],
-        "pages/soup-1.json": [{"where": "page", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}, {"where": "page", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "more"}]
+        "pages/soup-1.json": [{"where": "page", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}, {"where": "page", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "more"}],
+        "pages.json": {"soup": {"read": "2027-01-05T10:00:01Z", "pages": {"soup.html": {"shown": [{"at": "2027-01-05T09:00:00Z", "approve": "a1"}, {"at": "2027-01-05T10:00:00Z", "approve": "a2"}]}}}}
       },
       "breaks": [["entries-kept", "<root>/pages/soup-1.json"]]
     },
@@ -159,7 +206,8 @@
       "inputs": {"words": "<root>/words.json", "step": "soup"},
       "files": {
         "words.json": [{"id": "W1", "where": "email", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}],
-        "pages/soup-1.json": [{"where": "email", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}]
+        "pages/soup-1.json": [{"where": "email", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}],
+        "pages.json": {"soup": {"read": "2027-01-05T10:00:01Z", "pages": {"soup.html": {"shown": [{"at": "2027-01-05T09:00:00Z", "approve": "a1"}, {"at": "2027-01-05T10:00:00Z", "approve": "a2"}]}}}}
       },
       "breaks": [["entry-where", "<root>/pages/soup-1.json"]]
     },
@@ -168,7 +216,8 @@
       "inputs": {"words": "<root>/words.json", "step": "soup"},
       "files": {
         "words.json": [{"id": "W1", "where": "page", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}],
-        "pages/soup-1.json": [{"where": "page", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}]
+        "pages/soup-1.json": [{"where": "page", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}],
+        "pages.json": {"soup": {"read": "2027-01-05T10:00:01Z", "pages": {"soup.html": {"shown": [{"at": "2027-01-05T09:00:00Z", "approve": "a1"}, {"at": "2027-01-05T10:00:00Z", "approve": "a2"}]}}}}
       },
       "breaks": [["ids-in-words", "reply"]]
     },
@@ -176,20 +225,11 @@
       "reply": "Approved: W1",
       "inputs": {"words": "<root>/words.json", "step": "soup", "approve": "<root>/soup.html"},
       "files": {
-        "words.json": [{"id": "W1", "where": "page", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}]
+        "words.json": [{"id": "W1", "where": "chat", "step": "soup", "kind": "approval", "about": "soup.html", "version": "a2", "words": "go"}],
+        "pages.json": {"soup": {"read": "2027-01-05T10:00:01Z", "pages": {"soup.html": {"shown": [{"at": "2027-01-05T09:00:00Z", "approve": "a1"}, {"at": "2027-01-05T10:00:00Z", "approve": "a2"}]}}}}
       },
       "env": {"PATH": ""},
       "breaks": [["words-there", "words"]]
-    },
-    "approval that words doesn't print as approved": {
-      "reply": "Approved: W1",
-      "inputs": {"words": "<root>/words.json", "step": "soup", "approve": "<root>/soup.html"},
-      "files": {
-        "words.json": [{"id": "W1", "where": "page", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}],
-        "bin/words": "#!/bin/sh\necho 'Approved: W2'\n"
-      },
-      "env": {"PATH": "<root>/bin:/usr/bin:/bin"},
-      "breaks": [["approval-stands", "W1"]]
     },
     "the page was shown again since it was read": {
       "reply": "No approval asked",
@@ -197,7 +237,7 @@
       "files": {
         "pages.json": {"soup": {"read": "2027-01-05T09:30:00Z", "pages": {"soup.html": {"shown": [{"at": "2027-01-05T09:00:00Z"}, {"at": "2027-01-05T10:00:00Z"}]}}}}
       },
-      "breaks": [["read-kept", "<root>/pages.json"]]
+      "breaks": [["read-kept", "pages.json"]]
     },
     "when the page was read isn't there": {
       "reply": "No approval asked",
@@ -205,7 +245,97 @@
       "files": {
         "pages.json": {"soup": {"read": "", "pages": {"soup.html": {"shown": [{"at": "2027-01-05T09:00:00Z"}, {"at": "2027-01-05T10:00:00Z"}]}}}}
       },
-      "breaks": [["read-kept", "<root>/pages.json"]]
+      "breaks": [["read-kept", "pages.json"]]
+    },
+    "an answer that isn't the last one kept": {
+      "reply": "Q1: Agree\nOpen: Q2\nNo approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup", "questions": "<root>/open-menu.json"},
+      "files": {
+        "open-menu.json": {"title": "Soup", "questions": [{"id": "Q1", "question": "Can it change?", "pick": "No", "why": "w"}, {"id": "Q2", "question": "Is it hot?", "pick": "Yes", "why": "w"}]},
+        "words.json": [{"id": "W1", "where": "page", "step": "soup", "kind": "answer", "about": "Can it change? Pick: No", "version": "v1", "words": "Disagree: yes,\nweekly"}],
+        "pages.json": {"soup": {"read": "2027-01-05T10:00:01Z", "pages": {"soup.html": {"shown": [{"at": "2027-01-05T09:00:00Z", "approve": "a1"}, {"at": "2027-01-05T10:00:00Z", "approve": "a2"}]}}}}
+      },
+      "breaks": [["answers-kept", "reply"]]
+    },
+    "a silent question given as agreed, in words that look like a question": {
+      "reply": "Q1: Disagree: yes, weekly\nQ2: Agree: fine. Pick: Yes\nOpen: Q2\nNo approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup", "questions": "<root>/open-menu.json"},
+      "files": {
+        "open-menu.json": {"title": "Soup", "questions": [{"id": "Q1", "question": "Can it change?", "pick": "No", "why": "w"}, {"id": "Q2", "question": "Is it hot?", "pick": "Yes", "why": "w"}]},
+        "words.json": [{"id": "W1", "where": "page", "step": "soup", "kind": "answer", "about": "Can it change? Pick: No", "version": "v1", "words": "Disagree: yes,\nweekly"}],
+        "pages.json": {"soup": {"read": "2027-01-05T10:00:01Z", "pages": {"soup.html": {"shown": [{"at": "2027-01-05T09:00:00Z", "approve": "a1"}, {"at": "2027-01-05T10:00:00Z", "approve": "a2"}]}}}}
+      },
+      "breaks": [["open-lines", "Open: Q2"], ["answers-kept", "reply"]]
+    },
+    "a silent question given as agreed": {
+      "reply": "Q1: Disagree: yes, weekly\nQ2: Agree\nNo approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup", "questions": "<root>/open-menu.json"},
+      "files": {
+        "open-menu.json": {"title": "Soup", "questions": [{"id": "Q1", "question": "Can it change?", "pick": "No", "why": "w"}, {"id": "Q2", "question": "Is it hot?", "pick": "Yes", "why": "w"}]},
+        "words.json": [{"id": "W1", "where": "page", "step": "soup", "kind": "answer", "about": "Can it change? Pick: No", "version": "v1", "words": "Disagree: yes,\nweekly"}],
+        "pages.json": {"soup": {"read": "2027-01-05T10:00:01Z", "pages": {"soup.html": {"shown": [{"at": "2027-01-05T09:00:00Z", "approve": "a1"}, {"at": "2027-01-05T10:00:00Z", "approve": "a2"}]}}}}
+      },
+      "breaks": [["answers-kept", "reply"]]
+    },
+    "a silent question not named": {
+      "reply": "Q1: Disagree: yes, weekly\nNo approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup", "questions": "<root>/open-menu.json"},
+      "files": {
+        "open-menu.json": {"title": "Soup", "questions": [{"id": "Q1", "question": "Can it change?", "pick": "No", "why": "w"}, {"id": "Q2", "question": "Is it hot?", "pick": "Yes", "why": "w"}]},
+        "words.json": [{"id": "W1", "where": "page", "step": "soup", "kind": "answer", "about": "Can it change? Pick: No", "version": "v1", "words": "Disagree: yes,\nweekly"}],
+        "pages.json": {"soup": {"read": "2027-01-05T10:00:01Z", "pages": {"soup.html": {"shown": [{"at": "2027-01-05T09:00:00Z", "approve": "a1"}, {"at": "2027-01-05T10:00:00Z", "approve": "a2"}]}}}}
+      },
+      "breaks": [["answers-kept", "reply"]]
+    },
+    "an entry kept about something else": {
+      "reply": "Kept: W1\nNo approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup"},
+      "files": {
+        "words.json": [{"id": "W1", "where": "page", "step": "soup", "kind": "comment", "about": "Tea", "version": "v1", "words": "too big"}],
+        "pages/soup-1.json": [{"where": "page", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}],
+        "pages.json": {"soup": {"read": "2027-01-05T10:00:01Z", "pages": {"soup.html": {"shown": [{"at": "2027-01-05T09:00:00Z", "approve": "a1"}, {"at": "2027-01-05T10:00:00Z", "approve": "a2"}]}}}}
+      },
+      "breaks": [["entries-kept", "<root>/pages/soup-1.json"]]
+    },
+    "an entry kept for another version": {
+      "reply": "Kept: W1\nNo approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup"},
+      "files": {
+        "words.json": [{"id": "W1", "where": "page", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v2", "words": "too big"}],
+        "pages/soup-1.json": [{"where": "page", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "v1", "words": "too big"}],
+        "pages.json": {"soup": {"read": "2027-01-05T10:00:01Z", "pages": {"soup.html": {"shown": [{"at": "2027-01-05T09:00:00Z", "approve": "a1"}, {"at": "2027-01-05T10:00:00Z", "approve": "a2"}]}}}}
+      },
+      "breaks": [["entries-kept", "<root>/pages/soup-1.json"]]
+    },
+    "an approval of a version that was never shown": {
+      "reply": "Approved: W1",
+      "inputs": {"words": "<root>/words.json", "step": "soup", "approve": "<root>/soup.html"},
+      "files": {
+        "words.json": [{"id": "W1", "where": "chat", "step": "soup", "kind": "approval", "about": "soup.html", "version": "a3", "words": "go"}],
+        "bin/words": "#!/bin/sh\n[ \"$*\" = 'approved <root>/words.json --step soup <root>/soup.html' ] && echo 'Approved: W1'\n",
+        "pages.json": {"soup": {"read": "2027-01-05T10:00:01Z", "pages": {"soup.html": {"shown": [{"at": "2027-01-05T09:00:00Z", "approve": "a1"}, {"at": "2027-01-05T10:00:00Z", "approve": "a2"}]}}}}
+      },
+      "env": {"PATH": "<root>/bin:/usr/bin:/bin"},
+      "breaks": [["approval-shown", "W1"]]
+    },
+    "an approval of what has changed since": {
+      "reply": "Approved: W1",
+      "inputs": {"words": "<root>/words.json", "step": "soup", "approve": "<root>/soup.html"},
+      "files": {
+        "words.json": [{"id": "W1", "where": "chat", "step": "soup", "kind": "approval", "about": "soup.html", "version": "a2", "words": "go"}],
+        "bin/words": "#!/bin/sh\n[ \"$*\" = 'approved <root>/words.json --step soup <root>/soup.html' ] && echo 'Not approved: changed since W1: soup.html'\n",
+        "pages.json": {"soup": {"read": "2027-01-05T10:00:01Z", "pages": {"soup.html": {"shown": [{"at": "2027-01-05T09:00:00Z", "approve": "a1"}, {"at": "2027-01-05T10:00:00Z", "approve": "a2"}]}}}}
+      },
+      "env": {"PATH": "<root>/bin:/usr/bin:/bin"},
+      "breaks": [["approval-stands", "W1"]]
+    },
+    "what was shown isn't kept": {
+      "reply": "No approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup"},
+      "files": {
+        "words.json": []
+      },
+      "breaks": [["read-kept", "pages.json"]]
     }
   }
 }

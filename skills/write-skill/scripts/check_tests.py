@@ -12,8 +12,8 @@ Usage (the first line runs it through uv, which fetches the pinned Python):
 The tests are run with the packages the check's own header pins, skill_check among them, which fails them when a rule
 has no case. Prints a line per broken rule, `<rule> <where>: <what the rule says>. Fix: <its fix>`, both from
 rules.json, with what the tests printed under T3's; then, when the tests are there, `FAILS: <n>`, how many failed.
-Exits 0 at `FAILS: 0`, else 1. A skill whose SKILL.md has no hook to run a check, as check_sort.py lets only one that
-starts a workflow, has nothing to test.
+Exits 0 at `FAILS: 0`, else 1. A skill with no check that runs on skill_check has nothing to test; check_sort.py allows
+that only of one that starts a workflow.
 """
 
 import argparse
@@ -25,6 +25,7 @@ from pathlib import Path
 from report import fail, report
 
 PYTHON = f"{sys.version_info.major}.{sys.version_info.minor}"
+RUNS = re.compile(r"^\s*sys\.exit\(skill_check\.main\(", re.MULTILINE)  # how a skill's own check ends
 FAILED = re.compile(r"(?:failures|errors)=(\d+)")  # in the last line unittest prints
 
 
@@ -44,17 +45,16 @@ def check(out: Path) -> tuple[list[str], int | None]:
 
     How many is None when there are no tests to run.
     """
-    skill_md = (out / "SKILL.md").read_text(encoding="utf-8")
-    # a skill may keep an old check script too, that no hook runs
-    hooked = [script for script in (out / "scripts").glob("check_*.py") if f"/{script.name} --hook" in skill_md]
-    if not hooked:
+    # a skill may keep an old check script too, which doesn't run on skill_check
+    checks = [script for script in (out / "scripts").glob("check_*.py") if RUNS.search(script.read_text("utf-8"))]
+    if not checks:
         return [], 0
-    tests = out / "tests" / f"test_{hooked[0].name}"
+    tests = out / "tests" / f"test_{checks[0].name}"
     if not tests.is_file():
         return [fail("T1", tests)], None
     if "(testing.CheckTests)" not in tests.read_text(encoding="utf-8"):
         return [fail("T2", tests)], None
-    passed, told = run(hooked[0], tests)
+    passed, told = run(checks[0], tests)
     if passed:
         return [], 0
     failed = sum(map(int, FAILED.findall(told.splitlines()[-1])))  # 0 when they couldn't be run at all

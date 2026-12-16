@@ -7,7 +7,7 @@ Skills for writing skills.
 - A skill's `SKILL.md` teaches how to do the work: the method, the judgment calls, which tool to use, and examples.
 - A rule that a script or linter can decide from the output is a check, and never a sentence in `SKILL.md`, except what the check holds the output to: `## Out` states it once, so the output comes out right the first time, and no step repeats it. Each check has a unit test, with a broken output for every rule that it must fail.
 - A skill makes one thing. An action that can't be undone, such as a push, a post or a merge, is a step of the workflow that calls the skill, after the skill's check passes.
-- A skill verifies itself. Its frontmatter names its inputs, model and effort, and a `Stop` hook runs its check when Claude says it is finished, so a check that was skipped still runs: a broken reply goes back to be fixed, once. The skill is started by name, as `/<plugin>:<skill> <input>=<value> ...`.
+- A skill verifies itself. Its frontmatter names its inputs, model and effort, and a `Stop` hook runs its check when Claude says it is finished, so a check that was skipped still runs: a broken reply goes back to be fixed, once. A skill that other skills run in the middle of their work runs apart (`context: fork`); Claude Code runs no hook for it, so its last step is what runs its check. The skill is started by name, as `/<plugin>:<skill> <input>=<value> ...`.
 - A skill replies in one of three ways: the output, `Missing:` lines for inputs it can't work without, or `Q<n>:` questions, each with a pick.
 
 ## write-skill

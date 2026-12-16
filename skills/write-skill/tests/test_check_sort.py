@@ -41,6 +41,7 @@ HOOK = """hooks:
         - type: command
           command: '"${CLAUDE_PLUGIN_ROOT}"/skills/name-branch/scripts/check_branch.py --hook'
           once: true"""
+APART = "context: fork\nbackground: false"  # what a skill that runs apart has in its hook's place
 FRONT = f"{NAMES}\narguments: [task]\nmodel: haiku\neffort: low\n{HOOK}"
 HEADINGS = ("# Name branch", "## In", "## Out", "## Think", "## Act")
 NO_ROWS = "| Input | What it must hold |\n|---|---|"
@@ -220,6 +221,7 @@ PASSES = {
         OUT,
         RULED | WRITTEN | skill_md(last="3. Check the reply:\n   `${CLAUDE_SKILL_DIR}/scripts/check_branch.py`."),
     ),
+    "written: a skill that runs apart has no hook": (OUT, RULED | WRITTEN | skill_md(FRONT.replace(HOOK, APART))),
     "written: a skill that only starts a workflow has no check, hook, model or effort": (
         OUT,
         RULED | STARTS | {"made/workflows/name.py": ""},
@@ -382,6 +384,11 @@ BREAKS = {
     "W10: the effort isn't the settings'": shape("W10", skill_md(FRONT.replace("effort: low", "effort: high"))),
     "W10: the arguments aren't a list": shape("W10", skill_md(FRONT.replace("[task]", "task"), table=NO_ROWS)),
     "W11: there is no hook": shape("W11", skill_md(FRONT.replace(HOOK, ""))),
+    "W11: a skill that runs apart has a hook": shape("W11", skill_md(f"{FRONT}\n{APART}")),
+    "W11: a skill that runs apart doesn't say its caller waits": shape(
+        "W11", skill_md(FRONT.replace(HOOK, "context: fork"))
+    ),
+    "W11: a skill with a hook says its caller waits": shape("W11", skill_md(f"{FRONT}\nbackground: false")),
     "W11: the hook finds its script by the skill's folder": shape(
         "W11", skill_md(FRONT.replace('"${CLAUDE_PLUGIN_ROOT}"/skills/name-branch', "${CLAUDE_SKILL_DIR}"))
     ),

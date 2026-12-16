@@ -34,5 +34,6 @@
 - The first Act step checks each input against `## In`. When one is missing or short it writes nothing and replies `Missing:`.
 - Name each subagent's smallest good model, effort and inputs. Start independent steps together.
 - No AI judges or graded test cases; workflows are proven end to end by script.
+- A skill that other skills run in the middle of their work, and wait for, runs apart: it has `context: fork` and `background: false` in place of `hooks`. Claude Code runs no hook for it, so its last Act step is all that runs its check.
 - A skill that only starts a workflow in the caller's own session has `metadata: {starts: <the workflow's file, from the plugin's root>}` in place of `model`, `effort` and `hooks`, and no check.
 - A reference file: one line a rule, imperative, one term for one thing. Group rules in sections by the work they apply to. Say what holds, never when it started or will change. Over 100 lines, it starts with `## Contents`: each other `##` heading, in order.

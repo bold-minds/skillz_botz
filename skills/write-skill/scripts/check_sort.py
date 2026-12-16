@@ -99,7 +99,8 @@ def misfit(
     """Hold what lets a skill be started by name and verify itself: its inputs, model, effort, check and hook.
 
     A skill that only starts a workflow is held to none of it. A skill without its one check, beside any old one among
-    the files it `kept`, isn't also told what is wrong with the check, its hook and its last step.
+    the files it `kept`, isn't also told what is wrong with the check, its hook and its last step. One that runs apart
+    has no hook, since Claude Code runs none for it, and its caller waits for it.
     """
     if starts(out, fields):
         return {}
@@ -108,11 +109,13 @@ def misfit(
     code = check.read_text(encoding="utf-8") if check else ""
     command = f'"${{CLAUDE_PLUGIN_ROOT}}"/skills/{out.name}/scripts/{check.name if check else ""} --hook'
     hooks = {"Stop": [{"hooks": [{"type": "command", "command": command, "once": True}]}]}
+    wanted = (None, False) if fields.get("context") == "fork" else (hooks, None)
     last = "\n".join(act[max((number for number, line in enumerate(act) if STEP.match(line)), default=0) :])
     return {
         "W10": not isinstance(fields.get("arguments"), list)
         or any(fields.get(name) != settings.get(name) for name in ("model", "effort")),
-        "W11": check is not None and not (fields.get("hooks") == hooks and os.access(check, os.X_OK)),
+        "W11": check is not None
+        and not ((fields.get("hooks"), fields.get("background")) == wanted and os.access(check, os.X_OK)),
         "W12": check is None,
         "W14": check is not None and f"scripts/{check.name}" not in last,
         "W16": check is not None and not (f'"{LIBRARY}"' in code and "skill_check.main(__file__, broken)" in code),

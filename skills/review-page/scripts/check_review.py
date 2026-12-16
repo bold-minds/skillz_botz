@@ -111,7 +111,7 @@ def kept(output: list[str], words: Path, step: str) -> Broken:
     if any(entry.get("where") not in WHERE for entry in entries or []):
         found.append(("entry-where", path))
     alike = [{key: each.get(key) for key in SIX} for each in held]
-    if any({key: entry.get(key) for key in SIX} not in alike for entry in entries or []):
+    if any({key: entry.get(key) for key in SIX} | {"step": step} not in alike for entry in entries or []):
         found.append(("entries-kept", path))
     named = [name for line in output if line.startswith(("Kept:", "Approved:")) for name in re.findall(r"W\d+", line)]
     if not {*named} <= {each.get("id") for each in held}:
@@ -130,11 +130,12 @@ def answers(output: list[str], words: Path, step: str, questions: Path) -> Broke
     last = {each["id"]: said.get(f"{each['question']} Pick: {each['pick']}") for each in asked}  # none when silent
     opened = next((match[1].split(", ") for line in output if (match := OPEN.fullmatch(line))), [])
     given = [line.split(": ", 1) for line in output if ANSWER.fullmatch(line)]
-    wrong = [
-        number for number, text in given if not last.get(number) or not text.startswith(" ".join(last[number].split()))
+    # on one line, with what the owner said instead after it or not
+    right = [
+        f"{' '.join(text.split())}: ".startswith(f"{' '.join((last.get(n) or ':').split())}: ") for n, text in given
     ]
     silent = [number for number, answer in last.items() if answer is None]
-    return [("answers-kept", "reply")] if wrong or sorted(opened) != sorted(silent) else []
+    return [] if all(right) and sorted(opened) == sorted(silent) else [("answers-kept", "reply")]
 
 
 def approval(output: list[str], words: Path, step: str, approve: str | None) -> Broken:
@@ -153,20 +154,20 @@ def approval(output: list[str], words: Path, step: str, approve: str | None) -> 
     last = output[-1]
     if (last == "No approval asked") != (approve is None):
         found.append(("approval-line", last))
-    approved = APPROVAL.fullmatch(last)
-    if not approved or not approved[1] or approve is None:
+    if approve is None:
         return found
-    version = next((each.get("version") for each in entries_in(words) or [] if each.get("id") == approved[1]), None)
-    if version not in [each.get("approve") for each in shown]:
-        found.append(("approval-shown", approved[1]))
+    versions = [each.get("version") for each in entries_in(words) or [] if last == f"Approved: {each.get('id')}"]
+    if not {*versions} <= {each.get("approve") for each in shown}:
+        found.append(("approval-shown", last))
     command = shutil.which("words")
     if command is None:
         return [*found, ("words-there", "words")]
     run = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true]: PATH's `words`
         [command, "approved", str(words), "--step", step, *approve.split()], capture_output=True, text=True, check=False
     )
-    if run.stdout.strip() != last:
-        found.append(("approval-stands", approved[1]))
+    stands = run.stdout.strip()
+    if last != stands and "Approved: " in {last[:10], stands[:10]}:
+        found.append(("approval-stands", last))
     return found
 
 

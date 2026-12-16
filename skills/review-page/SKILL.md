@@ -56,7 +56,7 @@ When an input is missing or short, a `Missing: <input>: <what it must hold>` lin
 - A `Q<n>:` line is the answer's kept words on one line, then `: ` and what the owner said instead, when it had to ask.
 - A line that starts `Q<n>: Agree` or `Q<n>: Disagree` is always an answer, never a question, whatever comes after it.
 - `Open:` names every question with no answer yet, also one left open in an earlier review. It is never taken as agreed.
-- An approval from an earlier review that still stands, by `words approved`, is `Approved:` with its id, unless the owner took it back.
+- With `approve`, the last line is `Approved:` and an id exactly when `words approved` prints that, so also for an approval from an earlier review that still stands.
 - The last line is `No approval asked` exactly when `approve` is none.
 - Its own questions are only for this chat, so it writes no `open-review.json`.
 - Every entry of the newest `pages/<step>-<n>.json` is in `words.json`, the same in all six of `where`, `step`, `kind`, `about`, `version` and `words`.
@@ -91,7 +91,7 @@ When an input is missing or short, a `Missing: <input>: <what it must hold>` lin
 24. Never answer a comment, and never change the work.
 25. Only the owner's own words are an approval. No comments isn't one, and agreeing with every question isn't one.
 26. When the owner approves, keep it first, with `words approve` and the version of `approve` that `pages.json` says they were shown when they wrote it, and only then add their comments, so a comment that came with an approval is still worked in.
-27. Words that only approve are the approval's, and not a comment too. A sentence that does both is kept whole, as both.
+27. Words that only approve are the approval's, and not a comment too. A sentence that does both is kept whole, as both. When the owner takes an approval back, keep those words with `words add` as a `withdrawal`, `about` what was approved.
 28. When `words approve` says the files changed since they were shown, keep the comments, keep no approval, and end the reply with `Not approved: changed since shown`.
 29. With `approve` none, words that approve are a comment.
 30. Write the reply to a new file from `mktemp`. Run `${CLAUDE_SKILL_DIR}/scripts/check_review.py <the file> <input>=<value> ...` as it stands, never through `python`: its first line starts it. Quote each value so the shell takes it as written, with its apostrophes, backticks and `$`. Fix what it prints until it prints `FAILS: 0`. Then reply with what the file holds, word for word, with no code fence around it and nothing else.

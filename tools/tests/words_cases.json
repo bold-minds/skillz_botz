@@ -91,6 +91,24 @@
       "prints": "W1\n",
       "keeps": [{"id": "W1", "at": "2027-01-05T12:00:00-07:00", "where": "chat", "step": "start", "kind": "said", "about": "", "version": "", "words": "It's \"hot\" ☕😀\r\n\tno \\n, <b>yes</b>\n\n"}]
     },
+    "an approval taken back, given again, and taken back again": {
+      "files": {
+        "words.json": [
+          {"id": "W1", "at": "", "where": "chat", "step": "write-menu", "kind": "withdrawal", "about": "menu", "version": "", "words": "stop"},
+          {"id": "W2", "at": "", "where": "chat", "step": "write-menu", "kind": "approval", "about": "menu", "version": "3f9a", "words": "go"}
+        ]
+      },
+      "entries": [
+        {"where": "chat", "step": "write-menu", "kind": "withdrawal", "about": "menu", "version": "", "words": "stop"},
+        {"where": "chat", "step": "write-menu", "kind": "withdrawal", "about": "menu", "version": "", "words": "stop"}
+      ],
+      "prints": "W3\nW3\n",
+      "keeps": [
+        {"id": "W1", "at": "", "where": "chat", "step": "write-menu", "kind": "withdrawal", "about": "menu", "version": "", "words": "stop"},
+        {"id": "W2", "at": "", "where": "chat", "step": "write-menu", "kind": "approval", "about": "menu", "version": "3f9a", "words": "go"},
+        {"id": "W3", "at": "2027-01-05T12:00:00-07:00", "where": "chat", "step": "write-menu", "kind": "withdrawal", "about": "menu", "version": "", "words": "stop"}
+      ]
+    },
     "a person took W1 out": {
       "files": {"words.json": [{"id": "W2", "at": "", "where": "chat", "step": "start", "kind": "said", "about": "", "version": "", "words": "Soup"}]},
       "entries": [{"where": "chat", "step": "start", "kind": "said", "about": "", "version": "", "words": "Tea"}],
@@ -212,7 +230,7 @@
     "an approval is added": {
       "files": {"a.json": [{"where": "", "step": "", "kind": "approval", "about": "", "version": "", "words": "go"}]},
       "run": "add words.json a.json",
-      "prints": "words: a.json: entry 1: the kind 'approval' isn't one of said, comment, answer"
+      "prints": "words: a.json: entry 1: the kind 'approval' isn't one of said, comment, answer, withdrawal"
     },
     "words.json lost an id": {
       "files": {"words.json": [{"at": "", "where": "", "step": "", "kind": "said", "about": "", "version": "", "words": "Soup"}], "a.json": []},
@@ -250,6 +268,16 @@
       },
       "run": "approved words.json --step write-menu menu",
       "prints": "Not approved: never"
+    },
+    "the approval was taken back": {
+      "files": {
+        "words.json": [
+          {"id": "W1", "at": "", "where": "chat", "step": "write-menu", "kind": "approval", "about": "menu", "version": "479794883914fa18a5c7f76c69e491a5c57eb16775573902dd8897f262ebad6c", "words": "go"},
+          {"id": "W2", "at": "", "where": "chat", "step": "write-menu", "kind": "withdrawal", "about": "menu", "version": "", "words": "stop"}
+        ]
+      },
+      "run": "approved words.json --step write-menu menu",
+      "prints": "Not approved: taken back in W2"
     },
     "other paths are approved": {
       "files": {"words.json": [{"id": "W1", "at": "", "where": "chat", "step": "write-menu", "kind": "approval", "about": "menu tea.txt", "version": "3f9a", "words": "go"}]},

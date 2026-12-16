@@ -34,7 +34,7 @@ def broken(output, asks, inputs):
 if __name__ == "__main__":
     sys.exit(skill_check.main(__file__, broken))
 """
-FRONT = "---\nname: say-word\narguments: [seen]\n---\n"
+FRONT = "---\nname: say-word\narguments: [seen]\nhooks: scripts/check_word.py --hook\n---\n"
 UNTESTED = {
     f"{FOLDER}/SKILL.md": FRONT,
     f"{FOLDER}/rules.json": '[{"id": "B1", "rule": "the reply is `good`", "fix": "reply `good`"}]',
@@ -54,9 +54,9 @@ PASSES = {
     "its tests pass": WRITTEN,
     "a helper of the skill's, with tests of its own, is left alone": WRITTEN
     | {f"{FOLDER}/tests/test_list_words.py": "import not_a_package\n"},
-    "a skill that only starts a workflow has nothing to test, even with a check script": {
-        f"{FOLDER}/SKILL.md": FRONT.replace("arguments", "metadata: {starts: run.py}\narguments"),
-        "run.py": "",
+    "an old check script that is kept needs no tests": WRITTEN | {f"{FOLDER}/scripts/check_old.py": "print('OK')\n"},
+    "a check script that no hook runs, as in a skill that only starts a workflow, needs no tests": {
+        f"{FOLDER}/SKILL.md": "---\nname: say-word\narguments: [seen]\nmetadata: {starts: run.py}\n---\n",
         f"{FOLDER}/scripts/check_word.py": "",
     },
 }
@@ -66,17 +66,19 @@ BREAKS = {
     "the tests are another check's": (UNTESTED | {f"{FOLDER}/tests/test_check_old.py": CASES}, "T1"),
     "the tests don't run on skill_check": (UNTESTED | {TESTS: "import unittest\n"}, "T2"),
 }
-# Each case: the skill's files, then words of what its tests print.
+# Each case: the skill's files, then words of what its tests print, and how many fail.
 UNPROVEN = {
-    "a case isn't what the check finds": (
+    "a case isn't what the check finds, alone and as the hook": (
         UNTESTED | {TESTS: CASES.replace('Case("bad"', 'Case("good"')},
         "test_check_fails) [bad]",
+        2,
     ),
     "a rule has no case": (
         UNTESTED | {TESTS: CASES.replace('"bad": Case("bad", breaks=[("B1", "reply")])', "")},
         "no case in FAILS breaks B1",
+        1,
     ),
-    "the tests aren't Python": (UNTESTED | {TESTS: f"{CASES}}}"}, "SyntaxError"),
+    "the tests aren't Python": (UNTESTED | {TESTS: f"{CASES}}}"}, "SyntaxError", 1),
 }
 
 
@@ -108,7 +110,7 @@ class TestMain(unittest.TestCase):
                 self.assertEqual(result, (0, "FAILS: 0\n"))
 
     def test_main_fails(self) -> None:
-        """A broken rule prints its id, where it broke, what it says and its fix, then the count."""
+        """With no tests to run, the line says so, and no count follows."""
         for name, (files, rule) in BREAKS.items():
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 # Arrange
@@ -119,11 +121,11 @@ class TestMain(unittest.TestCase):
                 result = run(root, files)
 
                 # Assert
-                self.assertEqual(result, (1, f"{line}FAILS: 1\n"))
+                self.assertEqual(result, (1, line))
 
     def test_main_fails_with_failing_tests(self) -> None:
         """Tests that fail print T3's line, then what they printed, so Claude sees which case, then the count."""
-        for name, (files, words) in UNPROVEN.items():
+        for name, (files, words, count) in UNPROVEN.items():
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 # Arrange
                 root = Path(folder).resolve()
@@ -133,7 +135,7 @@ class TestMain(unittest.TestCase):
                 code, printed = run(root, files)
 
                 # Assert: what unittest prints between the two holds timings and temporary paths
-                self.assertEqual((code, printed[: len(line)], printed[-9:]), (1, line, "FAILS: 1\n"))
+                self.assertEqual((code, printed[: len(line)], printed[-9:]), (1, line, f"FAILS: {count}\n"))
                 self.assertIn(words, printed)
 
 

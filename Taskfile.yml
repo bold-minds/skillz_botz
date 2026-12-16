@@ -1,6 +1,6 @@
 # `task validate` before a pull request; CI runs the same. Needs Task and uv: uv fetches the pinned Python, ruff and
-# coverage. Each step runs alone too: task lint, library, unit, coverage. `task e2e` is apart: it runs the real claude and costs
-# money, so neither validate nor CI runs it.
+# coverage. Each step runs alone too: task lint, library, unit, coverage. `task e2e` and `task e2e-big` are apart: they run the
+# real claude and cost money, so neither validate nor CI runs them.
 version: "3"
 
 vars:
@@ -8,8 +8,8 @@ vars:
   RUFF_VERSION: 0.17.7      # ruff.toml's required-version
   COVERAGE_VERSION: 7.16.2
   COVERAGE_MIN: 80          # override on the command line: task validate COVERAGE_MIN=90
-  # the scripts' pinned dependencies, for their tests: tools/list_rules.py's and check_sort.py's, check_sort.py's and
-  # skill_check's, then tools/call_skill.py's
+  # the scripts' pinned dependencies, for their tests: write-skill's list_rules.py's and check_sort.py's, check_sort.py's
+  # and skill_check's, then tools/call_skill.py's
   TOOLS_WITH: --with markdown-it-py==4.3.0 --with pyyaml==6.0.3 --with jsonschema==4.26.0
   # the tests' Python, with skill_check as it is now, not as a check's header names it
   RUN: PYTHONPATH=skill_check/src uv run --no-project --python {{.PYTHON}} {{.TOOLS_WITH}}
@@ -76,8 +76,8 @@ tasks:
     desc: "write-skill on each made-up case in its tests/e2e, all at once, with the real claude; each lands in a plugin of its own in .e2e/"
     cmds:
       - |
-        rm -rf .e2e
         ls skills/write-skill/tests/e2e | xargs -P 0 -I CASE sh -c '
+          rm -rf .e2e/CASE
           mkdir -p .e2e/CASE/.claude-plugin
           cp -r skills/write-skill/tests/e2e/CASE/. .e2e/CASE
           echo "{\"name\": \"made\"}" > .e2e/CASE/.claude-plugin/plugin.json
@@ -85,3 +85,17 @@ tasks:
           code=$?
           { echo "e2e: CASE"; cat .e2e/CASE/run.txt; }
           exit $code'
+
+  e2e-big:
+    desc: "write-skill on a made-up old skill as big as a real one, given no words, with the real claude; then what came of each rule planted in it"
+    vars:
+      CASE: skills/write-skill/tests/e2e-big/rewrite-big
+      PLUGIN: .e2e/rewrite-big
+    cmds:
+      - |
+        rm -rf {{.PLUGIN}}
+        mkdir -p {{.PLUGIN}}/.claude-plugin
+        cp -r {{.CASE}}/skills {{.PLUGIN}}
+        echo '{"name": "made"}' > {{.PLUGIN}}/.claude-plugin/plugin.json
+      - tools/call_skill.py skills/write-skill out={{.PLUGIN}}/skills/plan-garden
+      - skills/write-skill/tests/compare_planted.py {{.CASE}}/planted.json {{.PLUGIN}}/.sources/plan-garden {{.PLUGIN}}/skills/plan-garden

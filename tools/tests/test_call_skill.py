@@ -38,19 +38,35 @@ CLAUDE_STEP = {"type": "claude", "cmd": "work.md"}
 DONE = f"done, session s1; model {call_skill.DEFAULTS['model']}, $0.250"
 QUESTION = "Q1: Keep the cap? Pick: keep"
 FIXED = {"type": "script", "cmd": "test -f bin/fixed", "fix": "work.md"}  # passes once the stand-in was resumed
+COUNTED = {"type": "script", "cmd": "./count.sh", "fix": "work.md"}  # a check that prints a count, as count() writes it
+# a check that finds a file it can't read after the first fix and the third, and all is well after the fourth
+UNCOUNTED = """#!/bin/sh
+case $(grep -o ==== bin/prompts | wc -l) in
+  0) echo FAILS: 5; exit 1 ;;
+  2) echo FAILS: 3; exit 1 ;;
+  [13]) echo not JSON; exit 1 ;;
+esac
+"""
 PROMPT = "Rule the rows in ROOT/doc.md.\n\nInputs:\n- skill: ROOT/skill\n- doc: ROOT/doc.md\n"
 TOLD = call_skill.DEFAULTS["fix_prompt"].format  # the fix Claude is told, from a failed cmd and its lines
 
 
-def skill(*steps: dict[str, object], inputs: tuple[str, ...] = ()) -> dict[str, str]:
-    """Build a skill.json, by its path in a case's folder, from its steps and its inputs' names."""
+def skill(*steps: dict[str, object], inputs: tuple[str, ...] = (), **optional: str) -> dict[str, str]:
+    """Build a skill.json, by its path in a case's folder, from its steps, its inputs' names, and the optional ones."""
     named = [{"name": name, "must": f"the {name}"} for name in inputs]
+    named += [{"name": name, "must": f"the {name}", "default": default} for name, default in optional.items()]
     return {"skill/skill.json": json.dumps({"inputs": named, "steps": steps})}
 
 
 def script(cmd: str) -> dict[str, object]:
     """Build a script step."""
     return {"type": "script", "cmd": cmd}
+
+
+def count(left: str, lines: int = 0) -> str:
+    """Build a check that prints some lines, then what is left broken, given how many prompts `told` claude so far."""
+    told = "told=$(grep -o ==== bin/prompts | wc -l)"
+    return f'#!/bin/sh\nseq {lines}\n{told}\nleft=$(({left}))\necho "FAILS: $left"\ntest "$left" -eq 0\n'
 
 
 # Each case: the files, the pairs given, the lines printed and the prompts claude got. ROOT is the case's folder.
@@ -84,21 +100,115 @@ RUNS = {
         ],
         [PROMPT, TOLD(cmd="test -f bin/fixed", lines="(no output)")],
     ),
-    "a script's question prints once, at the end": (
-        skill(script(f"echo '{QUESTION}'"), script(f"echo '{QUESTION}'"), script("true")),
+    "a script goes back for as long as its count falls": (
+        skill(COUNTED, inputs=("doc",)) | WORK | {"bin/claude": CLAUDE, "count.sh": count("2 - told")},
+        ["doc=ROOT/doc.md"],
+        [
+            "step 1 script: ./count.sh: fail",
+            "  FAILS: 2",
+            f"  fix: claude work.md: {DONE}",
+            "step 1 script: ./count.sh: fail",
+            "  FAILS: 1",
+            f"  fix: claude work.md: {DONE}",
+            "step 1 script: ./count.sh: success",
+            "  FAILS: 0",
+        ],
+        [f"{PROMPT}\n{TOLD(cmd='./count.sh', lines='FAILS: 2')}", TOLD(cmd="./count.sh", lines="FAILS: 1")],
+    ),
+    "a round with no count uses up a retry, and a new low after it gives it back": (
+        skill(COUNTED | {"retry": 2}, inputs=("doc",)) | WORK | {"bin/claude": CLAUDE, "count.sh": UNCOUNTED},
+        ["doc=ROOT/doc.md"],
+        [
+            "step 1 script: ./count.sh: fail",
+            "  FAILS: 5",
+            f"  fix: claude work.md: {DONE}",
+            "step 1 script: ./count.sh: fail",
+            "  not JSON",
+            f"  fix: claude work.md: {DONE}",
+            "step 1 script: ./count.sh: fail",
+            "  FAILS: 3",
+            f"  fix: claude work.md: {DONE}",
+            "step 1 script: ./count.sh: fail",
+            "  not JSON",
+            f"  fix: claude work.md: {DONE}",
+            "step 1 script: ./count.sh: success",
+        ],
+        [
+            f"{PROMPT}\n{TOLD(cmd='./count.sh', lines='FAILS: 5')}",
+            TOLD(cmd="./count.sh", lines="not JSON"),
+            TOLD(cmd="./count.sh", lines="FAILS: 3"),
+            TOLD(cmd="./count.sh", lines="not JSON"),
+        ],
+    ),
+    "a fix gets the first hundred lines and the count": (
+        skill(COUNTED, inputs=("doc",)) | WORK | {"bin/claude": CLAUDE, "count.sh": count("told ? 0 : 101", lines=101)},
+        ["doc=ROOT/doc.md"],
+        [
+            "step 1 script: ./count.sh: fail",
+            *(f"  {number}" for number in range(1, 102)),
+            "  FAILS: 101",
+            f"  fix: claude work.md: {DONE}",
+            "step 1 script: ./count.sh: success",
+            *(f"  {number}" for number in range(1, 102)),
+            "  FAILS: 0",
+        ],
+        [f"{PROMPT}\n{TOLD(cmd='./count.sh', lines='\n'.join([*map(str, range(1, 101)), 'FAILS: 101']))}"],
+    ),
+    "an optional input that isn't given takes its default, made from the others' full paths": (
+        skill(script("echo {log}"), inputs=("doc",), log="{doc.parent.parent}/logs/{doc.stem}.log"),
+        ["doc=ROOT/docs/doc.md"],
+        ["step 1 script: echo ROOT/logs/doc.log: success", "  ROOT/logs/doc.log"],
+        [],
+    ),
+    "an optional input that is given keeps its value": (
+        skill(script("echo {log}"), log="other.log"),
+        ["log=ROOT/doc.log"],
+        ["step 1 script: echo ROOT/doc.log: success", "  ROOT/doc.log"],
+        [],
+    ),
+    "a script's question prints at the end, whatever runs after it": (
+        skill(script(f"echo '{QUESTION}'"), script("true")),
+        [],
+        [f"step 1 script: echo '{QUESTION}': success", "step 2 script: true: success", QUESTION],
+        [],
+    ),
+    "each script's questions print at the end": (
+        skill(script(f"echo '{QUESTION}'"), script("printf 'Q1: Red? Pick: no'")),
         [],
         [
             f"step 1 script: echo '{QUESTION}': success",
+            "step 2 script: printf 'Q1: Red? Pick: no': success",
+            QUESTION,
+            "Q1: Red? Pick: no",
+        ],
+        [],
+    ),
+    "a script that runs again asks only what it asked last": (
+        skill(script("echo 'Q1: Red? Pick: no'"), script(f"echo '{QUESTION}'")),
+        [],
+        [
+            "step 1 script: echo 'Q1: Red? Pick: no': success",
             f"step 2 script: echo '{QUESTION}': success",
-            "step 3 script: true: success",
             QUESTION,
         ],
+        [],
+    ),
+    "a script that runs again and asks nothing has no question left": (
+        skill(script(f"echo '{QUESTION}'"), script("echo settled")),
+        [],
+        [f"step 1 script: echo '{QUESTION}': success", "step 2 script: echo settled: success", "  settled"],
         [],
     ),
 }
 
 # Each case: the files, the pairs given, the lines printed before the last one, and the step the last one names.
 STOPS = {
+    "a script that asked, then fails: what it asked is still open": (
+        {"ask.sh": f'#!/bin/sh\ntest -z "$1" && echo "{QUESTION}"\n'} | skill(script("./ask.sh"), script("./ask.sh x")),
+        [],
+        ["step 1 script: ./ask.sh: success", "step 2 script: ./ask.sh x: fail", QUESTION],
+        2,
+    ),
     "skill.json isn't there": (
         {},
         [],
@@ -162,6 +272,38 @@ STOPS = {
         skill(script("false") | {"fix": "work.md"}) | WORK | {"bin/claude": CLAUDE},
         [],
         ["step 1 script: false: fail", f"  fix: claude work.md: {DONE}", "step 1 script: false: fail"],
+        1,
+    ),
+    "the count falls once, then stays: only the round it stayed in uses up the one retry": (
+        skill(COUNTED) | WORK | {"bin/claude": CLAUDE, "bin/prompts": "", "count.sh": count("told ? 1 : 2")},
+        [],
+        [
+            "step 1 script: ./count.sh: fail",
+            "  FAILS: 2",
+            f"  fix: claude work.md: {DONE}",
+            "step 1 script: ./count.sh: fail",
+            "  FAILS: 1",
+            f"  fix: claude work.md: {DONE}",
+            "step 1 script: ./count.sh: fail",
+            "  FAILS: 1",
+        ],
+        1,
+    ),
+    "the count goes up and down with no new low: the retries run out": (
+        skill(COUNTED | {"retry": 2})
+        | WORK
+        | {"bin/claude": CLAUDE, "bin/prompts": "", "count.sh": count("1 + told % 2")},
+        [],
+        [
+            "step 1 script: ./count.sh: fail",
+            "  FAILS: 1",
+            f"  fix: claude work.md: {DONE}",
+            "step 1 script: ./count.sh: fail",
+            "  FAILS: 2",
+            f"  fix: claude work.md: {DONE}",
+            "step 1 script: ./count.sh: fail",
+            "  FAILS: 1",
+        ],
         1,
     ),
     "a fix that fails stops the run": (

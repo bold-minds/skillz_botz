@@ -1,0 +1,107 @@
+{
+  "skill": {
+    "SKILL.md": "---\nname: say-word\narguments: [seen, task]\n---\n",
+    "rules.json": [{"id": "B1", "rule": "a", "fix": "b"}, {"id": "B2", "rule": "a", "fix": "b"}]
+  },
+
+  "right": {
+    "succeeds": {
+      "only that seen is missing": {"reply": "Missing: seen: a path"},
+      "only that task is missing": {"reply": "Missing: task: a title"},
+      "the word": {"reply": "good"},
+      "the folder in every text": {"reply": "<root>", "inputs": {"seen": "<root>/in/a.md"}, "files": {"in/a.md": "<root>"}, "env": {"WORD": "<root>"}}
+    },
+    "fails": {
+      "another word": {"reply": "bad", "breaks": [["B1", "reply"]]},
+      "a file that isn't text": {"reply": "good", "inputs": {"seen": "<root>/a.md"}, "files": {"a.md": "\udcff"}, "breaks": [["B2", "<root>/a.md"]], "env": {"WORD": "good"}}
+    }
+  },
+
+  "fails": {
+    "a rule has no case": {
+      "fails": {"another word": {"reply": "bad", "breaks": [["B1", "reply"]]}},
+      "failed": ["test_unproven_succeeds"],
+      "says": "['no case in `fails` breaks B2'] != []"
+    },
+    "no case passes": {
+      "succeeds": {},
+      "failed": [
+        "test_check_succeeds [only that seen is missing]",
+        "test_check_succeeds [only that task is missing]",
+        "test_check_succeeds_with_hook [only that seen is missing]",
+        "test_check_succeeds_with_hook [only that task is missing]",
+        "test_unproven_succeeds"
+      ],
+      "says": "['`succeeds` has no case'] != []"
+    },
+    "no broken case can run as the hook": {
+      "fails": {
+        "another word": {"reply": "bad", "inputs": {"seen": "<root>/a.md"}, "files": {"a.md": "good"}, "breaks": [["B1", "reply"]]},
+        "no file": {"reply": "good", "inputs": {"seen": "<root>/a.md"}, "breaks": [["B2", "<root>/a.md"]]}
+      },
+      "failed": ["test_unproven_succeeds"],
+      "says": "['every case in `fails` gives inputs, so none can run as the hook'] != []"
+    },
+    "the check passes what breaks a rule": {
+      "fails": {
+        "another word": {"reply": "good", "breaks": [["B1", "reply"]]},
+        "no file": {"reply": "good", "inputs": {"seen": "<root>/a.md"}, "breaks": [["B2", "<root>/a.md"]]}
+      },
+      "failed": ["test_check_fails [another word]", "test_check_fails_with_hook [another word]"],
+      "says": "(0, 'FAILS: 0\\n', '') != (1, 'B1 reply: a. Fix: b\\nFAILS: 1\\n', '')"
+    },
+    "the check fails what is right": {
+      "succeeds": {
+        "only that seen is missing": {"reply": "Missing: seen: a path"},
+        "only that task is missing": {"reply": "Missing: task: a title"},
+        "the word": {"reply": "bad"}
+      },
+      "failed": ["test_check_succeeds [the word]", "test_check_succeeds_with_hook [the word]"],
+      "says": "(1, 'B1 reply: a. Fix: b\\nFAILS: 1\\n', '') != (0, 'FAILS: 0\\n', '')"
+    },
+    "the check fails what is right when it is given no inputs, as in the hook": {
+      "succeeds": {
+        "only that seen is missing": {"reply": "Missing: seen: a path"},
+        "only that task is missing": {"reply": "Missing: task: a title"},
+        "the word": {"reply": "fine", "inputs": {"seen": "<root>/a.md"}, "files": {"a.md": "fine"}}
+      },
+      "failed": ["test_check_succeeds_with_hook [the word]"],
+      "says": "!= (0, '', '')"
+    },
+    "the check fails the line for each missing input": {
+      "succeeds": {"the word": {"reply": "good"}},
+      "failed": [
+        "test_check_succeeds [only that seen is missing]",
+        "test_check_succeeds [only that task is missing]",
+        "test_check_succeeds_with_hook [only that seen is missing]",
+        "test_check_succeeds_with_hook [only that task is missing]"
+      ],
+      "says": "(1, 'B1 reply: a. Fix: b\\nFAILS: 1\\n', '') != (0, 'FAILS: 0\\n', '')"
+    },
+    "the check doesn't run when it is called": {
+      "succeeds": {
+        "only that seen is missing": {"reply": "Missing: seen: a path"},
+        "only that task is missing": {"reply": "Missing: task: a title"},
+        "the word": {"reply": "good", "env": {"IDLE": "1"}}
+      },
+      "failed": ["test_check_succeeds [the word]", "test_check_succeeds_with_hook [the word]"],
+      "says": "(None, '', '') != (0, '', '')"
+    }
+  },
+
+  "unusable": {
+    "it isn't there": {"files": {}, "says": "can't be read: No such file or directory"},
+    "it isn't JSON": {
+      "files": {"tests/check_word.json": "{\"succeeds\"\n"},
+      "says": "isn't JSON: Expecting ':' delimiter: line 2 column 1 (char 12)"
+    },
+    "a case has a key it doesn't know": {
+      "files": {"tests/check_word.json": {"succeeds": {"the word": {"reply": "good", "input": {}}}}},
+      "says": "the case `the word` must hold `reply`, and may hold only inputs, files, breaks, env beside it"
+    },
+    "a case has no reply": {
+      "files": {"tests/check_word.json": {"fails": {"another word": {"breaks": [["B1", "reply"]]}}}},
+      "says": "the case `another word` must hold `reply`, and may hold only inputs, files, breaks, env beside it"
+    }
+  }
+}

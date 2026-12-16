@@ -1,25 +1,26 @@
 # Copyright 2026 Bold Minds
-r"""Run the unit tests of a skill's check. The test file gives only its cases; the rest is here.
+"""Run the unit tests of a skill's check: `python -m skill_check.testing <the check>`. The skill gives only the cases.
 
-The test file, `tests/test_check_<output>.py` in the skill's folder, is this, with more cases:
+They are in `tests/check_<output>.json` in the skill's folder, named as the check is. It is this, with more cases:
 
-    from typing import ClassVar
-
-    from skill_check import testing
-    from skill_check.testing import Case
-
-
-    class TestCheck(testing.CheckTests):
-        SUCCEEDS: ClassVar = {"a name": Case("fix/late-bus")}
-        FAILS: ClassVar = {"another type": Case("bug/late-bus", breaks=[("B2", "bug")])}
+    {
+      "succeeds": {
+        "a name": {"reply": "fix/late-bus"}
+      },
+      "fails": {
+        "another type": {"reply": "bug/late-bus", "breaks": [["B2", "bug"]]}
+      }
+    }
 
 Each case runs the check as its caller does, and all the check prints is held to what the case says. A case that gives
 no inputs runs as the hook too, since a hook gives none; so does every passing one, without its inputs. Every skill is
 tested on a reply that only says an input is missing, `only that <input> is missing`; a case of that name replaces it.
+
+It prints and exits as unittest does, or with one line that says why the file can't be used.
 """
 
+import argparse
 import contextlib
-import inspect
 import io
 import json
 import os
@@ -27,7 +28,7 @@ import runpy
 import sys
 import tempfile
 import unittest
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import ClassVar
 from unittest import mock
@@ -49,32 +50,31 @@ class Case:
     reply: str
     inputs: dict[str, str] = field(default_factory=dict)
     files: dict[str, str] = field(default_factory=dict)
-    breaks: list[tuple[str, str]] = field(default_factory=list)
+    breaks: list[list[str]] = field(default_factory=list)
     env: dict[str, str] = field(default_factory=dict)
 
 
 class CheckTests(unittest.TestCase):
-    """The tests of a skill's check; a subclass in the skill's test file gives its cases, by their names."""
+    """The tests of a skill's check; `main` gives the skill, and its cases by their names."""
 
-    SUCCEEDS: ClassVar[dict[str, Case]] = {}
-    FAILS: ClassVar[dict[str, Case]] = {}
+    skill: ClassVar[Skill]
+    succeeds: ClassVar[dict[str, Case]]
+    fails: ClassVar[dict[str, Case]]
     maxDiff = None
 
     @classmethod
     def setUpClass(cls) -> None:
-        """Find the check beside the test file, `scripts/check_<output>.py`, and what every skill is tested on."""
-        tests = Path(inspect.getfile(cls)).resolve()
-        cls.skill = Skill(tests.parents[1] / "scripts" / tests.name.removeprefix("test_"))
+        """Add what every skill is tested on, and find the broken replies that a hook can meet."""
         missing = {f"only that {name} is missing": Case(f"Missing: {name}: a value") for name in cls.skill.inputs}
-        cls.passing = missing | cls.SUCCEEDS
-        cls.hooked = {name: case for name, case in cls.FAILS.items() if not case.inputs}
+        cls.passing = missing | cls.succeeds
+        cls.hooked = {name: case for name, case in cls.fails.items() if not case.inputs}
 
     def unproven(self) -> list[str]:
         """Give what the cases leave unproven: each rule with no broken reply, replies that pass, the hook."""
-        proven = {rule for case in self.FAILS.values() for rule, _ in case.breaks}
-        gaps = {f"no case in FAILS breaks {rule}": rule in proven for rule in self.skill.rules}
-        gaps["SUCCEEDS has no case"] = bool(self.SUCCEEDS)
-        gaps["every case in FAILS gives inputs, so none can run as the hook"] = bool(self.hooked)
+        proven = {rule for case in self.fails.values() for rule, _ in case.breaks}
+        gaps = {f"no case in `fails` breaks {rule}": rule in proven for rule in self.skill.rules}
+        gaps["`succeeds` has no case"] = bool(self.succeeds)
+        gaps["every case in `fails` gives inputs, so none can run as the hook"] = bool(self.hooked)
         return [gap for gap, is_proven in gaps.items() if not is_proven]
 
     def run_check(self, case: Case, root: Path, *, hook: bool = False) -> tuple[object, str, str]:
@@ -134,7 +134,7 @@ class CheckTests(unittest.TestCase):
 
     def test_check_fails(self) -> None:
         """Each broken rule prints its line, then the count."""
-        for name, case in self.FAILS.items():
+        for name, case in self.fails.items():
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 # Arrange
                 root = Path(folder).resolve()
@@ -171,3 +171,32 @@ class CheckTests(unittest.TestCase):
 
                 # Assert
                 self.assertEqual(result, (2, told, told))
+
+
+def load(path: Path) -> list[dict[str, Case]]:
+    """Read a skill's cases, those in `succeeds`, then those in `fails`; exits with one line when it can't."""
+    try:
+        tables = json.loads(path.read_text(encoding="utf-8"))
+    except OSError as error:
+        sys.exit(f"{path}: can't be read: {error.strerror}")
+    except ValueError as error:
+        sys.exit(f"{path}: isn't JSON: {error}")
+    reply, *others = [key.name for key in fields(Case)]
+    for name, case in (pair for table in tables.values() for pair in table.items()):
+        if not {reply} <= case.keys() <= {reply, *others}:
+            sys.exit(f"{path}: the case `{name}` must hold `reply`, and may hold only {', '.join(others)} beside it")
+    return [{name: Case(**case) for name, case in tables.get(key, {}).items()} for key in ("succeeds", "fails")]
+
+
+def main(argv: list[str] | None = None) -> None:
+    """Run the tests of the check named on the command line."""
+    parser = argparse.ArgumentParser(description="Run the unit tests of a skill's check.")
+    parser.add_argument("check", type=Path, help="the check, scripts/check_<output>.py in its skill's folder")
+    script = parser.parse_args(argv).check.resolve()
+    CheckTests.skill = Skill(script)
+    CheckTests.succeeds, CheckTests.fails = load(script.parents[1] / "tests" / f"{script.stem}.json")
+    unittest.main(__name__, argv=[__file__])
+
+
+if __name__ == "__main__":
+    main()

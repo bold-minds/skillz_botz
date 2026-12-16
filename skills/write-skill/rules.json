@@ -27,7 +27,6 @@
   {"id": "W17", "rule": "an old file whose row is `teach` is in the skill's folder, where it was and as it was, and one whose row is `drop` is gone", "fix": "copy a kept file back from `old/` in the working folder; delete a dropped one"},
   {"id": "W18", "rule": "the skill no longer holds the `line` or the `rule` a dropped row's ruling names, unless a kept row names the same one", "fix": "take that line or rule out of the skill, and leave the ruling as it is"},
   {"id": "W19", "rule": "two rows that say the same thing, by `same_as`, are said in one place: the same `file` and `line`, or the same `rule`", "fix": "say both in one line or rule of the skill, take the other out, and give both rulings that one"},
-  {"id": "T1","rule": "the skill's check has its unit tests in `tests/test_check_<output>.py`", "fix": "write them there"},
-  {"id": "T2", "rule": "the tests run on `skill_check`, as a `testing.CheckTests`", "fix": "give the cases in a class that starts `class TestCheck(testing.CheckTests):`, as its `SUCCEEDS` and `FAILS`, as `work-tests.md` gives it"},
-  {"id": "T3", "rule": "the skill's tests pass, run with the packages its check pins", "fix": "add the case that is missing; then go by each rule's wording: fix the check where it doesn't do what the rule says, and the case where it expects what no rule says"}
+  {"id": "T1", "rule": "the skill's check has its unit tests in `tests/check_<output>.json`", "fix": "write them there, in the form `work-tests.md` gives"},
+  {"id": "T2", "rule": "the skill's tests pass, run with the packages its check pins", "fix": "mend the file when it can't be read; add the case that is missing; then go by each rule's wording: fix the check where it doesn't do what the rule says, and the case where it expects what no rule says"}
 ]

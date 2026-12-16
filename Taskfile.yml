@@ -38,20 +38,23 @@ tasks:
           || { echo "FAIL library: skill_check isn't as it was at $pin, or this clone hasn't that commit; commit skill_check, then put that commit in library.json"; exit 1; }
 
   unit:
-    desc: "The unit tests of skill_check, the tools, then each skill, skills/<name>/tests/test_*.py; a check script with no tests fails"
+    desc: "The unit tests of skill_check, the tools, then each skill: the cases of its check, tests/check_<output>.json, or tests/test_*.py; a check script with neither fails"
     cmds:
       - "{{.RUN}} python -m unittest discover -s skill_check/tests"
       - "{{.RUN}} python -m unittest discover -s tools/tests -t ."
       - |
-        missing=0
-        for d in skills/*/; do
-          ls "${d}"scripts/check_*.py >/dev/null 2>&1 || continue
-          ls "${d}"tests/test_*.py >/dev/null 2>&1 || { echo "FAIL unit: ${d%/} has a check script and no tests/test_*.py"; missing=1; }
+        for check in skills/*/scripts/check_*.py; do
+          tests="${check%/scripts/*}/tests"
+          name=$(basename "$check" .py)
+          if [ -f "$tests/$name.json" ]; then
+            {{.RUN}} python -m skill_check.testing "$check" || exit 1
+          elif [ ! -f "$tests/test_$name.py" ]; then
+            echo "FAIL unit: $check has no $tests/$name.json and no $tests/test_$name.py"
+            exit 1
+          fi
         done
-        [ "$missing" -eq 0 ] || exit 1
-        for d in skills/*/; do
-          [ -d "${d}tests" ] || { echo "unit: ${d%/} has no checks, so no tests"; continue; }
-          {{.RUN}} python -m unittest discover -s "${d}tests" || exit 1
+        for tests in $(dirname skills/*/tests/test_*.py | sort -u); do
+          {{.RUN}} python -m unittest discover -s "$tests" || exit 1
         done
 
   coverage:
@@ -64,10 +67,14 @@ tasks:
         {{.RUN}} --with coverage=={{.COVERAGE_VERSION}} \
           python -m coverage run --append --branch --source tools --omit "tools/tests/*" \
           -m unittest discover -s tools/tests -t . -q || exit 1
-        for d in skills/*/; do
-          [ -d "${d}tests" ] || continue
+        for check in skills/*/scripts/check_*.py; do
+          [ -f "${check%/scripts/*}/tests/$(basename "$check" .py).json" ] || continue
           {{.RUN}} --with coverage=={{.COVERAGE_VERSION}} \
-            python -m coverage run --append --branch --source "${d}scripts" -m unittest discover -s "${d}tests" -q || exit 1
+            python -m coverage run --append --branch --source "$(dirname "$check")" -m skill_check.testing "$check" || exit 1
+        done
+        for tests in $(dirname skills/*/tests/test_*.py | sort -u); do
+          {{.RUN}} --with coverage=={{.COVERAGE_VERSION}} \
+            python -m coverage run --append --branch --source "${tests%/tests}/scripts" -m unittest discover -s "$tests" -q || exit 1
         done
         uv run --no-project --python {{.PYTHON}} --with coverage=={{.COVERAGE_VERSION}} \
           python -m coverage report --show-missing --fail-under {{.COVERAGE_MIN}}

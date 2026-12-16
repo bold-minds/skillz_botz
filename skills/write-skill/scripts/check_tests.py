@@ -4,14 +4,14 @@
 # requires-python = "==3.14.*"
 # dependencies = []
 # ///
-"""Check the unit tests of a written skill's check: they run on skill_check, and they pass.
+"""Check the unit tests of a written skill's check: they are there, and they pass.
 
 Usage (the first line runs it through uv, which fetches the pinned Python):
     check_tests.py <skill folder>
 
-The tests are run with the packages the check's own header pins, skill_check among them, which fails them when a rule
-has no case. Prints a line per broken rule, `<rule> <where>: <what the rule says>. Fix: <its fix>`, both from
-rules.json, with what the tests printed under T3's; then, when the tests are there, `FAILS: <n>`, how many failed.
+skill_check runs them, with the packages the check's own header pins, itself among them, and fails them when a rule has
+no case. Prints a line per broken rule, `<rule> <where>: <what the rule says>. Fix: <its fix>`, both from
+rules.json, with what the tests printed under T2's; then, when the tests are there, `FAILS: <n>`, how many failed.
 Exits 0 at `FAILS: 0`, else 1. A skill with no check that runs on skill_check has nothing to test; check_sort.py allows
 that only of one that starts a workflow.
 """
@@ -28,10 +28,10 @@ PYTHON = f"{sys.version_info.major}.{sys.version_info.minor}"
 FAILED = re.compile(r"(?:failures|errors)=(\d+)")  # in the last line unittest prints
 
 
-def run(script: Path, tests: Path) -> tuple[bool, str]:
+def run(script: Path) -> tuple[bool, str]:
     """Run a check's tests with the packages the check pins: whether they passed, and what they printed."""
     command = ["uv", "run", "--quiet", "--no-project", "--python", PYTHON, "--with-requirements", str(script)]
-    command += ["python", "-B", "-m", "unittest", "discover", "-s", str(tests.parent), "-p", tests.name]
+    command += ["python", "-B", "-m", "skill_check.testing", str(script)]
     # uv and python are fixed, and the tests are the skill's own
     proc = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true]
         command, capture_output=True, text=True, errors="replace", check=False
@@ -47,16 +47,14 @@ def check(out: Path) -> tuple[list[str], int | None]:
     checks = [script for script in (out / "scripts").glob("check_*.py") if ENDS.search(script.read_text("utf-8"))]
     if not checks:
         return [], 0
-    tests = out / "tests" / f"test_{checks[0].name}"
+    tests = out / "tests" / f"{checks[0].stem}.json"
     if not tests.is_file():
         return [fail("T1", tests)], None
-    if "(testing.CheckTests)" not in tests.read_text(encoding="utf-8"):
-        return [fail("T2", tests)], None
-    passed, told = run(checks[0], tests)
+    passed, told = run(checks[0])
     if passed:
         return [], 0
     failed = sum(map(int, FAILED.findall(told.splitlines()[-1])))  # 0 when they couldn't be run at all
-    return [f"{fail('T3', tests)}\n{told}"], failed or 1
+    return [f"{fail('T2', tests)}\n{told}"], failed or 1
 
 
 def main(argv: list[str] | None = None) -> int:

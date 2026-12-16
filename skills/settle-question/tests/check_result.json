@@ -1,0 +1,112 @@
+{
+  "succeeds": {
+    "only that work is missing": {"reply": "Result: default\nQuestion: q\nAnswer: a\nWhy: work is none"},
+    "only that words is missing": {"reply": "Result: default\nQuestion: q\nAnswer: a\nWhy: words is none"},
+    "settled by a quote": {
+      "reply": "Result: settled\nQuestion: Which format?\nAnswer: JSON\nSource: \"use JSON\" in <root>/notes.md:2",
+      "inputs": {"question": "Which format?"},
+      "files": {"notes.md": "first\nwe will use JSON here\n"}
+    },
+    "settled by a file line": {
+      "reply": "Result: settled\nQuestion: q\nAnswer: JSON\nSource: <root>/notes.md:2",
+      "files": {"notes.md": "first\nwe will use JSON here\n"}
+    },
+    "settled by a tool": {"reply": "Result: settled\nQuestion: q\nAnswer: a\nSource: tool: grep"},
+    "question, its pick a form in backticks": {"reply": "Result: question\nQuestion: q\nPick: Name it `<type>/<slug>`, with `args: [a]`.\nWhy: w"},
+    "returned": {"reply": "Result: returned\nQuestion: q\nLacks: what waits for it"},
+    "question given with other spaces": {
+      "reply": "Result: default\nQuestion: Which   format?\nAnswer: a\nWhy: w",
+      "inputs": {"question": "Which format?"}
+    },
+    "new questions after the lines": {"reply": "Result: default\nQuestion: q\nAnswer: a\nWhy: w\nNew question: the colour; blocks: the theme\nNew question: the font; blocks: the page"}
+  },
+
+  "fails": {
+    "no reply": {"reply": "", "breaks": [["result-first", "reply"]]},
+    "text before the result": {
+      "reply": "Here it is\nResult: default\nQuestion: q\nAnswer: a\nWhy: w",
+      "breaks": [["result-first", "reply"], ["lines-in-order", "reply"]]
+    },
+    "question not second": {
+      "reply": "Result: default\nAnswer: a\nQuestion: q\nWhy: w",
+      "breaks": [["result-first", "reply"], ["lines-in-order", "reply"]]
+    },
+    "why before answer": {"reply": "Result: default\nQuestion: q\nWhy: w\nAnswer: a", "breaks": [["lines-in-order", "reply"]]},
+    "a new question before a line": {
+      "reply": "Result: default\nQuestion: q\nNew question: c; blocks: t\nAnswer: a\nWhy: w",
+      "breaks": [["lines-in-order", "reply"]]
+    },
+    "a line that isn't one of its own": {
+      "reply": "Result: default\nQuestion: q\nAnswer: a\nWhy: w\nWould answer: some tool; a thing",
+      "breaks": [["lines-in-order", "reply"]]
+    },
+    "result of another word": {"reply": "Result: maybe\nQuestion: q\nAnswer: a", "breaks": [["result-value", "maybe"]]},
+    "a line with no value": {"reply": "Result: default\nQuestion: q\nAnswer: a\nWhy:", "breaks": [["line-has-value", "Why"]]},
+    "answer twice": {"reply": "Result: default\nQuestion: q\nAnswer: a\nAnswer: b\nWhy: w", "breaks": [["line-once", "Answer"]]},
+    "question changed": {
+      "reply": "Result: default\nQuestion: Which colour?\nAnswer: a\nWhy: w",
+      "inputs": {"question": "Which format?"},
+      "breaks": [["question-as-given", "Question"]]
+    },
+
+    "settled with no answer": {"reply": "Result: settled\nQuestion: q\nSource: tool: grep", "breaks": [["result-lines", "settled lacks Answer"]]},
+    "settled with no source": {"reply": "Result: settled\nQuestion: q\nAnswer: a", "breaks": [["result-lines", "settled lacks Source"]]},
+    "default with no answer": {"reply": "Result: default\nQuestion: q\nWhy: w", "breaks": [["result-lines", "default lacks Answer"]]},
+    "default with no why": {"reply": "Result: default\nQuestion: q\nAnswer: a", "breaks": [["result-lines", "default lacks Why"]]},
+    "question with no pick": {"reply": "Result: question\nQuestion: q\nWhy: w", "breaks": [["result-lines", "question lacks Pick"]]},
+    "question with no why": {"reply": "Result: question\nQuestion: q\nPick: p", "breaks": [["result-lines", "question lacks Why"]]},
+    "returned with no lacks": {"reply": "Result: returned\nQuestion: q", "breaks": [["result-lines", "returned lacks Lacks"]]},
+
+    "question takes an answer": {"reply": "Result: question\nQuestion: q\nAnswer: a\nPick: p\nWhy: w", "breaks": [["own-lines", "Answer"]]},
+    "default takes a source": {"reply": "Result: default\nQuestion: q\nAnswer: a\nSource: tool: grep\nWhy: w", "breaks": [["own-lines", "Source"]]},
+    "returned takes a pick": {"reply": "Result: returned\nQuestion: q\nPick: p\nLacks: what waits for it", "breaks": [["own-lines", "Pick"]]},
+    "settled takes a why": {"reply": "Result: settled\nQuestion: q\nAnswer: a\nSource: tool: grep\nWhy: w", "breaks": [["own-lines", "Why"]]},
+    "default takes a lacks": {"reply": "Result: default\nQuestion: q\nAnswer: a\nWhy: w\nLacks: x", "breaks": [["own-lines", "Lacks"]]},
+
+    "missing with a result": {
+      "reply": "Result: returned\nQuestion: q\nLacks: what waits for it\nMissing: question: a value",
+      "breaks": [["lacks-not-missing", "Missing: question: a value"]]
+    },
+    "missing of work": {"reply": "Missing: work: a value", "breaks": [["lacks-not-missing", "Missing: work: a value"]]},
+    "a question line": {"reply": "Q1: Which one? Pick: this", "breaks": [["lacks-not-missing", "Q1: Which one? Pick: this"]]},
+
+    "source of a relative file": {
+      "reply": "Result: settled\nQuestion: q\nAnswer: a\nSource: \"x\" in notes.md:2",
+      "breaks": [["source-form", "\"x\" in notes.md:2"]]
+    },
+    "source with no place": {"reply": "Result: settled\nQuestion: q\nAnswer: a\nSource: the notes", "breaks": [["source-form", "the notes"]]},
+    "source file not there": {
+      "reply": "Result: settled\nQuestion: q\nAnswer: a\nSource: <root>/gone.md:1",
+      "breaks": [["source-quote-found", "<root>/gone.md"]]
+    },
+    "source file not text": {
+      "reply": "Result: settled\nQuestion: q\nAnswer: a\nSource: <root>/raw.bin:1",
+      "files": {"raw.bin": "\udcff"},
+      "breaks": [["source-quote-found", "<root>/raw.bin"]]
+    },
+    "source line past the file": {
+      "reply": "Result: settled\nQuestion: q\nAnswer: a\nSource: <root>/notes.md:3",
+      "files": {"notes.md": "first\nwe will use JSON here\n"},
+      "breaks": [["source-quote-found", "<root>/notes.md"]]
+    },
+    "source line is zero": {
+      "reply": "Result: settled\nQuestion: q\nAnswer: a\nSource: <root>/notes.md:0",
+      "files": {"notes.md": "first\nwe will use JSON here\n"},
+      "breaks": [["source-quote-found", "<root>/notes.md"]]
+    },
+    "quote not on the line": {
+      "reply": "Result: settled\nQuestion: q\nAnswer: a\nSource: \"first\" in <root>/notes.md:2",
+      "files": {"notes.md": "first\nwe will use JSON here\n"},
+      "breaks": [["source-quote-found", "<root>/notes.md"]]
+    },
+
+    "pick with a blank": {"reply": "Result: question\nQuestion: q\nPick: use <format>\nWhy: w", "breaks": [["pick-complete", "use <format>"]]},
+    "pick with underscores": {"reply": "Result: question\nQuestion: q\nPick: use ___\nWhy: w", "breaks": [["pick-complete", "use ___"]]},
+    "pick left as to be decided": {"reply": "Result: question\nQuestion: q\nPick: TBD\nWhy: w", "breaks": [["pick-complete", "TBD"]]},
+
+    "new question without blocks": {
+      "reply": "Result: default\nQuestion: q\nAnswer: a\nWhy: w\nNew question: the colour",
+      "breaks": [["new-question-form", "the colour"]]
+    }
+  }
+}

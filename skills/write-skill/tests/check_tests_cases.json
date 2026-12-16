@@ -1,0 +1,49 @@
+{
+  "skill": {
+    "SKILL.md": "---\nname: say-word\narguments: [seen]\n---\n",
+    "rules.json": [{"id": "B1", "rule": "the reply is `good`", "fix": "reply `good`"}]
+  },
+
+  "passes": {
+    "its tests pass, beside an old check script that is kept and has none": {
+      "scripts/check_old.py": "print('OK')\n",
+      "tests/check_word.json": {
+        "succeeds": {"the word": {"reply": "good"}},
+        "fails": {"another word": {"reply": "bad", "breaks": [["B1", "reply"]]}}
+      }
+    },
+    "a script that only names skill_check, as in a skill that only starts a workflow, needs no tests": {
+      "scripts/check_word.py": "WANTED = \"sys.exit(skill_check.main(__file__, broken))\"\n"
+    }
+  },
+
+  "only another check's tests": {
+    "tests/check_old.json": {
+      "succeeds": {"the word": {"reply": "good"}},
+      "fails": {"another word": {"reply": "bad", "breaks": [["B1", "reply"]]}}
+    }
+  },
+
+  "fails": {
+    "a case isn't what the check finds, alone and as the hook": {
+      "files": {
+        "tests/check_word.json": {
+          "succeeds": {"the word": {"reply": "good"}},
+          "fails": {"another word": {"reply": "good", "breaks": [["B1", "reply"]]}}
+        }
+      },
+      "says": "test_check_fails) [another word]",
+      "count": 2
+    },
+    "a rule has no case": {
+      "files": {"tests/check_word.json": {"succeeds": {"the word": {"reply": "good"}}}},
+      "says": "no case in `fails` breaks B1",
+      "count": 1
+    },
+    "the file isn't JSON, so no test runs": {
+      "files": {"tests/check_word.json": "{"},
+      "says": "check_word.json: can't be read as JSON",
+      "count": 1
+    }
+  }
+}

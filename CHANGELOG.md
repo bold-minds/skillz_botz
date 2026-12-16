@@ -3,7 +3,7 @@
 ## Unreleased
 
 - `/write-skill out=<folder> [sources=<folder>]` writes a skill from the owner's words, or rewrites an old one from itself, with or without words to change it. The words go in any `.md` or `.txt` file of the working folder, `<plugin>/.sources/<name>` unless `sources` names another.
-- Every sentence, and every rule an old script enforces, is ruled teach, check or drop. A dropped one is listed in `dropped.md` with its reason and a pick, and a rule about the steps Claude took is always dropped.
+- Every sentence, and every rule an old script enforces, is ruled teach, check or drop. A dropped one is listed in `dropped.md` with its reason and a pick, and an old rule about the steps Claude took is always dropped.
 - What several rows say is said once in the new skill. Two old rules that contradict each other are asked about, and the owner's words win over both.
 - The working folder keeps the old skill as it was, each row and its ruling, so a later run changes only what new or changed words ask for. A sentence taken out of the words is taken out of the skill.
 - An old script or other file that the new skill still uses stays as it was. Every `tests/` folder of the old skill is left out, and the files in it counted.

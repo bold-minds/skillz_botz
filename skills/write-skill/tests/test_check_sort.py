@@ -300,6 +300,12 @@ BREAKS = {
         "S9",
         R2,
     ),
+    "S9: a row of the owner's words is dropped as a step Claude took": (
+        [],
+        rulings(TEACH, DROP | {"reason": "about the steps Claude took"}),
+        "S9",
+        R2,
+    ),
     "S8: a row says the same as one that is dropped": ([], rulings(TEACH | {"same_as": "R2"}, DROP), "S8", R1),
     "S8: a row says the same as one that isn't there": ([], rulings(TEACH | {"same_as": "R9"}, DROP), "S8", R1),
     "S8: a row says the same as itself": ([], rulings(TEACH | {"same_as": "R1"}, DROP), "S8", R1),

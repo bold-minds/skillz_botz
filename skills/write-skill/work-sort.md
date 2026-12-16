@@ -8,7 +8,7 @@
    - `check`: a script can decide it from the skill's output alone. The new check script will enforce it, and the new skill's `## Out` will say it. An old script's rule that is kept goes here, but to `teach` when its `reads` is `inputs`, or when the new skill keeps the script, as step 5 says.
    - `drop`: the new skill leaves it out, for one of these reasons:
      - `the owner's words say otherwise`: they replace the whole row.
-     - `about the steps Claude took`: what was run, read or confirmed on the way, a fixed reply line, or an order of steps; every row whose `reads` is `steps`.
+     - `about the steps Claude took`: what was run, read or confirmed on the way, a fixed reply line, or an order of steps; every row whose `reads` is `steps`. Only a row of the old skill is dropped for this. The owner's words on what to run, read or reply are kept: `teach`.
      - `an action that can't be undone`: the row only has the skill take one, such as a push, a post or a merge. The workflow that calls the skill takes it.
      - `the model does it unasked`.
      - `the new skill doesn't use it`: an old file, as step 5 says.

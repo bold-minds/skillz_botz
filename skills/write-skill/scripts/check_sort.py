@@ -39,7 +39,8 @@ from rulings import places, still_said
 
 KEPT = ("teach", "check")
 GOES_TO = (*KEPT, "drop")
-OLD_RULE = "another old rule says otherwise"  # a reason to drop a row, as work-compare.md words it
+# the reasons that drop only an old skill's row, as work-compare.md and work-sort.md word them
+OLD_ONLY = ("another old rule says otherwise", "about the steps Claude took")
 QUESTION = re.compile(r".+ Pick: \S.*")  # as tools/call_skill.py reads a question; one line, `.` stops at its end
 MARKDOWN = MarkdownIt("commonmark")
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---(?:\n|\Z)", re.DOTALL)
@@ -148,7 +149,7 @@ def unsorted(row: dict[str, Any], ruling: dict[str, Any]) -> str:
     if row.get("reads") == "steps" and ruling["goes_to"] != "drop":
         return "S6"
     dropped = ruling["goes_to"] == "drop"
-    if dropped and ruling.get("reason") == OLD_RULE and not row["source"].startswith("old:"):
+    if dropped and ruling.get("reason") in OLD_ONLY and not row["source"].startswith("old:"):
         return "S9"
     needed = dropped and not row["text"].startswith("#")
     return "S3" if not asks(ruling, needed=needed) or (needed and not ruling.get("reason")) else ""

@@ -14,3 +14,4 @@
 - A written skill replies with its output, `Missing:` lines or questions with picks, and verifies itself: a `Stop` hook runs its check and sends a broken reply back once. The check runs a linter where one decides a rule, has a unit test for every rule, and runs on the library `skill_check`, at a pinned version.
 - A check that fails goes back to Claude until two rounds in a row bring the number of broken rules to no new low, so a long skill comes through whole. The run ends with what is left to ask.
 - `tools/call_skill.py` runs any skill's steps from its `skill.json`, where an input may have a `default`.
+- `make-page` turns a skill's JSON and its small template into one page the owner reads and comments on, every page in one look. `make-page questions.html` makes the page of questions and picks, where each answer saves by itself.

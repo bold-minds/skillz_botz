@@ -51,6 +51,30 @@ Each script's first lines say what it does and how to run it. The runner's setti
 
 Another choice it runs into comes back as a `New question:` line, never answered. The skills that write-skill writes run it on each question they would ask.
 
+## make-page
+
+`make-page <page.html> <data.json> <out.html> [<name>=<file> ...]` turns what a skill wrote into one page the owner reads and comments on. Every page has the same look, light and dark, on a phone and on a computer, and fetches nothing. Claude Code puts the command on the Bash tool's `PATH` while the plugin is enabled, so any skill can run it; it needs [uv](https://docs.astral.sh/uv/).
+
+A skill brings only its template, in [Jinja2](https://jinja.palletsprojects.com/):
+
+```html
+{% extends "skillz.html" %}
+{% from "parts.html" import card, facts %}
+{% block title %}The plan for {{ name }}{% endblock %}
+{% block body %}
+{% for milestone in milestones %}
+{% call card(milestone.title, milestone.id) %}{{ facts(milestone.facts) }}{% endcall %}
+{% endfor %}
+{% endblock %}
+```
+
+- The top-level keys of the data are the template's variables. `<name>=<file>` adds one more: the parsed JSON of a `.json` file, the text of any other. `<name>[]=<file>`, once for each file, adds them as one list.
+- `tools/page/parts.html` says what each macro takes: `card`, `facts`, `table`, `steps`, `code`, `quote` and `drawing`, which colours the boxes of an SVG by group. All data is escaped; only `drawing` lets markup through, and it refuses an SVG with a script, an `on...` attribute or an outside link.
+- It prints `Page: <out.html>`, or one line that says what is wrong and where.
+- `<meta name="made-from">` holds the sha256 of the data and the added files: the same data gives the same stamp.
+
+`make-page questions.html open-<output>.json <out.html>` makes the page of questions a skill asks: each with its pick to take, another answer to give, and a note. A choice saves by itself, in the page's store (claude.ai's `db`) at `answers/<made-from>`, as `{"Q1": {"take": true, "answer": "", "note": ""}}`. With no store it stays in the browser, and the page says so.
+
 ## skill_check
 
 `skill_check/` is the Python library every written skill's check runs on. It holds what is the same in every skill: reading the reply, the inputs and the hook, printing what broke, and running the check's unit tests. What is about one skill's output, its rules and its examples, stays in the skill.

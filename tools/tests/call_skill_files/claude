@@ -1,0 +1,17 @@
+#!/usr/bin/env python3
+# Copyright 2026 Bold Minds
+"""A stand-in claude: logs the session it resumes, or `new`, and its prompt, then says it is done on the model given.
+
+It stops when background commands are on.
+"""
+
+import json
+import os
+import sys
+
+if os.environ.get("CLAUDE_CODE_DISABLE_BACKGROUND_TASKS") != "1":
+    sys.exit("background commands are on")
+given = dict(zip(sys.argv, sys.argv[1:]))
+with open(f"{sys.argv[0]}.log", "a", encoding="utf-8") as log:
+    log.write(json.dumps([given.get("--resume", "new"), sys.stdin.read()]) + "\n")
+print(json.dumps({"session_id": "s1", "total_cost_usd": 0.25, "modelUsage": {given["--model"]: {}}}))

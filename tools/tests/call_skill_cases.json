@@ -1,0 +1,309 @@
+{
+  "runs": {
+    "script steps run in order, each with its lines under it": {
+      "files": {
+        "skill/skill.json": {"inputs": [], "steps": [{"type": "script", "cmd": "echo listed"}, {"type": "script", "cmd": "test -d skill"}]}
+      },
+      "given": [],
+      "prints": [
+        "step 1 script: echo listed: success",
+        "  listed",
+        "step 2 script: test -d skill: success",
+        "call-skill: success"
+      ]
+    },
+    "an input fills its place in a cmd, and so does the skill's folder": {
+      "files": {
+        "skill/skill.json": {
+          "inputs": [{"name": "doc", "must": "the rows"}],
+          "steps": [{"type": "script", "cmd": "test -f {doc} -a -d {skill}"}]
+        },
+        "the doc.md": ""
+      },
+      "given": ["doc=<root>/the doc.md"],
+      "prints": ["step 1 script: test -f <root>/the doc.md -a -d <root>/skill: success", "call-skill: success"]
+    },
+    "an optional input that isn't given takes its default, made from the others' full paths": {
+      "files": {
+        "skill/skill.json": {
+          "inputs": [
+            {"name": "doc", "must": "the rows"},
+            {"name": "log", "must": "the log", "default": "{doc.parent.parent}/logs/{doc.stem}.log"}
+          ],
+          "steps": [{"type": "script", "cmd": "echo {log}"}]
+        }
+      },
+      "given": ["doc=<root>/docs/doc.md"],
+      "prints": ["step 1 script: echo <root>/logs/doc.log: success", "  <root>/logs/doc.log", "call-skill: success"]
+    },
+    "an optional input that is given keeps its value": {
+      "files": {
+        "skill/skill.json": {
+          "inputs": [{"name": "log", "must": "the log", "default": "other.log"}],
+          "steps": [{"type": "script", "cmd": "echo {log}"}]
+        }
+      },
+      "given": ["log=<root>/doc.log"],
+      "prints": ["step 1 script: echo <root>/doc.log: success", "  <root>/doc.log", "call-skill: success"]
+    },
+    "Claude gets a work file and the inputs, then, in that session, what a check found": {
+      "files": {
+        "skill/skill.json": {
+          "inputs": [{"name": "doc", "must": "the rows"}],
+          "steps": [{"type": "claude", "cmd": "work.md"}, {"type": "script", "cmd": "./check.sh", "fix": "work.md"}]
+        },
+        "skill/work.md": "Rule the rows in {doc}.\n",
+        "says.txt": "\nFAILS: 0\n"
+      },
+      "given": ["doc=<root>/doc.md"],
+      "prints": [
+        "step 1 claude: work.md: done, session s1; model sonnet, $0.250",
+        "step 2 script: ./check.sh: fail",
+        "  fix: claude work.md: done, session s1; model sonnet, $0.250",
+        "step 2 script: ./check.sh: success",
+        "  FAILS: 0",
+        "call-skill: success"
+      ],
+      "prompts": [
+        ["new", "Rule the rows in <root>/doc.md.\n\nInputs:\n- skill: <root>/skill\n- doc: <root>/doc.md\n"],
+        ["s1", "The check `./check.sh` failed. Fix what its lines name, then stop:\n\n(no output)"]
+      ]
+    },
+    "a script goes back for as long as its count falls": {
+      "files": {
+        "skill/skill.json": {"inputs": [], "steps": [{"type": "script", "cmd": "./check.sh", "fix": "work.md"}]},
+        "skill/work.md": "Rule the rows.\n",
+        "says.txt": "FAILS: 2\nFAILS: 1\nFAILS: 0\n"
+      },
+      "given": [],
+      "prints": [
+        "step 1 script: ./check.sh: fail",
+        "  FAILS: 2",
+        "  fix: claude work.md: done, session s1; model sonnet, $0.250",
+        "step 1 script: ./check.sh: fail",
+        "  FAILS: 1",
+        "  fix: claude work.md: done, session s1; model sonnet, $0.250",
+        "step 1 script: ./check.sh: success",
+        "  FAILS: 0",
+        "call-skill: success"
+      ],
+      "prompts": [
+        ["new", "Rule the rows.\n\nInputs:\n- skill: <root>/skill\n\nThe check `./check.sh` failed. Fix what its lines name, then stop:\n\nFAILS: 2"],
+        ["s1", "The check `./check.sh` failed. Fix what its lines name, then stop:\n\nFAILS: 1"]
+      ]
+    },
+    "a round with no count uses up a retry, and a new low after it gives it back": {
+      "files": {
+        "skill/skill.json": {"inputs": [], "steps": [{"type": "script", "cmd": "./check.sh", "fix": "work.md", "retry": 2}]},
+        "skill/work.md": "Rule the rows.\n",
+        "says.txt": "FAILS: 5\nnot JSON\nFAILS: 3\nnot JSON\nFAILS: 0\n"
+      },
+      "given": [],
+      "prints": [
+        "step 1 script: ./check.sh: fail",
+        "  FAILS: 5",
+        "  fix: claude work.md: done, session s1; model sonnet, $0.250",
+        "step 1 script: ./check.sh: fail",
+        "  not JSON",
+        "  fix: claude work.md: done, session s1; model sonnet, $0.250",
+        "step 1 script: ./check.sh: fail",
+        "  FAILS: 3",
+        "  fix: claude work.md: done, session s1; model sonnet, $0.250",
+        "step 1 script: ./check.sh: fail",
+        "  not JSON",
+        "  fix: claude work.md: done, session s1; model sonnet, $0.250",
+        "step 1 script: ./check.sh: success",
+        "  FAILS: 0",
+        "call-skill: success"
+      ],
+      "prompts": [
+        ["new", "Rule the rows.\n\nInputs:\n- skill: <root>/skill\n\nThe check `./check.sh` failed. Fix what its lines name, then stop:\n\nFAILS: 5"],
+        ["s1", "The check `./check.sh` failed. Fix what its lines name, then stop:\n\nnot JSON"],
+        ["s1", "The check `./check.sh` failed. Fix what its lines name, then stop:\n\nFAILS: 3"],
+        ["s1", "The check `./check.sh` failed. Fix what its lines name, then stop:\n\nnot JSON"]
+      ]
+    },
+    "each script's questions print at the end": {
+      "files": {
+        "skill/skill.json": {
+          "inputs": [],
+          "steps": [{"type": "script", "cmd": "echo 'Q1: Keep the cap? Pick: keep'"}, {"type": "script", "cmd": "printf 'Q1: Red? Pick: no'"}]
+        }
+      },
+      "given": [],
+      "prints": [
+        "step 1 script: echo 'Q1: Keep the cap? Pick: keep': success",
+        "step 2 script: printf 'Q1: Red? Pick: no': success",
+        "Q1: Keep the cap? Pick: keep",
+        "Q1: Red? Pick: no",
+        "call-skill: success"
+      ]
+    },
+    "a script that runs again and asks nothing has no question left": {
+      "files": {
+        "skill/skill.json": {
+          "inputs": [],
+          "steps": [{"type": "script", "cmd": "echo 'Q1: Keep the cap? Pick: keep'"}, {"type": "script", "cmd": "echo settled"}]
+        }
+      },
+      "given": [],
+      "prints": [
+        "step 1 script: echo 'Q1: Keep the cap? Pick: keep': success",
+        "step 2 script: echo settled: success",
+        "  settled",
+        "call-skill: success"
+      ]
+    }
+  },
+
+  "stops": {
+    "skill.json isn't there": {
+      "files": {},
+      "given": [],
+      "prints": ["call-skill: <root>/skill/skill.json: can't be read: No such file or directory", "call-skill: fail at step 0"]
+    },
+    "skill.json isn't JSON": {
+      "files": {"skill/skill.json": "{"},
+      "given": [],
+      "prints": [
+        "call-skill: <root>/skill/skill.json: isn't JSON: Expecting property name enclosed in double quotes, line 1",
+        "call-skill: fail at step 0"
+      ]
+    },
+    "skill.json doesn't match the schema": {
+      "files": {"skill/skill.json": {"inputs": []}},
+      "given": [],
+      "prints": ["call-skill: <root>/skill/skill.json: top level: 'steps' is a required property", "call-skill: fail at step 0"]
+    },
+    "an input isn't given": {
+      "files": {
+        "skill/skill.json": {"inputs": [{"name": "doc", "must": "the rows"}], "steps": [{"type": "script", "cmd": "true"}]}
+      },
+      "given": [],
+      "prints": ["Missing: doc: the rows", "call-skill: fail at step 0"]
+    },
+    "a pair isn't <input>=<path>": {
+      "files": {"skill/skill.json": {"inputs": [], "steps": [{"type": "script", "cmd": "true"}]}},
+      "given": ["doc"],
+      "prints": ["call-skill: 'doc' isn't <input>=<path>", "call-skill: fail at step 0"]
+    },
+    "a pair names no input": {
+      "files": {"skill/skill.json": {"inputs": [], "steps": [{"type": "script", "cmd": "true"}]}},
+      "given": ["doc=doc.md"],
+      "prints": ["call-skill: 'doc' isn't an input of skill: none", "call-skill: fail at step 0"]
+    },
+    "an input is given twice": {
+      "files": {
+        "skill/skill.json": {"inputs": [{"name": "doc", "must": "the rows"}], "steps": [{"type": "script", "cmd": "true"}]}
+      },
+      "given": ["doc=first.md", "doc=second.md"],
+      "prints": ["call-skill: input 'doc' is given twice", "call-skill: fail at step 0"]
+    },
+    "a cmd names a place that is no input": {
+      "files": {"skill/skill.json": {"inputs": [], "steps": [{"type": "script", "cmd": "test -f {doc}"}]}},
+      "given": [],
+      "prints": ["call-skill: skill.json names {doc}, which isn't an input", "call-skill: fail at step 0"]
+    },
+    "a work file isn't in the skill": {
+      "files": {"skill/skill.json": {"inputs": [], "steps": [{"type": "claude", "cmd": "work.md"}]}},
+      "given": [],
+      "prints": ["call-skill: work file work.md isn't in <root>/skill", "call-skill: fail at step 0"]
+    },
+    "a script fails with no fix: its lines print and no later step runs": {
+      "files": {
+        "skill/skill.json": {
+          "inputs": [],
+          "steps": [{"type": "script", "cmd": "sh -c 'echo broken; exit 1'"}, {"type": "script", "cmd": "echo next"}]
+        }
+      },
+      "given": [],
+      "prints": ["step 1 script: sh -c 'echo broken; exit 1': fail", "  broken", "call-skill: fail at step 1"]
+    },
+    "a script can't start": {
+      "files": {"skill/skill.json": {"inputs": [], "steps": [{"type": "script", "cmd": "nowhere/run.sh"}]}},
+      "given": [],
+      "prints": [
+        "step 1 script: nowhere/run.sh: fail",
+        "  couldn't start: [Errno 2] No such file or directory: 'nowhere/run.sh'",
+        "call-skill: fail at step 1"
+      ]
+    },
+    "a script that asked, then fails: what it asked is still open": {
+      "files": {
+        "skill/skill.json": {
+          "inputs": [],
+          "steps": [{"type": "script", "cmd": "./ask.sh"}, {"type": "script", "cmd": "./ask.sh again"}]
+        },
+        "ask.sh": "#!/bin/sh\ntest -z \"$1\" && echo 'Q1: Keep the cap? Pick: keep'\n"
+      },
+      "given": [],
+      "prints": [
+        "step 1 script: ./ask.sh: success",
+        "step 2 script: ./ask.sh again: fail",
+        "Q1: Keep the cap? Pick: keep",
+        "call-skill: fail at step 2"
+      ]
+    },
+    "the one fix doesn't mend it": {
+      "files": {
+        "skill/skill.json": {"inputs": [], "steps": [{"type": "script", "cmd": "false", "fix": "work.md"}]},
+        "skill/work.md": "Rule the rows in {doc}.\n"
+      },
+      "given": [],
+      "prints": [
+        "step 1 script: false: fail",
+        "  fix: claude work.md: done, session s1; model sonnet, $0.250",
+        "step 1 script: false: fail",
+        "call-skill: fail at step 1"
+      ],
+      "prompts": [
+        ["new", "Rule the rows in {doc}.\n\nInputs:\n- skill: <root>/skill\n\nThe check `false` failed. Fix what its lines name, then stop:\n\n(no output)"]
+      ]
+    },
+    "the count falls, then goes up and down with no new low: the retries run out": {
+      "files": {
+        "skill/skill.json": {"inputs": [], "steps": [{"type": "script", "cmd": "./check.sh", "fix": "work.md", "retry": 2}]},
+        "skill/work.md": "Rule the rows.\n",
+        "says.txt": "FAILS: 3\nFAILS: 1\nFAILS: 2\nFAILS: 1\nFAILS: 0\n"
+      },
+      "given": [],
+      "prints": [
+        "step 1 script: ./check.sh: fail",
+        "  FAILS: 3",
+        "  fix: claude work.md: done, session s1; model sonnet, $0.250",
+        "step 1 script: ./check.sh: fail",
+        "  FAILS: 1",
+        "  fix: claude work.md: done, session s1; model sonnet, $0.250",
+        "step 1 script: ./check.sh: fail",
+        "  FAILS: 2",
+        "  fix: claude work.md: done, session s1; model sonnet, $0.250",
+        "step 1 script: ./check.sh: fail",
+        "  FAILS: 1",
+        "call-skill: fail at step 1"
+      ],
+      "prompts": [
+        ["new", "Rule the rows.\n\nInputs:\n- skill: <root>/skill\n\nThe check `./check.sh` failed. Fix what its lines name, then stop:\n\nFAILS: 3"],
+        ["s1", "The check `./check.sh` failed. Fix what its lines name, then stop:\n\nFAILS: 1"],
+        ["s1", "The check `./check.sh` failed. Fix what its lines name, then stop:\n\nFAILS: 2"]
+      ]
+    },
+    "claude fails, so the script isn't run again": {
+      "files": {
+        "skill/skill.json": {"inputs": [], "steps": [{"type": "script", "cmd": "false", "fix": "work.md"}]},
+        "skill/work.md": "Rule the rows.\n",
+        "bin/claude": "#!/bin/sh\necho boom >&2\nexit 1\n"
+      },
+      "given": [],
+      "prints": ["step 1 script: false: fail", "  fix: claude work.md: claude failed: boom", "call-skill: fail at step 1"]
+    },
+    "claude isn't on PATH": {
+      "files": {
+        "skill/skill.json": {"inputs": [], "steps": [{"type": "claude", "cmd": "work.md"}]},
+        "skill/work.md": "Rule the rows.\n"
+      },
+      "gone": ["bin/claude"],
+      "given": [],
+      "prints": ["step 1 claude: work.md: claude isn't on PATH", "call-skill: fail at step 1"]
+    }
+  }
+}

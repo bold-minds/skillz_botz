@@ -1,0 +1,159 @@
+{
+  "whole": {
+    "a group has one colour in two drawings, and a key only where it has a part": {
+      "folder": "drawings",
+      "run": "page.html data.json out.html drawings[]=field.svg drawings[]=till.svg"
+    },
+    "the page of questions is found by its name alone, though one made before is in the folder": {
+      "folder": "questions",
+      "run": "questions.html data.json out.html"
+    }
+  },
+
+  "made": {
+    "card": {
+      "files": {"page.html": "{% from 'parts.html' import card %}{% call card('<b> & \"c\"', 'one') %}<p>{{ 1 + 1 }}</p>{% endcall %}"},
+      "page": "<section class=\"card\" id=\"one\">\n<h3><a href=\"#one\">&lt;b&gt; &amp; &#34;c&#34;</a></h3>\n<p>2</p>\n</section>\n"
+    },
+    "a card in a group's colour": {
+      "files": {"page.html": "{% from 'parts.html' import card %}{% call card('Friday', 'one', 2) %}{% endcall %}"},
+      "page": "<section class=\"card c2\" id=\"one\">\n<h3><a href=\"#one\">Friday</a></h3>\n\n</section>\n"
+    },
+    "facts": {
+      "files": {"page.html": "{% from 'parts.html' import facts %}{{ facts([['When', '<b> & \"c\"'], ['Where', 2]]) }}"},
+      "page": "<dl class=\"facts\">\n<div><dt>When</dt><dd>&lt;b&gt; &amp; &#34;c&#34;</dd></div>\n<div><dt>Where</dt><dd>2</dd></div>\n</dl>\n"
+    },
+    "table": {
+      "files": {"page.html": "{% from 'parts.html' import table %}{{ table(['What', '\"How\"'], [['Tea', '<b>'], ['Cake', 2]]) }}"},
+      "page": "<table>\n<thead><tr><th scope=\"col\">What</th><th scope=\"col\">&#34;How&#34;</th></tr></thead>\n<tbody>\n<tr><td data-head=\"What\"><div>Tea</div></td><td data-head=\"&#34;How&#34;\"><div>&lt;b&gt;</div></td></tr>\n<tr><td data-head=\"What\"><div>Cake</div></td><td data-head=\"&#34;How&#34;\"><div>2</div></td></tr>\n</tbody>\n</table>\n"
+    },
+    "steps": {
+      "files": {"page.html": "{% from 'parts.html' import steps %}{{ steps([{'title': '<b> & \"c\"', 'id': 'one'}]) }}"},
+      "page": "<ol class=\"steps\">\n<li><a href=\"#one\">&lt;b&gt; &amp; &#34;c&#34;</a></li>\n</ol>\n"
+    },
+    "a list with nothing in it": {
+      "files": {"page.html": "{% from 'parts.html' import facts, table, steps %}{{ facts([]) }}{{ table(['What'], []) }}{{ steps([]) }}"},
+      "page": "<p class=\"none\">None.</p>\n<p class=\"none\">None.</p>\n<p class=\"none\">None.</p>\n"
+    },
+    "code keeps its layout": {
+      "files": {"page.html": "{% from 'parts.html' import code %}{{ code('  <b> & \"c\"\\n\\tx', 'a.txt') }}"},
+      "page": "<figure class=\"code\"><figcaption>a.txt</figcaption><pre><code>  &lt;b&gt; &amp; &#34;c&#34;\n\tx</code></pre></figure>\n"
+    },
+    "quote": {
+      "files": {"page.html": "{% from 'parts.html' import quote %}{{ quote('<b> & \"c\"', 'words.md') }}"},
+      "page": "<figure class=\"quote\">\n<blockquote>&lt;b&gt; &amp; &#34;c&#34;</blockquote>\n<figcaption>The owner&rsquo;s words, words.md</figcaption>\n</figure>\n"
+    },
+    "a drawing with no groups has no key": {
+      "files": {"page.html": "{% from 'parts.html' import drawing %}{{ drawing('<svg></svg>', 'The field', {}, '') }}"},
+      "page": "<figure class=\"drawing\">\n<svg></svg>\n<figcaption>The field</figcaption>\n</figure>\n"
+    },
+    "added files: JSON parsed, any other as text, and a list in the order given": {
+      "files": {
+        "page.html": "{{ name }} {{ cost.tea }} {{ sign }} {{ all }}",
+        "data.json": {"name": "Fair"},
+        "b.json": {"tea": 2},
+        "a.txt": "Shut <it>"
+      },
+      "added": ["cost=b.json", "sign=a.txt", "all=a.txt", "all[]=b.json", "all[]=a.txt"],
+      "page": "Fair 2 Shut &lt;it&gt; [{&#39;tea&#39;: 2}, &#39;Shut &lt;it&gt;&#39;]"
+    },
+    "the stamp is the sha256 of the data and the added files, not of the template": {
+      "files": {"page.html": "{{ made_from }}", "data.json": {"name": "Fair"}, "a.txt": "Shut it"},
+      "added": ["sign=a.txt"],
+      "page": "366e2297184be47b88d5f80b6b1c8f002ad609b57941ac45c95960d4e55e56b4"
+    }
+  },
+
+  "refused": {
+    "the data isn't JSON": {
+      "files": {"page.html": "", "data.json": "{\n\"name\"}"},
+      "prints": "make-page: data.json: Expecting ':' delimiter: line 2 column 7 (char 8)\n"
+    },
+    "the data isn't an object": {
+      "files": {"page.html": "", "data.json": []},
+      "prints": "make-page: data.json: isn't a JSON object\n"
+    },
+    "an added file isn't UTF-8": {
+      "files": {"page.html": "", "a.txt": "\udcff"},
+      "added": ["sign=a.txt"],
+      "prints": "make-page: a.txt: 'utf-8' codec can't decode byte 0xff in position 0: invalid start byte\n"
+    },
+    "an added file isn't there": {
+      "files": {"page.html": ""},
+      "added": ["sign=a.txt"],
+      "prints": "make-page: a.txt: No such file or directory\n"
+    },
+    "what is added names no file": {
+      "files": {"page.html": ""},
+      "added": ["sign"],
+      "prints": "make-page: 'sign' isn't <name>=<file>\n"
+    },
+    "a name the template uses isn't there": {
+      "files": {"page.html": "Hi\n{{ name }}\n"},
+      "prints": "make-page: page.html: 'name' is undefined, line 2\n"
+    },
+    "a macro lacks what it shows: the line is the page's": {
+      "files": {"page.html": "{% from 'parts.html' import steps %}\n\n{{ steps([{'id': 'one'}]) }}"},
+      "prints": "make-page: page.html: 'dict object' has no attribute 'title', line 3\n"
+    },
+    "an expression that can't be worked out: the line is the last one reached": {
+      "files": {"page.html": "{% extends 'skillz.html' %}\n{% block title %}x{% endblock %}\n{% block body %}{{ 1 / 0 }}{% endblock %}"},
+      "prints": "make-page: page.html: division by zero, line 3\n"
+    },
+    "the template can't be read": {
+      "files": {"page.html": "Hi\n{% if %}"},
+      "prints": "make-page: page.html: Expected an expression, got 'end of statement block', line 2\n"
+    }
+  },
+
+  "broken drawings": {
+    "what isn't a shape, text or an arrow": {
+      "svg": "<svg><g><foreignObject/></g></svg>",
+      "prints": "make-page: page.html: the drawing 'The field' holds <foreignObject>, which isn't one of rect, circle, ellipse, line, polyline, polygon, path, text, tspan, svg, g, defs, marker, use, title, desc, line 2\n"
+    },
+    "an on... attribute": {
+      "svg": "<svg><g ONload=\"x()\"/></svg>",
+      "prints": "make-page: page.html: the drawing 'The field' holds the attribute ONload, line 2\n"
+    },
+    "a style of its own": {
+      "svg": "<svg><g Style=\"position: fixed\"/></svg>",
+      "prints": "make-page: page.html: the drawing 'The field' holds the attribute Style, line 2\n"
+    },
+    "a class of its own": {
+      "svg": "<svg><g class=\"c3\"/></svg>",
+      "prints": "make-page: page.html: the drawing 'The field' holds the attribute class, line 2\n"
+    },
+    "a link that runs": {
+      "svg": "<svg xmlns:x=\"http://www.w3.org/1999/xlink\"><use x:HREF=\"javascript:x()\"/></svg>",
+      "prints": "make-page: page.html: the drawing 'The field' holds the outside link javascript:x(), line 2\n"
+    },
+    "an address": {
+      "svg": "<svg><g cursor=\"a //b.test\"/></svg>",
+      "prints": "make-page: page.html: the drawing 'The field' holds the outside link a //b.test, line 2\n"
+    },
+    "a file": {
+      "svg": "<svg><g mask=\"URL( 'a.svg#b')\"/></svg>",
+      "prints": "make-page: page.html: the drawing 'The field' holds the outside link URL( 'a.svg#b'), line 2\n"
+    },
+    "an image": {
+      "svg": "<svg><g mask=\"image-set('http:a')\"/></svg>",
+      "prints": "make-page: page.html: the drawing 'The field' holds the outside link image-set('http:a'), line 2\n"
+    },
+    "a link that a backslash hides": {
+      "svg": "<svg><g mask=\"u\\72l(a.svg)\"/></svg>",
+      "prints": "make-page: page.html: the drawing 'The field' holds the outside link u\\72l(a.svg), line 2\n"
+    },
+    "a part that a group names isn't there": {
+      "svg": "<svg/>",
+      "prints": "make-page: page.html: the drawing 'The field' has no part 'Tent', which 'Friday' names, line 2\n"
+    },
+    "it isn't XML": {
+      "svg": "<svg>",
+      "prints": "make-page: page.html: the drawing 'The field' isn't an SVG that can be read: no element found: line 1, column 5, line 2\n"
+    },
+    "an entity": {
+      "svg": "<!DOCTYPE svg [<!ENTITY a \"b\">]><svg>&a;</svg>",
+      "prints": "make-page: page.html: the drawing 'The field' isn't an SVG that can be read: EntitiesForbidden(name='a', system_id=None, public_id=None), line 2\n"
+    }
+  }
+}

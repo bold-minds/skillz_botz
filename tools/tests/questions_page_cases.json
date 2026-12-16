@@ -131,6 +131,26 @@
         "saved": "Kept in this browser only: not saved for Claude."
       }
     },
+    "changed to the other": {
+      "steps": [["press", "Q1", "agree"], ["press", "Q1", "disagree"], ["reload"]],
+      "has": {
+        "store": null,
+        "browser": {"Q1": {"agree": false}},
+        "cards": ["Disagree ", ""],
+        "count": "1 of 2 answered",
+        "saved": "Kept in this browser only: not saved for Claude."
+      }
+    },
+    "a question answered in each of two tabs": {
+      "steps": [["press", "Q1", "agree"], ["press", "Q2", "agree", "tab 2"], ["reload"]],
+      "has": {
+        "store": null,
+        "browser": {"Q1": {"agree": true}, "Q2": {"agree": true}},
+        "cards": ["Agree ", "Agree "],
+        "count": "2 of 2 answered",
+        "saved": "Kept in this browser only: not saved for Claude."
+      }
+    },
     "one question, answered in one tab and noted in another": {
       "steps": [["press", "Q1", "agree"], ["note", "Q1", "Yes!", "tab 2"], ["reload"]],
       "has": {

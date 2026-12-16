@@ -2,7 +2,7 @@
 # Copyright 2026 Bold Minds
 # /// script
 # requires-python = "==3.14.*"
-# dependencies = ["jsonschema==4.26.0", "skill-check @ git+https://github.com/bold-minds/skillz_botz@df0e2e8aacb229873c1e8e2e1618099b3351a1b7#subdirectory=skill_check"]
+# dependencies = ["jsonschema==4.26.0", "skill-check @ git+https://github.com/bold-minds/skillz_botz@0c926ec54ec7a42676c9a7aed18299c0e35198a2#subdirectory=skill_check"]
 # ///
 """Check the reply of sort-words and the files it writes, as the skill's `## Out` says it."""
 

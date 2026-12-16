@@ -15,7 +15,6 @@ import skill_check
 KEYS = ("Result", "Question", "Answer", "Source", "Pick", "Why", "Lacks", "New question")
 LINE = re.compile(rf"({'|'.join(KEYS)}):(?: (.*))?")
 ONCE = KEYS[:-1]  # every key but `New question`
-OWN_KEYS = ("Answer", "Source", "Pick", "Why", "Lacks")
 OWN = {
     "settled": ("Answer", "Source"),
     "default": ("Answer", "Why"),
@@ -24,7 +23,8 @@ OWN = {
 }
 FILE_SOURCE = re.compile(r'(?:"(?P<quote>.+)" in )?(?P<path>/.+):(?P<line>\d+)')
 TOOL_SOURCE = re.compile(r"tool: \S.*")
-BLANK = re.compile(r"<[^<>\s][^<>]*>|\[[^\[\]]+\]|_{3,}|\bTBD\b")
+CODE = re.compile(r"`[^`]*`")  # in a pick, a form given in backticks is no blank
+BLANK = re.compile(r"<[^<>\s][^<>]*>|_{3,}|\bTBD\b")
 NEW_QUESTION = re.compile(r".+; blocks: \S.*")
 
 type Broken = list[tuple[str, object]]
@@ -71,8 +71,8 @@ def own_lines(parsed: Parsed) -> Broken:
     result = next((text for key, text in parsed if key == "Result"), "")
     if result not in OWN:
         return []
-    lacking = [(f"{result}-lines", key) for key in OWN[result] if key not in keys]
-    foreign = [("own-lines", key) for key in OWN_KEYS if key in keys and key not in OWN[result]]
+    lacking = [("result-lines", f"{result} lacks {key}") for key in OWN[result] if key not in keys]
+    foreign = [("own-lines", key) for key in KEYS[2:-1] if key in keys and key not in OWN[result]]
     return lacking + foreign
 
 
@@ -102,7 +102,7 @@ def values(parsed: Parsed, inputs: dict[str, str]) -> Broken:
             found.append(("question-as-given", "Question"))
         if key == "Source" and text:
             found.extend(source(text))
-        if key == "Pick" and BLANK.search(text):
+        if key == "Pick" and BLANK.search(CODE.sub("", text)):
             found.append(("pick-complete", text))
         if key == "New question" and text and not NEW_QUESTION.fullmatch(text):
             found.append(("new-question-form", text))

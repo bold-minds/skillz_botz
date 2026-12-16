@@ -16,6 +16,7 @@ class TestCheck(testing.CheckTests):
     """Each reply, run on the check."""
 
     SUCCEEDS: ClassVar = {
+        # skill_check tries a `Missing:` line for every input; work and words may be none, so these two take its place
         "only that work is missing": Case(VALID),
         "only that words is missing": Case(VALID),
         "only that question is missing": Case("Missing: question: what must be chosen"),
@@ -30,6 +31,9 @@ class TestCheck(testing.CheckTests):
         "settled by a tool": Case("Result: settled\nQuestion: q\nAnswer: a\nSource: tool: grep"),
         "default": Case(DEFAULT),
         "question with a pick": Case("Result: question\nQuestion: q\nPick: Use JSON.\nWhy: it is hard to undo"),
+        "a pick that is a form, in backticks": Case(
+            "Result: question\nQuestion: q\nPick: Name it `<type>/<slug>`, with `args: [a]`.\nWhy: w"
+        ),
         "returned": Case(VALID),
         "question given with other spaces": Case(
             "Result: default\nQuestion: Which   format?\nAnswer: a\nWhy: w", inputs={"question": ASKED}
@@ -73,13 +77,21 @@ class TestCheck(testing.CheckTests):
             inputs={"question": ASKED},
             breaks=[("question-as-given", "Question")],
         ),
-        "settled with no source": Case("Result: settled\nQuestion: q\nAnswer: a", breaks=[("settled-lines", "Source")]),
-        "settled with no answer": Case(
-            "Result: settled\nQuestion: q\nSource: tool: grep", breaks=[("settled-lines", "Answer")]
+        "settled with no source": Case(
+            "Result: settled\nQuestion: q\nAnswer: a", breaks=[("result-lines", "settled lacks Source")]
         ),
-        "default with no why": Case("Result: default\nQuestion: q\nAnswer: a", breaks=[("default-lines", "Why")]),
-        "question with no why": Case("Result: question\nQuestion: q\nPick: p", breaks=[("question-lines", "Why")]),
-        "returned with no lacks": Case("Result: returned\nQuestion: q", breaks=[("returned-lines", "Lacks")]),
+        "settled with no answer": Case(
+            "Result: settled\nQuestion: q\nSource: tool: grep", breaks=[("result-lines", "settled lacks Answer")]
+        ),
+        "default with no why": Case(
+            "Result: default\nQuestion: q\nAnswer: a", breaks=[("result-lines", "default lacks Why")]
+        ),
+        "question with no why": Case(
+            "Result: question\nQuestion: q\nPick: p", breaks=[("result-lines", "question lacks Why")]
+        ),
+        "returned with no lacks": Case(
+            "Result: returned\nQuestion: q", breaks=[("result-lines", "returned lacks Lacks")]
+        ),
         "default takes a source": Case(
             "Result: default\nQuestion: q\nAnswer: a\nSource: tool: grep\nWhy: w", breaks=[("own-lines", "Source")]
         ),
@@ -130,14 +142,15 @@ class TestCheck(testing.CheckTests):
         "pick with underscores": Case(
             "Result: question\nQuestion: q\nPick: use ___\nWhy: w", breaks=[("pick-complete", "use ___")]
         ),
-        "pick with square brackets": Case(
-            "Result: question\nQuestion: q\nPick: use [format]\nWhy: w", breaks=[("pick-complete", "use [format]")]
-        ),
         "pick left as to be decided": Case(
             "Result: question\nQuestion: q\nPick: TBD\nWhy: w", breaks=[("pick-complete", "TBD")]
         ),
-        "question with no pick": Case("Result: question\nQuestion: q\nWhy: w", breaks=[("question-lines", "Pick")]),
-        "default with no answer": Case("Result: default\nQuestion: q\nWhy: w", breaks=[("default-lines", "Answer")]),
+        "question with no pick": Case(
+            "Result: question\nQuestion: q\nWhy: w", breaks=[("result-lines", "question lacks Pick")]
+        ),
+        "default with no answer": Case(
+            "Result: default\nQuestion: q\nWhy: w", breaks=[("result-lines", "default lacks Answer")]
+        ),
         "settled takes a why": Case(
             "Result: settled\nQuestion: q\nAnswer: a\nSource: tool: grep\nWhy: w", breaks=[("own-lines", "Why")]
         ),

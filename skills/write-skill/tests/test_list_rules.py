@@ -176,6 +176,7 @@ UNITS = {
 KEEP, NAME = row("R1", "job.md", "Keep it short."), row("R2", "job.md", "Name it.")
 WRITTEN = {f"{OUT}/SKILL.md": "New.\n"}  # what a run wrote, or half of it
 TAUGHT = {"goes_to": "teach", "line": "New."}
+DROPPED = {"goes_to": "drop", "reason": "r", "question": "Q. Pick: a"}
 AGAIN = WRITTEN | OLD_COPY | ran([OLD_ROW], {"R1": TAUGHT})  # an old skill, rewritten once
 PRICED = {"unit": "scripts/check_menu.py:prices", "line": 16, "rule": "every dish has a price", "reads": "output"}
 # Each case: a later listing.
@@ -204,6 +205,17 @@ LATER = {
     ),
     "a ruling with no row goes": Listed(
         {JOB: "Keep it short.\n"} | ran([KEEP], {"R1": TAUGHT, "R2": {"goes_to": "drop"}}), [KEEP], {"R1": TAUGHT}
+    ),
+    "a row the owner put back loses the question it was dropped with": Listed(
+        {JOB: "Keep it short.\n"} | ran([KEEP], {"R1": {"goes_to": "teach", "reason": "r", "question": "Q. Pick: a"}}),
+        [KEEP],
+        {"R1": {"goes_to": "teach", "reason": "r"}},
+    ),
+    "a kept row's and a dropped row's question stand": Listed(
+        {JOB: "Name it. Keep it short.\n"}
+        | ran([NAME, KEEP], {"R2": {"goes_to": "teach", "question": "Q. Pick: a"}, "R1": DROPPED}),
+        [NAME, KEEP],
+        {"R2": {"goes_to": "teach", "question": "Q. Pick: a"}, "R1": DROPPED},
     ),
     "the settings are kept beside the rulings": Listed(
         {JOB: "Keep it short.\n"} | ran([KEEP], {"settings": {"model": "haiku", "effort": "low"}}),

@@ -1,5 +1,5 @@
 # Copyright 2026 Bold Minds
-"""What write-skill's checks share: how they read a JSON file, and how they print the rules of rules.json it breaks."""
+"""What write-skill's checks share: how they read a JSON file, and how they print the broken rules of rules.json."""
 
 import json
 import sys

@@ -203,6 +203,12 @@ RUNS = {
 
 # Each case: the files, the pairs given, the lines printed before the last one, and the step the last one names.
 STOPS = {
+    "a script that asked, then fails: what it asked is still open": (
+        {"ask.sh": f'#!/bin/sh\ntest -z "$1" && echo "{QUESTION}"\n'} | skill(script("./ask.sh"), script("./ask.sh x")),
+        [],
+        ["step 1 script: ./ask.sh: success", "step 2 script: ./ask.sh x: fail", QUESTION],
+        2,
+    ),
     "skill.json isn't there": (
         {},
         [],

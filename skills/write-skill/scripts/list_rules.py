@@ -278,7 +278,7 @@ def list_all(sources: Path, out: Path) -> list[str]:
     if stop := unfit(sources, out, skill, before, ruled):
         raise ValueError(stop)
     old = sources / OLD
-    # until a row is ruled no run has written in `out`, so a skill there is the old one
+    # a run writes in `out` only once the rows are ruled, so with no ruling a skill there is taken for the old one
     uncopied = out.is_dir() and not old.exists() and not ruled.keys() - BESIDE
     files, skipped = old_files(out if uncopied else old)
     parts = [unit for name, path in files.items() if is_script(name, path) for unit in units(name, path)]
@@ -294,7 +294,6 @@ def list_all(sources: Path, out: Path) -> list[str]:
             shutil.rmtree(old, ignore_errors=True)  # the next run would take half a copy for the whole
             raise
     settings = {SETTINGS: ruled[SETTINGS]} if SETTINGS in ruled else {}
-    sources.mkdir(parents=True, exist_ok=True)
     save(sources / UNITS, parts)
     save(sources / SENTENCES, rows)
     save(sources / RULINGS, {SKILL: skill} | settings | rulings)

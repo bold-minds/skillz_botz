@@ -2,7 +2,7 @@
 
 Every row of `{sources}/sentences.json` has its ruling in `{sources}/rulings.json`. Each was ruled on its own. Find the kept rows, `teach` and `check`, that say the same thing or can't both be followed, wherever they stand: most such pairs are in different files, and share few words.
 
-When some rulings have a `line` or a `rule`, an earlier run compared those rows with each other. Look only for pairs with a row that has neither. A kept row whose ruling still has a `reason` was put back by the owner: leave it as it is.
+When some rulings have a `line` or a `rule`, an earlier run compared those rows with each other. Look only for pairs with a row that has neither. A kept row whose ruling still has a `reason` was put back by the owner: keep it as it is, and drop what contradicts it.
 
 1. Read every kept row, whole: print its id, its source and all of its text, about 150 rows at a time, so nothing is cut short.
 2. List the subjects the rows are about: each thing, measure, time and place the work deals with. Put every row's id under each of its subjects, so rows from different files come together.

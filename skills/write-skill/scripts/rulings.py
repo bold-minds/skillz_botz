@@ -43,7 +43,8 @@ def carried(
     """Add to the rows each one that is gone though the skill still says it, ruled `drop`; gives them and the rulings.
 
     A row whose words were taken out and came back is ruled anew, so it has none. A row that shares its line or rule
-    with one that went since the last run loses its own, so that place is written again without the other's words.
+    with one that went since the last run loses its own, so that place is written again without the other's words. A
+    dropped row the owner put back, which still has its `reason`, loses its question.
     """
     ids = {row["id"] for row in rows}
     back = {row for row, ruling in ruled.items() if isinstance(ruling, dict) and ruling.get("reason") == GONE}
@@ -58,6 +59,9 @@ def carried(
         for row, ruling in ruled.items()
         if row in ids - back
     }
+    for ruling in stand.values():
+        if isinstance(ruling, dict) and "reason" in ruling and ruling.get("goes_to") != "drop":
+            ruling.pop("question", None)  # the owner put the row back, which answers why it was dropped
     said = still_said(out, stand | gone)
     return (
         [*rows, *(row for row in before if row["id"] in gone.keys() & said)],

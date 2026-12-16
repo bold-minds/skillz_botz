@@ -53,6 +53,7 @@ GO = entry("chat", "write-menu", "approval", "menu", VERSION, EXACT)
 # what make-page and make-whiteboard write
 PAGE = f'\n<!doctype html>\n<head><title>Menu</title>\n<meta name="made-from" content="{VERSION}">\n</head>'
 BOARD = json.dumps({"made-from": VERSION, "title": "The menu", "ops": []}, indent=2)
+ASKS = '{"title": "The menu", "questions": []}'  # what a skill leaves when it asks
 
 ADD = ["add", "words.json", "a.json"]
 APPROVE = ["approve", "words.json", "--step", "write-menu", "--where", "chat", "--words", "go.txt", "--shown"]
@@ -75,6 +76,18 @@ ADDED = {
         [GREY | {key: "answer"} for key in SIX],
         "W2\nW3\nW4\nW5\nW6\nW7\n",
         kept(GREY, *(GREY | {key: "answer"} for key in SIX)),
+    ),
+    "an answer changed, then changed back": (
+        {"words.json": kept(WEEKLY, WEEKLY | {"words": "Agree"})},
+        [WEEKLY, WEEKLY],
+        "W3\nW3\n",
+        kept(WEEKLY, WEEKLY | {"words": "Agree"}, WEEKLY),
+    ),
+    "an earlier comment again": (
+        {"words.json": kept(GREY, GREY | {"words": "and bigger"})},
+        [GREY],
+        "W1\n",
+        kept(GREY, GREY | {"words": "and bigger"}),
     ),
     "its words come back exactly": ({}, [GREY | {"words": EXACT}], "W1\n", kept(GREY | {"words": EXACT})),
     "its keys in another order": ({}, [dict(reversed(GREY.items()))], "W1\n", kept(GREY)),
@@ -113,8 +126,8 @@ STANDS = {
     "its page is made": Since({"menu/menu.html": PAGE}),
     "its page is made again": Since({"menu/menu.html": f"{PAGE}<p>New"}, before={"menu/menu.html": PAGE}),
     "its whiteboard is made": Since({"menu/board.json": BOARD}),
-    "a question is open": Since({"menu/open-menu.json": "[]"}),
-    "a question is settled": Since(gone=["menu/open-menu.json"], before={"menu/open-menu.json": "[]"}),
+    "a question is open": Since({"menu/open-menu.json": ASKS}),
+    "a question is settled": Since(gone=["menu/open-menu.json"], before={"menu/open-menu.json": ASKS}),
     "a hidden file and folder": Since({"menu/.draft": "a", "menu/.git/config": "b"}),
     "a file beside it": Since({"other.txt": "a"}),
     "the paths in another order": Since(covers=["menu/menu.json", "menu"], asked=["menu", "menu/menu.json"]),
@@ -123,7 +136,15 @@ STANDS = {
 
 # Each case, and the names of what changed.
 LAPSES = {
+    "a file named as open questions are": (Since({"menu/open-hours.json": '{"mon": 9}'}), "menu/open-hours.json"),
+    "a page of open questions' name": (Since({"menu/open-menu.html": '"questions"'}), "menu/open-menu.html"),
+    "another file named words.json": (Since({"menu/words.json": "[]"}), "menu/words.json"),
+    "a template for a page": (Since({"menu/page.html": PAGE.replace(VERSION, "{{ stamp }}")}), "menu/page.html"),
     "a file is changed": (Since({"menu/menu.json": "{}"}), "menu/menu.json"),
+    "a file is changed, and the paths are in another order": (
+        Since({"menu/menu.json": "{}"}, covers=["menu/menu.json", "menu"], asked=["menu", "menu/menu.json"]),
+        "menu/menu.json",
+    ),
     "only a line's ending is changed": (Since({"menu/dishes/soup.txt": "Hot\n"}), "menu/dishes/soup.txt"),
     "a file is added": (Since({"menu/tea.txt": "Hot"}), "menu/tea.txt"),
     "a file is renamed": (
@@ -147,8 +168,6 @@ LAPSES = {
         "menu/a.png",
     ),
     "a file whose name isn't UTF-8": (Since({"menu/\udcff": "a"}), "menu/\\udcff"),
-    "one path fewer": (Since(covers=["menu", "tea.txt"], before={"tea.txt": "Hot"}), "tea.txt"),
-    "one path more, with nothing there": (Since(asked=["menu", "tea.txt"]), "tea.txt"),
 }
 
 # Each case: words.json, what is asked beside the step, and the notes of write-menu.
@@ -198,11 +217,6 @@ REFUSED = {
         {"a.json": json.dumps([GO])},
         ADD,
         "words: a.json: entry 1: the kind 'approval' isn't one of said, comment, answer",
-    ),
-    "an entry holds half an emoji": (
-        {"a.json": json.dumps(["\ud83d"])},
-        ADD,
-        "words: a.json: 'utf-8' codec can't encode character '\\ud83d' in position 2: surrogates not allowed",
     ),
     "words.json's folder isn't there": (
         {"a.json": json.dumps([GREY])},
@@ -265,6 +279,11 @@ REFUSED = {
         | {"words.json": kept(GO | {"version": ""}, GO, GO | {"version": ""}), "words.json.versions/W3.json": "{}"},
         [*ASK, "menu"],
         "Not approved: changed since W3: menu, menu/dishes/soup.txt, menu/menu.json",
+    ),
+    "approved: other paths were": (
+        MENU | {"words.json": kept(GO | {"about": "menu tea.txt"})},
+        [*ASK, "menu/menu.json"],
+        "Not approved: W1 is of menu tea.txt",
     ),
     "approved: the hashes are gone": (
         {"words.json": kept(GO)},
@@ -399,7 +418,8 @@ class TestMain(unittest.TestCase):
 
                 # Assert
                 asked = [{"id": number, "at": NOON} | each for number, each in noted]
-                self.assertEqual(result, (0, json.dumps(asked, indent=2, ensure_ascii=False) + "\n"))
+                printed = json.dumps(asked, indent=2, ensure_ascii=False) + "\n"
+                self.assertEqual((result, there(Path(folder))), ((0, printed), {"words.json": file}))
 
     def test_main_fails(self) -> None:
         """One line says what is wrong, and every file is as it was."""
@@ -428,12 +448,13 @@ class TestMain(unittest.TestCase):
                 self.assertEqual(result, (1, f"Not approved: changed since W1: {changed}\n"))
 
     def test_main_fails_with_approved_through_links(self) -> None:
-        """What a link in the folder leads to is covered, a file or a folder."""
+        """What a link in the folder leads to is covered, a file or a folder, but not the folder it is itself in."""
         with tempfile.TemporaryDirectory() as folder:
             # Arrange
             put(Path(folder), MENU | {"kitchen/tea.txt": "Hot"})
             (Path(folder) / "menu" / "all").symlink_to("../kitchen")
             (Path(folder) / "menu" / "tea").symlink_to("../kitchen/tea.txt")
+            (Path(folder) / "menu" / "up").symlink_to("..")
             self.approve_then(Path(folder), Since({"kitchen/tea.txt": "Cold"}))
 
             # Act
@@ -455,9 +476,9 @@ class TestMain(unittest.TestCase):
                 result = run(Path(folder), ADD)
 
             # Assert
-            after = there(Path(folder))
+            after = files | {".words.json.part": kept(WANT, GREY)}
             self.assertEqual(
-                (result, after["words.json"]), ((1, "words: words.json: No space left on device\n"), kept(WANT))
+                (result, there(Path(folder))), ((1, "words: words.json: No space left on device\n"), after)
             )
 
     def approve_then(self, root: Path, since: Since) -> None:

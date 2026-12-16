@@ -22,9 +22,10 @@ time it was kept, `at`, then what was given:
 
 A version is the sha256 of each path given and of each file's path and contents, whatever the order. A path is known by
 its place from words.json's folder, and a link by what it leads to. Left out are words.json and what this keeps beside
-it, the open questions (`open-*.json`), what is generated (it has a `made-from` stamp), and the hidden files in a
-folder. `version` refuses a path with nothing else in it. `approve` keeps an approval only of the version the owner was
-shown, and each file's own hash in `<words.json>.versions/<id>.json`, so that `approved` can name what changed.
+it, open questions (an `open-*.json` that holds `questions`), what is generated (it has a `made-from` stamp), and the
+hidden files in a folder. `version` refuses a path with nothing else in it. `approve` keeps an approval only of the
+version the owner was shown, and each file's own hash in `<words.json>.versions/<id>.json`, so that `approved` can name
+what changed.
 
 Prints the ids, the version, `Approved: <id>` or the notes, and exits 0; else prints one line saying what is wrong, or
 why it isn't approved, and exits 1. `add` and `approve` make words.json when it isn't there.
@@ -59,13 +60,12 @@ def read(path: Path, kind: type) -> Any:  # ruff: ignore[any-type]: whatever JSO
 
     Raises:
         TypeError: The JSON is another kind.
-        ValueError: It isn't UTF-8 or JSON, or holds half an emoji, which no file can; names the file.
+        ValueError: It isn't UTF-8 or JSON; names the file.
 
     """
     try:
         text = path.read_bytes().decode()
         held = text if kind is str else json.loads(text)
-        json.dumps(held, ensure_ascii=False).encode()
     except ValueError as error:
         message = f"{path}: {error}"
         raise ValueError(message) from error
@@ -142,16 +142,23 @@ def place(words: Path, path: Path) -> str:
     return os.path.relpath(path.resolve(), words.parent)
 
 
+def places(words: Path, paths: list[Path]) -> str:
+    """Name what an approval is of, in one order however the paths were given."""
+    return " ".join(sorted({place(words, path) for path in paths}))
+
+
 def covered(words: Path, path: Path) -> list[Path]:
     """Find each file at a path that a version covers; none when nothing is there."""
-    if path in {words, versions(words)} or path.match("open-*.json"):
+    if path in {words, versions(words)} or path.resolve() in path.parents:  # a link back up would never end
         return []
     if path.is_dir():
         return [file for each in path.iterdir() if not each.name.startswith(".") for file in covered(words, each)]
     if not path.is_file():
         return []
     with path.open("rb") as file:
-        return [] if MADE.match(file.read(HEAD)) else [path]
+        head = file.read(HEAD)
+    asks = path.match("open-*.json") and b'"questions"' in head
+    return [] if asks or MADE.match(head) else [path]
 
 
 def contents(words: Path, paths: list[Path]) -> dict[str, str]:
@@ -171,12 +178,15 @@ def version_of(found: dict[str, str]) -> str:
 
 
 def add(args: argparse.Namespace) -> tuple[str, int]:
-    """Keep each entry given, unless the same is there already; prints each one's id."""
+    """Keep each entry given, unless it is there already, an answer as the question's last one; prints each one's id."""
     given = load(args.entries, GIVEN, SAID)
     ids = []
     with changing(args.file) as entries:
         for entry in given:
-            there = [old["id"] for old in entries if all(old[key] == entry[key] for key in GIVEN)]
+            alike = [old for old in entries if all(old[key] == entry[key] for key in GIVEN[:-1])]
+            if entry["kind"] == "answer":
+                alike = alike[-1:]  # an answer changed, then changed back, is the last one again
+            there = [old["id"] for old in alike if old["words"] == entry["words"]]
             ids.append(there[0] if there else keep(entries, entry))
     return "\n".join(ids), 0
 
@@ -201,8 +211,7 @@ def approve(args: argparse.Namespace) -> tuple[str, int]:
     found = contents(args.file, args.paths)
     if version_of(found) != args.shown:
         return "Changed since shown", 1
-    about = " ".join(place(args.file, path) for path in args.paths)
-    given = {"where": args.where, "step": args.step, "kind": "approval", "about": about}
+    given = {"where": args.where, "step": args.step, "kind": "approval", "about": places(args.file, args.paths)}
     with changing(args.file) as entries:
         new = keep(entries, given | {"version": args.shown, "words": said})
         hashes = versions(args.file) / f"{new}.json"  # written before the approval is, so none stands without them
@@ -220,6 +229,8 @@ def approved(args: argparse.Namespace) -> tuple[str, int]:
     last, now = approvals[-1], contents(args.file, args.paths)
     if version_of(now) == last["version"]:
         return f"Approved: {last['id']}", 0
+    if places(args.file, args.paths) != last["about"]:
+        return f"Not approved: {last['id']} is of {last['about']}", 1
     then = read(versions(args.file) / f"{last['id']}.json", dict)
     changed = [name for name in sorted(then | now) if then.get(name) != now.get(name)]
     return f"Not approved: changed since {last['id']}: {', '.join(changed)}", 1

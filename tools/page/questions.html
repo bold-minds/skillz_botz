@@ -1,0 +1,122 @@
+{#
+  The page of questions: a card for each, with its pick to take, another answer to give, and a note. Its data is the
+  open-<output>.json that a skill leaves beside its output.
+
+  Each choice saves by itself, in the store of the page (claude.ai's `db`) at answers/<made-from>, as
+  {"Q1": {"take": true, "answer": "", "note": ""}}. The browser keeps what the store doesn't have: all of it when there
+  is no store.
+#}
+{% extends "skillz.html" %}
+{% from "parts.html" import card %}
+{% block title %}Questions on {{ title }}{% endblock %}
+{% block body %}
+<p class="lede">Take the pick, or answer differently. Each choice saves by itself, and you can change it.</p>
+{% for q in questions %}
+{% call card(q.id ~ ": " ~ q.question, q.id) %}
+<p class="sub">Why the pick: {{ q.why }}</p>
+<div class="acts">
+<button type="button" class="take" aria-pressed="false">{{ q.pick }} <span>The pick</span></button>
+<button type="button" class="other" aria-pressed="false">Answer differently</button>
+</div>
+<label hidden>Your answer<textarea class="answer" rows="2"></textarea></label>
+<label>Note<textarea class="note" rows="1"></textarea></label>
+<p class="answered"></p>
+{% endcall %}
+{% endfor %}
+<div class="bar"><div><p id="count"></p><p id="saved" role="status"></p></div></div>
+<script>
+{
+const KEY = "answers/" + document.querySelector("meta[name=made-from]").content;
+const SAVED = "Saved. Claude reads your answers from here.";
+const UNSAVED = "Kept in this browser only: not saved for Claude.";
+const cards = [...document.querySelectorAll(".card")];
+const pressed = (button) => button.getAttribute("aria-pressed") === "true";
+const say = (words) => { document.getElementById("saved").textContent = words; };
+let answers = {};  // each question's latest answer, by its id
+let store = null;  // the page's document in claude.ai's db, once it has been read
+let sending = false;
+
+// the fields of a card, and what they say
+const fields = (card) => ["take", "other", "answer", "note"].map((name) => card.querySelector("." + name));
+function read(card) {
+  const [take, other, answer, note] = fields(card);
+  return {take: pressed(take), answer: pressed(other) ? answer.value : "", note: note.value};
+}
+
+// show which button is pressed, the answer's box when it is wanted, what was answered, and how many are
+function draw() {
+  for (const card of cards) {
+    const [take, other, answer] = fields(card);
+    answer.parentElement.hidden = !pressed(other);
+    const words = pressed(take) ? take.firstChild.textContent : read(card).answer;
+    card.querySelector(".answered").textContent = words.trim() && "Answered: " + words.trim();
+  }
+  const done = cards.filter((card) => card.querySelector(".answered").textContent).length;
+  document.getElementById("count").textContent = `${done} of ${cards.length} answered`;
+}
+
+function fill(card, saved) {
+  const [take, other, answer, note] = fields(card);
+  take.setAttribute("aria-pressed", saved.take);
+  other.setAttribute("aria-pressed", Boolean(saved.answer));
+  answer.value = saved.answer;
+  note.value = saved.note;
+}
+
+function save(card) {
+  answers = {...answers, [card.id]: read(card)};
+  try { localStorage.setItem(KEY, JSON.stringify(answers)); } catch {}
+  draw();
+  send();
+}
+
+// one write at a time, each a moment after the last, until the store has the latest; then the browser keeps nothing
+async function send() {
+  if (!store || sending) return;
+  sending = true;
+  say("Saving…");
+  try {
+    let sent;
+    do {
+      await new Promise((done) => setTimeout(done, 600));
+      sent = answers;
+      await store.set(sent);
+    } while (sent !== answers);
+    try { localStorage.removeItem(KEY); } catch {}
+    say(SAVED);
+  } catch { say(UNSAVED); }
+  sending = false;
+}
+
+// an answer the browser holds is one the store never got, so it stands over the store's
+async function restore() {
+  const db = await window.claude?.use?.("db");
+  if (!db) return;
+  const doc = db.doc(KEY), snap = await doc.get(), saved = snap.exists ? snap.data() : {};
+  for (const card of cards) if (card.id in saved && !(card.id in answers)) fill(card, saved[card.id]);
+  const unsent = Object.keys(answers).length;
+  answers = {...saved, ...answers};
+  store = doc;
+  draw();
+  if (unsent) send(); else say(SAVED);
+}
+
+for (const card of cards) {
+  const [take, other, answer, note] = fields(card);
+  for (const [button, rival] of [[take, other], [other, take]]) button.addEventListener("click", () => {
+    button.setAttribute("aria-pressed", !pressed(button));
+    rival.setAttribute("aria-pressed", false);
+    save(card);
+    if (pressed(other)) answer.focus();
+  });
+  for (const box of [answer, note]) box.addEventListener("input", () => save(card));
+}
+
+try { answers = JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch {}
+for (const card of cards) if (card.id in answers) fill(card, answers[card.id]);
+draw();
+say(UNSAVED);
+restore().catch(() => say(UNSAVED));
+}
+</script>
+{% endblock %}

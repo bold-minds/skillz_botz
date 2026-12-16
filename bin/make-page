@@ -1,0 +1,4 @@
+#!/bin/sh
+# Copyright 2026 Bold Minds
+# Claude Code puts a plugin's bin/ on the Bash tool's PATH, so any skill can run make-page by name.
+exec "$(dirname "$0")/../tools/make_page.py" "$@"

@@ -42,7 +42,7 @@
     },
     "the file isn't JSON, so no test runs": {
       "files": {"tests/check_word.json": "{"},
-      "says": "check_word.json: isn't JSON",
+      "says": "check_word.json: can't be read as JSON",
       "count": 1
     }
   }

@@ -173,14 +173,28 @@ class CheckTests(unittest.TestCase):
                 self.assertEqual(result, (2, told, told))
 
 
+def once(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """Read a JSON object, in which a second case of one name would take the first one's place unseen.
+
+    Raises:
+        ValueError: A name is given twice.
+
+    """
+    names = [name for name, _ in pairs]
+    if twice := [name for name in names if names.count(name) > 1]:
+        message = f"`{twice[0]}` is given twice"
+        raise ValueError(message)
+    return dict(pairs)
+
+
 def load(path: Path) -> list[dict[str, Case]]:
     """Read a skill's cases, those in `succeeds`, then those in `fails`; exits with one line when it can't."""
     try:
-        tables = json.loads(path.read_text(encoding="utf-8"))
+        tables = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=once)
     except OSError as error:
         sys.exit(f"{path}: can't be read: {error.strerror}")
     except ValueError as error:
-        sys.exit(f"{path}: isn't JSON: {error}")
+        sys.exit(f"{path}: can't be read as JSON: {error}")
     reply, *others = [key.name for key in fields(Case)]
     for name, case in (pair for table in tables.values() for pair in table.items()):
         if not {reply} <= case.keys() <= {reply, *others}:

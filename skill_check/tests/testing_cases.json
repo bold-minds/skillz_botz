@@ -93,7 +93,11 @@
     "it isn't there": {"files": {}, "says": "can't be read: No such file or directory"},
     "it isn't JSON": {
       "files": {"tests/check_word.json": "{\"succeeds\"\n"},
-      "says": "isn't JSON: Expecting ':' delimiter: line 2 column 1 (char 12)"
+      "says": "can't be read as JSON: Expecting ':' delimiter: line 2 column 1 (char 12)"
+    },
+    "two cases have one name": {
+      "files": {"tests/check_word.json": "{\"succeeds\": {\"the word\": {\"reply\": \"good\"}, \"the word\": {\"reply\": \"bad\"}}}"},
+      "says": "can't be read as JSON: `the word` is given twice"
     },
     "a case has a key it doesn't know": {
       "files": {"tests/check_word.json": {"succeeds": {"the word": {"reply": "good", "input": {}}}}},

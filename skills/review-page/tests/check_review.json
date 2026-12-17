@@ -129,6 +129,18 @@
       "files": {"open-review.json": {"questions": []}},
       "breaks": [["no-open-file", "open-review.json"]]
     },
+    "an entry kept this time that Kept doesn't name": {
+      "reply": "No approval asked",
+      "inputs": {"words": "<root>/words.json", "step": "soup"},
+      "files": {"pages/soup-1.json": [{"where": "chat", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "m1", "words": "too big"}]},
+      "breaks": [["kept-named", "Kept"]]
+    },
+    "Kept names an approval": {
+      "reply": "Kept: W3, W4\nApproved: W4",
+      "inputs": {"words": "<root>/words.json", "step": "soup"},
+      "files": {"words.json": [{"id": "W3", "where": "chat", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "m1", "words": "too big"}, {"id": "W4", "where": "chat", "step": "soup", "kind": "approval", "about": "Soup", "version": "v1", "words": "yes"}]},
+      "breaks": [["kept-named", "Kept"], ["approval-line", "Approved: W4"]]
+    },
     "a pages file that isn't text": {
       "reply": "No approval asked",
       "inputs": {"words": "<root>/words.json", "step": "soup"},
@@ -160,7 +172,7 @@
       "breaks": [["entry-where", "<root>/pages/soup-1.json"]]
     },
     "Kept naming an id that words.json lacks": {
-      "reply": "Kept: W9\nNo approval asked",
+      "reply": "Kept: W3, W9\nNo approval asked",
       "inputs": {"words": "<root>/words.json", "step": "soup"},
       "files": {"pages/soup-1.json": [{"where": "chat", "step": "soup", "kind": "comment", "about": "Soup: the title", "version": "m1", "words": "too big"}]},
       "breaks": [["ids-in-words", "reply"]]

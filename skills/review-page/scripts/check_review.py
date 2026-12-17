@@ -117,7 +117,20 @@ def kept(output: list[str], words: Path, step: str) -> Broken:
     named = [name for line in output if line.startswith(("Kept:", "Approved:")) for name in re.findall(r"W\d+", line)]
     if not {*named} <= {each.get("id") for each in held}:
         found.append(("ids-in-words", "reply"))
+    if any(is_finished(line) for line in output) and not named_kept(output, held, entries or [], step):
+        found.append(("kept-named", "Kept"))
     return found
+
+
+def named_kept(output: list[str], held: list[dict[str, str]], entries: list[dict[str, str]], step: str) -> bool:
+    """Tell whether `Kept:` names each entry of the list kept this time, and no approval."""
+    names = {name for line in output if line.startswith("Kept:") for name in re.findall(r"W\d+", line)}
+    approvals = {each.get("id") for each in held if each.get("kind") == "approval" and each.get("step") == step}
+    ids = [
+        {kept.get("id") for kept in held if {k: v for k, v in kept.items() if k not in {"id", "at"}} == entry}
+        for entry in entries
+    ]  # an entry words.json lacks is `entries-kept`'s, so it has no ids here
+    return all(names & found for found in ids if found) and not names & approvals
 
 
 def answers(output: list[str], words: Path, step: str, questions: Path) -> Broken:

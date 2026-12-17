@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.1 - 2026-12-17
+
+- `/review-page` updates a changed screen where it is on the whiteboard, instead of only adding new elements beside the old.
+- Its check also holds that `Kept:` names each entry kept this time, and no approval.
+
 ## 2.0.0 - 2026-12-16
 
 skillz is written anew. A skill is written from the owner's words, checks its own work, and keeps what the owner says about it.

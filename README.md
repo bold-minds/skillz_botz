@@ -110,7 +110,7 @@ The owner gives feedback on each kind in its own place:
 
 | What | Where | How |
 | --- | --- | --- |
-| A `whiteboard.json` | Comments on the whiteboard | Each round goes up beside the one before, on the same whiteboard, so a comment stays on what it was about |
+| A `whiteboard.json` | Comments on the whiteboard | The same whiteboard each time, a changed screen updated where it is |
 | `questions`, what a skill left when it asked something | The form: Agree or Disagree, and notes | A question left unanswered is reported as open, never as agreed |
 | Any other page, such as a plan | The session | A change is talked through first, with everything else it would change. What the owner agrees to is kept with all of that, so anybody can make the change from it |
 
@@ -147,7 +147,7 @@ A check names the library in its own first lines, at one commit of this repo, an
 
 CI also runs `claude plugin validate --strict .`.
 
-`task e2e` runs write-skill with the real `claude` on each made-up case in `skills/write-skill/tests/e2e/`, all at once: `write-standup` writes a skill from scratch, `name-branch` rewrites an old one that ends in a push, and `write-test` writes a skill with a reference file for one area. `task e2e-big` rewrites `rewrite-big`, in `skills/write-skill/tests/e2e-big/`, an old skill as big as a real one, given no words. Rules are planted in it, listed in its `planted.json`: some only a script holds, some on the steps Claude took, some said twice, some that contradict each other, and a push. `skills/write-skill/tests/compare_planted.py` then says what came of each, with the new rule's wording beside it, to be read. The skills they write land in `.e2e/`, to be read. They cost money, so neither `task validate` nor CI runs them.
+`task e2e` runs write-skill with the real `claude` on each made-up case in `skills/write-skill/tests/e2e/`, all at once: `write-standup` writes a skill from scratch, `name-branch` rewrites an old one that ends in a push, and `write-test` writes a skill with a reference file for one area. `task e2e-big` rewrites `rewrite-big`, in `skills/write-skill/tests/e2e-big/`, an old skill as big as a real one, given no words. Rules are planted in it, listed in its `planted.json`: some only a script holds, some on the steps Claude took, some said twice, some that contradict each other, and a push. `skills/write-skill/tests/compare_planted.py` then says what came of each, with the new rule's wording beside it, to be read. The skills they write land in `.e2e/`, to be read. They run the real Claude, so neither `task validate` nor CI runs them.
 
 ## Install
 

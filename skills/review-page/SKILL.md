@@ -20,7 +20,7 @@ What is reviewed comes in three kinds, and the owner gives feedback on each in i
 
 | Input | What it must hold |
 | --- | --- |
-| `page` | What to show the owner, one or more files separated by spaces: a page that `make-page` made, or a `whiteboard.json`, in which anything that changed has a new id and a new place, with its round in its title. May be none when `questions` is given. |
+| `page` | What to show the owner, one or more files separated by spaces: a page that `make-page` made, or a `whiteboard.json`. May be none when `questions` is given. |
 | `words` | The `words.json` that keeps what the owner says. It may not be there yet. |
 | `step` | The step of the work it is for, by its name. |
 | `approve` | The files and folders the owner's approval covers, separated by spaces, never the folder `words.json` is in. None when nothing is up for approval. |
@@ -86,6 +86,6 @@ It writes no `open-review.json`. Beside `words.json` it writes `pages.json`, wit
 20. Keep an approval before you add the list, with `words approve` and the version of `approve` that `pages.json` says the owner was shown when they said it, so what came with it is still worked in. A `withdrawal` the owner said before it goes before it, in a file of its own for `words add`, and not in the list.
 21. When `words approve` says the files changed since they were shown, keep the rest, and end with `Not approved: changed since shown`.
 22. Give the list to `words add`.
-23. When something on the whiteboard or the form isn't clear, ask about all of it at once, as the last step says. Keep what they answer as a `comment`, in a new list that you give to `words add` too: `about` is that of what you asked about, then `: ` and what was asked, with its pick.
+23. When something on the whiteboard or the form isn't clear, keep the rest first, then ask about all of it at once, as `## Out` says. Keep what they answer as a `comment`, in a new list that you give to `words add` too: `about` is that of what you asked about, then `: ` and what was asked, with its pick.
 24. Once all is kept, put in the step's `done` the time the owner said they were done.
 25. Write the reply to a new file from `mktemp`. Run `${CLAUDE_SKILL_DIR}/scripts/check_review.py <the file> <input>=<value> ...` as it stands, never through `python`: its first line starts it. Quote each value so the shell takes it as written, with its apostrophes, backticks and `$`. Fix what it prints until it prints `FAILS: 0`. Then reply with what the file holds, word for word, with no code fence around it and nothing else.

@@ -2,9 +2,9 @@
 # Copyright 2026 Bold Minds
 # /// script
 # requires-python = "==3.14.*"
-# dependencies = ["skill-check @ git+https://github.com/bold-minds/skillz_botz@0c926ec54ec7a42676c9a7aed18299c0e35198a2#subdirectory=skill_check"]
+# dependencies = ["skill-check @ git+https://github.com/bold-minds/skillz_botz@c4614bf940529e6230162685aae49189b918caa1#subdirectory=skill_check"]
 # ///
-"""Check the result of settle-question, as the skill's `## Out` says it."""
+"""Check settle-question's result against the skill's `## Out` section."""
 
 import re
 import sys
@@ -23,7 +23,7 @@ OWN = {
 }
 FILE_SOURCE = re.compile(r'(?:"(?P<quote>.+)" in )?(?P<path>/.+):(?P<line>\d+)')
 TOOL_SOURCE = re.compile(r"tool: \S.*")
-CODE = re.compile(r"`[^`]*`")  # in a pick, a form given in backticks is no blank
+CODE = re.compile(r"`[^`]*`")  # in a pick, a pattern in backticks doesn't count as a blank
 BLANK = re.compile(r"<[^<>\s][^<>]*>|_{3,}|\bTBD\b")
 NEW_QUESTION = re.compile(r".+; blocks: \S.*")
 
@@ -32,12 +32,12 @@ type Parsed = list[tuple[str, str]]
 
 
 def words(text: str) -> str:
-    """Give a text with its spaces made one."""
+    """Return the text with each run of whitespace collapsed to one space."""
     return " ".join(text.split())
 
 
 def asked(output: list[str], asks: list[str]) -> Broken:
-    """Find what this skill never replies with: a `Q<n>:`, a `Missing:` of another input, or one beside a result."""
+    """Find a line this skill never replies with: `Q<n>:`, `Missing:` for another input, or `Missing:` with a result."""
     lines = [line for line in asks if not line.startswith("Missing: question:")]
     lines += asks if output else []
     lines += [line for line in output if line.startswith("Missing:")]
@@ -45,7 +45,7 @@ def asked(output: list[str], asks: list[str]) -> Broken:
 
 
 def shape(output: list[str], parsed: Parsed) -> Broken:
-    """Find what is wrong with the lines as a whole: their keys, their order and their values."""
+    """Check the lines as a whole: their keys, their order and their values."""
     found: Broken = []
     keys = [key for key, _ in parsed]
     result = next((text for key, text in parsed if key == "Result"), "")
@@ -66,7 +66,7 @@ def shape(output: list[str], parsed: Parsed) -> Broken:
 
 
 def own_lines(parsed: Parsed) -> Broken:
-    """Find the lines a result lacks of its own, and those it takes that aren't its own."""
+    """Find the lines a result is missing, and any lines it has that belong to a different result."""
     keys = {key for key, _ in parsed}
     result = next((text for key, text in parsed if key == "Result"), "")
     if result not in OWN:
@@ -77,7 +77,7 @@ def own_lines(parsed: Parsed) -> Broken:
 
 
 def quote_found(path: str, number: int, quote: str | None) -> bool:
-    """Tell whether a file can be read, has the line, and holds the quote on it."""
+    """Return whether a file can be read, has the line, and contains the quote on it."""
     try:
         lines = Path(path).read_text(encoding="utf-8").splitlines()
     except OSError, UnicodeDecodeError:
@@ -86,7 +86,7 @@ def quote_found(path: str, number: int, quote: str | None) -> bool:
 
 
 def source(value: str) -> Broken:
-    """Find what is wrong with a `Source:` value: its form, then the file it names."""
+    """Check a `Source:` value: its form, then the file it points to."""
     found = FILE_SOURCE.fullmatch(value)
     if found:
         path, number, quote = found["path"], int(found["line"]), found["quote"]
@@ -95,7 +95,7 @@ def source(value: str) -> Broken:
 
 
 def values(parsed: Parsed, inputs: dict[str, str]) -> Broken:
-    """Find what is wrong with the values of the lines that have a form of their own."""
+    """Check the values of the lines that have a form of their own."""
     found: Broken = []
     for key, text in parsed:
         if key == "Question" and "question" in inputs and words(text) != words(inputs["question"]):
@@ -110,7 +110,7 @@ def values(parsed: Parsed, inputs: dict[str, str]) -> Broken:
 
 
 def broken(output: list[str], asks: list[str], inputs: dict[str, str]) -> Broken:
-    """Find each rule the reply breaks: its id, and where."""
+    """Find every rule the reply breaks, with the rule's id and where it breaks."""
     found = asked(output, asks)
     if not output:
         return found if asks else [("result-first", "reply")]

@@ -1,22 +1,24 @@
-# `task validate` before a pull request; CI runs the same. Needs Task, uv and Google Chrome: uv fetches the pinned Python,
-# ruff and coverage, and the page of questions is tried in Chrome, with no window. Each step runs alone too: task lint, library, unit, coverage. `task e2e` and `task e2e-big` are apart: they run the
-# real claude and cost money, so neither validate nor CI runs them.
+# Run `task validate` before a pull request; CI runs the same thing. It needs Task, uv and Google Chrome. uv fetches the
+# pinned Python, ruff and coverage, and the questions page is tested in Chrome with no window. You can also run each step
+# on its own: task lint, library, unit, coverage. `task e2e` and `task e2e-big` are separate, because they run the real
+# claude and cost money, so neither validate nor CI runs them.
 version: "3"
 
 vars:
   PYTHON: "3.14"            # ruff.toml's target-version
   RUFF_VERSION: 0.17.7      # ruff.toml's required-version
   COVERAGE_VERSION: 7.16.2
-  COVERAGE_MIN: 80          # override on the command line: task validate COVERAGE_MIN=90
-  # the scripts' pinned dependencies, for their tests: write-skill's list_rules.py's and check_sort.py's, check_sort.py's
-  # and skill_check's, then tools/call_skill.py's, then tools/make_page.py's two; playwright runs a made page in Chrome
+  COVERAGE_MIN: 80          # you can override it on the command line: task validate COVERAGE_MIN=90
+  # The scripts' pinned dependencies, which their tests need: one for write-skill's list_rules.py and check_sort.py, one
+  # for check_sort.py and skill_check, one for tools/call_skill.py, then two for tools/make_page.py. playwright runs a
+  # built page in Chrome.
   TOOLS_WITH: --with markdown-it-py==4.3.0 --with pyyaml==6.0.3 --with jsonschema==4.26.0 --with jinja2==3.1.6 --with defusedxml==0.7.1 --with playwright==1.66.0
-  # the tests' Python, with skill_check as it is now, not as a check's header names it
+  # The Python the tests run on, with skill_check as it is in this repo now, not the version a check's header pins
   RUN: PYTHONPATH=skill_check/src uv run --no-project --python {{.PYTHON}} {{.TOOLS_WITH}}
 
 tasks:
   validate:
-    desc: "Every check in order: lint, library, unit, coverage"
+    desc: "Run every check in order: lint, library, unit, coverage"
     cmds:
       - task: lint
       - task: library
@@ -24,21 +26,21 @@ tasks:
       - task: coverage
 
   lint:
-    desc: "Lint and format check: ruff with every rule on"
+    desc: "Check lint and formatting with ruff, with every rule turned on"
     cmds:
       - uvx ruff@{{.RUFF_VERSION}} check .
       - uvx ruff@{{.RUFF_VERSION}} format --check .
 
   library:
-    desc: "Written skills get skill_check as it is now: library.json's commit holds the same files"
+    desc: "Check that written skills get skill_check as it is now: the commit in library.json has the same files"
     cmds:
       - |
         pin=$(grep -oE '[0-9a-f]{40}' skills/write-skill/library.json)
         git diff --exit-code --stat "$pin" -- skill_check/src skill_check/pyproject.toml \
-          || { echo "FAIL library: skill_check isn't as it was at $pin, or this clone hasn't that commit; commit skill_check, then put that commit in library.json"; exit 1; }
+          || { echo "FAIL library: skill_check has changed since $pin, or this clone doesn't have that commit; commit skill_check, then put that commit in library.json"; exit 1; }
 
   unit:
-    desc: "The unit tests of skill_check, the tools, then each skill: the cases of its check, tests/check_<output>.json, or tests/test_*.py; a check script with neither fails"
+    desc: "Run the unit tests of skill_check, then the tools, then each skill (its check's cases in tests/check_<output>.json, or tests/test_*.py); a check script with neither fails"
     cmds:
       - "{{.RUN}} python -m unittest discover -s skill_check/tests"
       - "{{.RUN}} python -m unittest discover -s tools/tests -t ."
@@ -58,7 +60,7 @@ tasks:
         done
 
   coverage:
-    desc: "Line and branch coverage of skill_check, the tools and the skills' scripts by their unit tests, at least COVERAGE_MIN percent"
+    desc: "Check that the unit tests cover at least COVERAGE_MIN percent of the lines and branches of skill_check, the tools and the skills' scripts"
     cmds:
       - |
         rm -f .coverage
@@ -80,7 +82,7 @@ tasks:
           python -m coverage report --show-missing --fail-under {{.COVERAGE_MIN}}
 
   e2e:
-    desc: "write-skill on each made-up case in its tests/e2e, all at once, with the real claude; each lands in a plugin of its own in .e2e/"
+    desc: "Run write-skill with the real claude on every made-up case in its tests/e2e, in parallel; each case gets its own plugin in .e2e/"
     cmds:
       - |
         ls skills/write-skill/tests/e2e | xargs -P 0 -I CASE sh -c '
@@ -94,7 +96,7 @@ tasks:
           exit $code'
 
   e2e-big:
-    desc: "write-skill on a made-up old skill as big as a real one, given no words, with the real claude; then what came of each rule planted in it"
+    desc: "Run write-skill with the real claude on a made-up old skill as big as a real one, with no owner's words; then report what happened to each rule planted in it"
     vars:
       CASE: skills/write-skill/tests/e2e-big/rewrite-big
       PLUGIN: .e2e/rewrite-big

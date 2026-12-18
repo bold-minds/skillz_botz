@@ -35,7 +35,7 @@
       "prints": "W1\nW1\n",
       "keeps": [{"id": "W1", "at": "2027-01-05T12:00:00-07:00", "where": "chat", "step": "start", "kind": "said", "about": "", "version": "", "words": "Soup"}]
     },
-    "each differs in one of the six": {
+    "each differs from the kept entry in one of the six fields": {
       "files": {"words.json": [{"id": "W1", "at": "", "where": "a", "step": "a", "kind": "said", "about": "a", "version": "a", "words": "a"}]},
       "entries": [
         {"where": "b", "step": "a", "kind": "said", "about": "a", "version": "a", "words": "a"},
@@ -167,14 +167,14 @@
       "since": {"menu/.draft": "b"},
       "changed": "menu/.draft"
     },
-    "a file that quotes a page": {
+    "a file that quotes a page's stamp": {
       "before": {"menu/how.md": "One\n<meta name=\"made-from\" content=\"3f9a\">"},
       "since": {"menu/how.md": "Two\n<meta name=\"made-from\" content=\"3f9a\">"},
       "changed": "menu/how.md"
     },
     "a template for a page": {"since": {"menu/page.html": "<!doctype html>\n<meta name=\"made-from\" content=\"{{ made_from }}\">"}, "changed": "menu/page.html"},
     "a file named as open questions are": {"since": {"menu/open-hours.json": {"mon": 9}}, "changed": "menu/open-hours.json"},
-    "a page of open questions' name": {"since": {"menu/open-menu.html": "\"questions\""}, "changed": "menu/open-menu.html"},
+    "a page named like open questions": {"since": {"menu/open-menu.html": "\"questions\""}, "changed": "menu/open-menu.html"},
     "another file named words.json": {"since": {"menu/words.json": []}, "changed": "menu/words.json"},
     "a file that isn't text": {"before": {"menu/a.png": "\udcff\udcff"}, "since": {"menu/a.png": "\udcff\udcfe"}, "changed": "menu/a.png"},
     "a file whose name isn't UTF-8": {"since": {"menu/\udcff": "a"}, "changed": "menu/\\udcff"}
@@ -212,20 +212,20 @@
     },
     "the entries aren't a list": {"files": {"a.json": {}}, "run": "add words.json a.json", "prints": "words: a.json: isn't a JSON list"},
     "the entries aren't there": {"files": {}, "run": "add words.json a.json", "prints": "words: a.json: No such file or directory"},
-    "the second entry lacks all but its words": {
+    "the second entry has only its words": {
       "files": {"a.json": [{"where": "", "step": "", "kind": "said", "about": "", "version": "", "words": "Soup"}, {"words": "Tea"}]},
       "run": "add words.json a.json",
-      "prints": "words: a.json: entry 2 must hold where, step, kind, about, version, words, each a text, and nothing else"
+      "prints": "words: a.json: entry 2 must have exactly these keys, each a string: where, step, kind, about, version, words"
     },
     "an entry isn't an object": {
       "files": {"a.json": ["Soup"]},
       "run": "add words.json a.json",
-      "prints": "words: a.json: entry 1 must hold where, step, kind, about, version, words, each a text, and nothing else"
+      "prints": "words: a.json: entry 1 must have exactly these keys, each a string: where, step, kind, about, version, words"
     },
     "an entry's words aren't text": {
       "files": {"a.json": [{"where": "", "step": "", "kind": "said", "about": "", "version": "", "words": 3}]},
       "run": "add words.json a.json",
-      "prints": "words: a.json: entry 1 must hold where, step, kind, about, version, words, each a text, and nothing else"
+      "prints": "words: a.json: entry 1 must have exactly these keys, each a string: where, step, kind, about, version, words"
     },
     "an approval is added": {
       "files": {"a.json": [{"where": "", "step": "", "kind": "approval", "about": "", "version": "", "words": "go"}]},
@@ -235,7 +235,7 @@
     "words.json lost an id": {
       "files": {"words.json": [{"at": "", "where": "", "step": "", "kind": "said", "about": "", "version": "", "words": "Soup"}], "a.json": []},
       "run": "add words.json a.json",
-      "prints": "words: words.json: entry 1 must hold id, at, where, step, kind, about, version, words, each a text, and nothing else"
+      "prints": "words: words.json: entry 1 must have exactly these keys, each a string: id, at, where, step, kind, about, version, words"
     },
     "notes since an entry that isn't there": {
       "files": {"words.json": []},

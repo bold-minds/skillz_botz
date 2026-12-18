@@ -4,19 +4,21 @@
 # requires-python = "==3.14.*"
 # dependencies = ["jinja2==3.1.6", "defusedxml==0.7.1"]
 # ///
-"""Turn a skill's JSON into a page the owner reads and comments on: one self-contained file, every page in one look.
+"""Turn a skill's JSON into one self-contained page the owner reads and comments on, in the look every page shares.
 
 Usage (the first line runs it through uv, which fetches the pinned Python and packages):
     make_page.py <page.html> <data.json> <out.html> [<name>=<file> ...]
 
-- `<page.html>` is a Jinja2 template that extends `skillz.html` and fills its blocks `title` and `body`, with the macros
-  of `parts.html`. Both are in page/ beside this script, and so is `questions.html`, the page of questions and picks,
-  which is found by its name alone.
-- The top-level keys of `<data.json>` are the template's variables. Each `<name>=<file>` adds one more: the parsed JSON
-  of a `.json` file, the text of any other. `<name>[]=<file>`, given once or more, adds one list, in the order given.
+- `<page.html>` is a Jinja2 template that extends `skillz.html` and fills its `title` and `body` blocks, using the
+  macros in `parts.html`. Both are in page/ next to this script, and so is `questions.html`, the page of questions and
+  picks, which can be given by its name alone.
+- The top-level keys of `<data.json>` become the template's variables. Each `<name>=<file>` adds one more: the parsed
+  JSON of a `.json` file, or the text of any other file. `<name>[]=<file>`, given one or more times, adds one list, in
+  the order given.
 
-The page names the sha256 of all that data in `<meta name="made-from">`, so it changes when the data does, and not when
-the template does. Prints `Page: <out.html>` and exits 0; else prints one line saying what is wrong, and exits 1.
+The page records the sha256 of all that data in `<meta name="made-from">`, so the stamp changes when the data does, and
+not when the template does. It prints `Page: <out.html>` and exits 0; otherwise it prints one line saying what is wrong,
+and exits 1.
 """
 
 import argparse
@@ -36,20 +38,21 @@ if TYPE_CHECKING:
     from xml.etree.ElementTree import Element
 
 PAGE = Path(__file__).resolve().parent / "page"
-# all a drawing may hold: none of these runs, or styles the page around it
+# every element a drawing may contain: none of these runs code or styles the page around it
 SHAPES = ("rect", "circle", "ellipse", "line", "polyline", "polygon", "path", "text", "tspan")
 DRAWN = (*SHAPES, "svg", "g", "defs", "marker", "use", "title", "desc")
-# what an attribute may not be: a script, or a look of its own over the page's; HTML reads capitals as small letters
+# attributes a drawing may not have: a script, or its own styling over the page's; HTML treats capitals as lowercase
 NOT_ITS_OWN = re.compile(r"on|(style|class)$", re.IGNORECASE)
-# what reaches outside: an address, an image, a url() that isn't a place in the drawing, or a backslash that hides one
+# anything that reaches outside: an address, an image, a url() that doesn't point inside the drawing, or a backslash
+# that hides one
 OUTSIDE = re.compile(r"//|\\|image[-\w]*\(|url\(\s*+['\"]?+(?!#)", re.IGNORECASE)
 
 
-def read(path: Path) -> Any:  # ruff: ignore[any-type]: whatever JSON the file holds
-    """Read a file: what the JSON holds in a .json file, the text of any other.
+def read(path: Path) -> Any:  # ruff: ignore[any-type]: whatever JSON the file contains
+    """Read a file: the parsed JSON of a .json file, or the text of any other.
 
     Raises:
-        ValueError: It can't be read as that; names the file, and the line in it when it isn't JSON.
+        ValueError: The file can't be read that way; the message names the file, and the line when it isn't JSON.
 
     """
     try:
@@ -64,8 +67,8 @@ def gather(data: Path, pairs: list[str]) -> dict[str, Any]:
     """Read a template's variables: the data's top-level keys, then each `<name>=<file>` and `<name>[]=<file>`.
 
     Raises:
-        TypeError: The data has no keys.
-        ValueError: A file can't be read, or a pair names none.
+        TypeError: The data isn't a JSON object.
+        ValueError: A file can't be read, or a pair has no file.
 
     """
     values = read(data)
@@ -87,7 +90,7 @@ def gather(data: Path, pairs: list[str]) -> dict[str, Any]:
 
 
 def refused(element: Element) -> list[str]:
-    """Name what an SVG's element holds that a page mustn't: what isn't DRAWN, what is NOT_ITS_OWN, a link OUTSIDE."""
+    """List what an SVG element has that a page mustn't: a tag not in DRAWN, a NOT_ITS_OWN attribute, a link OUTSIDE."""
     found = [] if element.tag in DRAWN else [f"<{element.tag}>, which isn't one of {', '.join(DRAWN)}"]
     for name, value in element.items():
         if NOT_ITS_OWN.match(name):
@@ -98,11 +101,11 @@ def refused(element: Element) -> list[str]:
 
 
 def paint(svg: str, groups: dict[str, list[str]], caption: str) -> Markup:
-    """Let an SVG through as markup, each part that a group names in the class of the group's place: c1 for the first.
+    """Let an SVG through as markup, giving each part a group lists the class for its group's place: c1 for the first.
 
     Raises:
-        ValueError: It can't be read, holds what a page mustn't, or lacks a part that a group names; names the drawing
-            by its caption.
+        ValueError: The SVG can't be read, contains something a page must not have, or lacks a part that a group lists;
+            the message names the drawing by its caption.
 
     """
     try:
@@ -110,17 +113,17 @@ def paint(svg: str, groups: dict[str, list[str]], caption: str) -> Markup:
     except (ElementTree.ParseError, DefusedXmlException) as error:
         message = f"the drawing {caption!r} isn't an SVG that can be read: {error}"
         raise ValueError(message) from error
-    for element in root.iter():  # in a page an SVG's names have no namespace
+    for element in root.iter():  # inside an HTML page, an SVG's tag and attribute names have no namespace
         element.tag = element.tag.rpartition("}")[2]
         element.attrib = {name.rpartition("}")[2]: value for name, value in element.items()}
-    problems = [f"holds {what}" for element in root.iter() for what in refused(element)]
+    problems = [f"contains {what}" for element in root.iter() for what in refused(element)]
     parts = {part.get("data-part"): part for part in root.iter("g")}
     for place, (group, names) in enumerate(groups.items(), 1):
         for name in names:
             if name in parts:
                 parts[name].set("class", f"c{place}")
             else:
-                problems.append(f"has no part {name!r}, which {group!r} names")
+                problems.append(f"has no part {name!r}, which {group!r} lists")
     if problems:
         message = f"the drawing {caption!r} {problems[0]}"
         raise ValueError(message)
@@ -129,14 +132,14 @@ def paint(svg: str, groups: dict[str, list[str]], caption: str) -> Markup:
 
 
 def render(page: Path, values: dict[str, Any]) -> str:
-    """Fill a template with its variables and the stamp of what they hold.
+    """Fill in a template with its variables and a stamp of their contents.
 
     Raises:
-        ValueError: The template can't be read or filled; names its line.
+        ValueError: The template can't be read or filled; the message gives the line.
 
     """
     env = jinja2.Environment(
-        loader=jinja2.FileSystemLoader([PAGE, page.parent]),  # a made questions.html is never taken for the template
+        loader=jinja2.FileSystemLoader([PAGE, page.parent]),  # a built questions.html is never taken for the template
         autoescape=True,
         undefined=jinja2.StrictUndefined,
         trim_blocks=True,
@@ -146,7 +149,7 @@ def render(page: Path, values: dict[str, Any]) -> str:
     try:
         return env.get_template(page.name).render(values | {"made_from": stamp})
     except Exception as error:  # a template's own expressions can raise anything
-        # Jinja2 puts the templates' own lines in the traceback: the page's last one is where it went wrong
+        # Jinja2 puts the templates' own lines in the traceback, and the last one from the page is where it went wrong
         frames = traceback.extract_tb(error.__traceback__)
         lines = [f", line {frame.lineno}" for frame in frames if Path(frame.filename).name == page.name]
         message = f"{page}: {error}{lines[-1] if lines else ''}"
@@ -154,7 +157,7 @@ def render(page: Path, values: dict[str, Any]) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Make the page named on the command line; prints `Page: <out.html>`, or the line that says what is wrong."""
+    """Make the page given on the command line; print `Page: <out.html>`, or a line saying what is wrong."""
     parser = argparse.ArgumentParser(prog="make-page", description="Turn a skill's JSON into a page the owner reads.")
     parser.add_argument("page", type=Path, help="the template, which extends skillz.html; or questions.html")
     parser.add_argument("data", type=Path, help="the JSON whose top-level keys are the template's variables")

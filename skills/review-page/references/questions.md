@@ -1,12 +1,12 @@
-# Questions: the owner answers on their form
+# Questions: the owner answers them on a form
 
-- Make `pages/` beside `words.json`, run `make-page questions.html <questions> <that folder>/<step>-questions.html` from where you are, and publish that page with the page store, the `db` capability, so the owner's answers save.
-- When the owner says they are done, read the answers saved at `answers/<made-from>`, under the stamp of the form shown last: `{"Q1": {"agree": false, "notes": "<notes>"}}`.
-- Keep each as an `answer`: `words` is `Agree` or `Disagree`, then `: ` and the owner's notes when there are any, and `about` is the question, then ` Pick: ` and its pick.
-- Keep an answer the owner gives here as one too: `Agree`, or `Disagree: ` and their words.
-- `Q<n>` in what the owner says here means that question of the form, unless you have just asked what they meant.
-- Keep notes with no button pressed as a `comment` with that `about`, and leave the question open.
-- An answer isn't clear when the owner disagrees without a note and the pick wasn't a yes or no: ask them here what they want instead.
-- Reply with one `Q<n>:` line for each question with an answer: its last answer in `words.json`, on one line, then `: ` and what the owner said when you had to ask.
-- Never start a question `Q<n>: Agree` or `Q<n>: Disagree`: such a line is an answer.
-- Name in `Open:` every question of the form with no answer yet, also one left open before.
+- Create a `pages/` folder next to `words.json`. From your current folder, run `make-page questions.html <questions> <that folder>/<step>-questions.html`, and publish that page with the page store (the `db` capability) so the owner's answers are saved.
+- When the owner says they're done, read the answers saved at `answers/<made-from>`, where `<made-from>` is the stamp of the form they were shown last. They look like this: `{"Q1": {"agree": false, "notes": "<notes>"}}`.
+- Record each one as an `answer`. Its `words` is `Agree` or `Disagree`, followed by `: ` and the owner's notes if there are any. Its `about` is the question, followed by ` Pick: ` and its suggested answer.
+- If the owner answers a question here in the session instead, record that as an `answer` too: `Agree`, or `Disagree: ` followed by their words.
+- When the owner mentions `Q<n>` here, they mean that question on the form, unless you have just asked them what they meant.
+- If the owner wrote notes but pressed neither button, record the notes as a `comment` with the same `about`, and leave the question open.
+- An answer is unclear when the owner disagrees without a note and the suggested answer wasn't a yes or no. In that case, ask them here what they want instead.
+- Reply with one `Q<n>:` line for each answered question. It gives that question's latest answer in `words.json` on one line, followed by `: ` and what the owner said if you had to ask them.
+- Don't start a question with `Q<n>: Agree` or `Q<n>: Disagree`, because a line like that is an answer.
+- List in `Open:` every question on the form that has no answer yet, including any left open from before.

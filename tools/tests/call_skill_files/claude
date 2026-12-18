@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # Copyright 2026 Bold Minds
-"""A stand-in claude: logs the session it resumes, or `new`, and its prompt, then says it is done on the model given.
+"""A stand-in claude: logs the session it resumes (or `new`) and its prompt, then reports success on the model given.
 
-It stops when background commands are on.
+It exits with an error when background commands are turned on.
 """
 
 import json

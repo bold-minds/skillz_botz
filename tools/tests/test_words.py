@@ -1,7 +1,8 @@
 # Copyright 2026 Bold Minds
-"""Unit tests for tools/words.py: each case of words_cases.json in a fresh folder, with a menu in it.
+"""Unit tests for tools/words.py: each case in words_cases.json runs in a fresh folder that contains a menu.
 
-What a file holds, or what is printed, is a text as it is there; anything else there is written as `words` writes JSON.
+A file's contents, or what is printed, is given as text exactly as it is; any other value is written as JSON, the way
+`words` writes it.
 """
 
 import errno
@@ -22,12 +23,12 @@ from tools.tests.case_folder import put, text, there
 
 CASES = json.loads(Path(__file__).with_name("words_cases.json").read_text(encoding="utf-8"))
 MENU, VERSION = CASES["menu"], CASES["version"]
-NOON = datetime.fromisoformat("2027-01-05T12:00:00.000005-07:00")  # when every command here runs
+NOON = datetime.fromisoformat("2027-01-05T12:00:00.000005-07:00")  # the time every command here runs at
 APPROVE = "approve words.json --step write-menu --where chat --words go.txt --shown"
 
 
 def run(root: Path, command: str, within: str = ".") -> tuple[int, str]:
-    """Run main() in the folder, or one inside it, at noon; gives the exit code, and what it printed, less the root."""
+    """Run main() at noon in the folder, or one inside it; return the exit code and what it printed, minus the root."""
     with mock.patch.object(words, "datetime") as now:
         now.now.return_value.astimezone.return_value = NOON
         code, printed = case_folder.run(words.main, root.resolve(), command, within)
@@ -35,20 +36,20 @@ def run(root: Path, command: str, within: str = ".") -> tuple[int, str]:
 
 
 class TestMain(unittest.TestCase):
-    """main() prints what the command gives and keeps it, or prints one line that says why not and changes no file."""
+    """main() prints the command's result and saves it, or prints one line saying why not and changes no file."""
 
     def setUp(self) -> None:
         """Make the first folder, for a test with one case."""
         self.fresh()
 
     def fresh(self, *files: dict[str, Any]) -> None:
-        """Make a fresh folder that holds the menu and these files."""
+        """Make a fresh folder that contains the menu and these files."""
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         for each in (MENU, *files):
             put(self.root, each)
 
     def approve_then(self, case: dict[str, Any]) -> None:
-        """Approve the paths by the command itself, then do what happened since."""
+        """Approve the paths with the command itself, then make the changes the case says happened since."""
         self.fresh(case.get("before", {}), {"go.txt": "go"})
         paths = case.get("approved", "menu")
         _, shown = run(self.root, f"version words.json {paths}")
@@ -58,7 +59,7 @@ class TestMain(unittest.TestCase):
             (self.root / name).unlink()
 
     def test_main_succeeds_with_add(self) -> None:
-        """Each entry is kept once, exactly as given, and its id is printed."""
+        """Each entry is saved once, exactly as given, and its id is printed."""
         for name, case in CASES["add"].items():
             with self.subTest(name):
                 # Arrange
@@ -72,18 +73,18 @@ class TestMain(unittest.TestCase):
                 self.assertEqual((result, there(self.root)), ((0, case["prints"]), after))
 
     def test_main_succeeds_with_add_while_another_writes(self) -> None:
-        """A command waits for the one before it, so what both add is kept."""
+        """A command waits for the one before it, so what both of them add is saved."""
         # Arrange
         case = CASES["add"]["a person took W1 out"]
         put(self.root, {"a.json": case["entries"]})
         results = []
         second = threading.Thread(target=lambda: results.append(run(self.root, "add words.json a.json")))
         first = os.open(self.root, os.O_RDONLY)
-        fcntl.flock(first, fcntl.LOCK_SH)  # only a command that lets no other in waits for this
+        fcntl.flock(first, fcntl.LOCK_SH)  # only a command that needs an exclusive lock waits for this
 
         # Act
         second.start()
-        second.join(0.1)  # time enough to go wrong, if it didn't wait
+        second.join(0.1)  # enough time for it to go wrong if it didn't wait
         put(self.root, case["files"])
         os.close(first)
         second.join()
@@ -92,7 +93,7 @@ class TestMain(unittest.TestCase):
         self.assertEqual((results, there(self.root)["words.json"]), ([(0, case["prints"])], text(case["keeps"])))
 
     def test_main_succeeds_with_version(self) -> None:
-        """The version is the same however the paths are written."""
+        """The version is the same no matter how the paths are written."""
         (self.root / "here").symlink_to(".")
         for name, case in CASES["written"].items():
             with self.subTest(name):
@@ -103,7 +104,7 @@ class TestMain(unittest.TestCase):
                 self.assertEqual((result, there(self.root)), ((0, f"{VERSION}\n"), MENU))
 
     def test_main_succeeds_with_approve(self) -> None:
-        """The approval is kept with its exact words and each file's hash."""
+        """The approval is saved with its exact words and each file's hash."""
         # Arrange
         kept = CASES["add"]["its words come back exactly"]["keeps"]
         files = {"go.txt": kept[0]["words"], "words.json": kept}
@@ -133,7 +134,7 @@ class TestMain(unittest.TestCase):
                 self.assertEqual(result, (0, "Approved: W1\n"))
 
     def test_main_succeeds_with_notes(self) -> None:
-        """The notes are the entries as they were kept."""
+        """The notes are the entries exactly as they were saved."""
         files = {"words.json": text(CASES["notes"]["words.json"])}
         put(self.root, files)
         for name, case in CASES["notes"]["cases"].items():
@@ -145,7 +146,7 @@ class TestMain(unittest.TestCase):
                 self.assertEqual((result, there(self.root)), ((0, text(case["prints"])), MENU | files))
 
     def test_main_fails(self) -> None:
-        """One line says what is wrong, and every file is as it was."""
+        """One line says what is wrong, and every file is left unchanged."""
         for name, case in CASES["refused"].items():
             with self.subTest(name):
                 # Arrange
@@ -159,7 +160,7 @@ class TestMain(unittest.TestCase):
                 self.assertEqual((result, there(self.root)), ((1, f"{case['prints']}\n"), before))
 
     def test_main_fails_with_approved(self) -> None:
-        """An approval lapses once anything it covers has changed, and the line names what."""
+        """An approval lapses once anything it covers has changed, and the line says what changed."""
         for name, case in CASES["lapses"].items():
             with self.subTest(name):
                 # Arrange
@@ -172,7 +173,7 @@ class TestMain(unittest.TestCase):
                 self.assertEqual(result, (1, f"Not approved: changed since W1: {case['changed']}\n"))
 
     def test_main_fails_with_approved_through_links(self) -> None:
-        """What a link in the folder leads to is covered, a file or a folder, but not the folder it is itself in."""
+        """A link in the folder covers what it points to, a file or a folder, but not the folder the link is in."""
         # Arrange
         put(self.root, {"kitchen/tea.txt": "Hot", "go.txt": "go"})
         links = {"menu/all": "../kitchen", "menu/tea": "../kitchen/tea.txt", "menu/up": "..", "kitchen/again": "."}
@@ -189,7 +190,7 @@ class TestMain(unittest.TestCase):
         self.assertEqual(result, (1, "Not approved: changed since W1: menu/all/tea.txt, menu/tea\n"))
 
     def test_main_fails_with_a_full_disk(self) -> None:
-        """words.json is as it was when the new one can't take its place."""
+        """words.json is left unchanged when the new one can't replace it."""
         # Arrange
         case = CASES["add"]["a person took W1 out"]
         put(self.root, case["files"] | {"a.json": case["entries"]})

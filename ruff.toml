@@ -1,9 +1,10 @@
-# The Python lint and format, run by `task lint`. Every rule is on, preview rules included; a rule is off only when it
-# clashes with another rule or with the chosen test framework, or costs more than it gives, with the reason beside it. The version is pinned because
-# it decides which rules exist; the Taskfile's RUFF_VERSION matches.
+# Python lint and format settings, used by `task lint`. Every rule is on, including preview rules. A rule is turned off
+# only when it clashes with another rule or with the test framework we use, or costs more than it's worth, and the
+# reason is written next to it. The version is pinned because it decides which rules exist; the Taskfile's RUFF_VERSION
+# matches it.
 required-version = "==0.17.7"
-target-version = "py314" # the Taskfile's PYTHON
-line-length = 120        # the same width as the Go standard's lll
+target-version = "py314" # matches the Taskfile's PYTHON
+line-length = 120        # the same width as lll in the Go standard
 preview = true
 
 [lint]
@@ -11,24 +12,24 @@ select = ["ALL"]
 ignore = [
   # clashes with ruff format, which decides trailing commas
   "missing-trailing-comma",
-  # clashes with blank-line-before-class-docstring; one of the two must go
+  # clashes with blank-line-before-class-docstring, so one of the two has to go
   "incorrect-blank-line-before-class-docstring",
-  # clashes with multiline-docstring-summary-on-separate-line (summary on the first line); one of the two must go
+  # clashes with multiline-docstring-summary-on-separate-line (summary on the first line), so one of the two has to go
   "multiline-docstring-summary-on-first-line",
-  # tests use the standard library's unittest, whose assert methods give the failure messages
+  # the tests use the standard library's unittest, whose assert methods write the failure messages
   "pytest-unittest-assertion",
   "pytest-unittest-raises-assertion",
-  # asks every function for a `Returns:` section, which made a docstring longer than the short function under it; a
-  # docstring's own sentence says what comes back
+  # it asks every function for a `Returns:` section, which made docstrings longer than the short functions they
+  # describe; the docstring's own sentence already says what the function returns
   "missing-docstring-returns-section",
 ]
 
 [lint.per-file-ignores]
-# a skill's scripts, and unittest its tests, are found by their folder, so they need no __init__.py
+# a skill's scripts are found by their folder, and so are its tests by unittest, so they don't need an __init__.py
 "skills/*/{scripts,tests}/*.py" = ["implicit-namespace-package"]
 
 [lint.isort]
-known-third-party = ["skill_check"] # to a skill it is a package from elsewhere, though its source is in this repo
+known-third-party = ["skill_check"] # a skill treats it as an outside package, even though its source is in this repo
 
 [lint.flake8-copyright]
-author = "Bold Minds" # the LICENSE's holder; every file starts with its copyright line
+author = "Bold Minds" # the LICENSE's copyright holder; every file starts with its copyright line

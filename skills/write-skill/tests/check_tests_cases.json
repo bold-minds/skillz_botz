@@ -5,14 +5,14 @@
   },
 
   "passes": {
-    "its tests pass, beside an old check script that is kept and has none": {
+    "its tests pass, next to a kept old check script that has no tests": {
       "scripts/check_old.py": "print('OK')\n",
       "tests/check_word.json": {
         "succeeds": {"the word": {"reply": "good"}},
         "fails": {"another word": {"reply": "bad", "breaks": [["B1", "reply"]]}}
       }
     },
-    "a script that only names skill_check, as in a skill that only starts a workflow, needs no tests": {
+    "a script that only mentions skill_check, as in a skill that only starts a workflow, needs no tests": {
       "scripts/check_word.py": "WANTED = \"sys.exit(skill_check.main(__file__, broken))\"\n"
     }
   },
@@ -25,7 +25,7 @@
   },
 
   "fails": {
-    "a case isn't what the check finds, alone and as the hook": {
+    "a case expects something other than what the check finds, run alone and as the hook": {
       "files": {
         "tests/check_word.json": {
           "succeeds": {"the word": {"reply": "good"}},

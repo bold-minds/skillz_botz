@@ -7,20 +7,21 @@
 """Check write-skill's rulings and, with --written, the skill written from them.
 
 Usage (the first line runs it through uv, which fetches the pinned Python and packages):
-    check_sort.py <sources>                    every row has a ruling, and the settings are there
-    check_sort.py <sources> --written <out>    that, and the written skill holds what the rulings point at:
-                                               a teach row's line in the file its ruling names, else SKILL.md,
-                                               a check row's rule in rules.json, each reference named in SKILL.md,
-                                               each old file that is kept, nothing for a dropped row, and
+    check_sort.py <sources>                    checks that every row has a ruling and that the settings are there
+    check_sort.py <sources> --written <out>    checks that too, and that the written skill contains what the rulings
+                                               point to: a teach row's line in the file its ruling names, or else in
+                                               SKILL.md, a check row's rule in rules.json, each reference named in
+                                               SKILL.md, each old file that is kept, nothing for a dropped row, and
                                                SKILL.md's frontmatter, hook, title and sections
 
-<sources>/sentences.json holds the rows, as list_rules.py listed them, and <sources>/rulings.json a ruling for
-each row's id and, under `settings`, the skill's model and effort; <out> is the skill's folder, in its plugin. Prints
-a line per broken rule, `<rule> <where>: <what the rule says>. Fix: <its fix>`, both from rules.json. With none
-broken, writes every dropped row to <sources>/dropped.md, with its question, under the reason it was dropped for, and
-each part of an old script that holds no rule, with why; and prints `Dropped: <n> of <m>, in <the file>`, then each
-other ruling's question as `Q<n>: <question>`, the settings' last. Then prints `FAILS: <n>`, unless a file can't be
-read. Exits 0 at `FAILS: 0`, else 1.
+<sources>/sentences.json lists the rows, as list_rules.py wrote them, and <sources>/rulings.json has a ruling for each
+row's id, plus the skill's model and effort under `settings`. <out> is the skill's folder inside its plugin. Prints a
+line for each broken rule, `<rule> <where>: <what the rule says>. Fix: <its fix>`, with the wording and the fix taken
+from rules.json. When nothing is broken, it writes every dropped row to <sources>/dropped.md with its question, under
+the reason it was dropped, along with each part of an old script that has no rule and why. It then prints
+`Dropped: <n> of <m>, in <the file>`, followed by every other ruling's question as `Q<n>: <question>`, with the
+settings' question last. Finally it prints `FAILS: <n>`, unless a file can't be read. Exits 0 when it prints
+`FAILS: 0`, and 1 otherwise.
 """
 
 import argparse
@@ -39,22 +40,22 @@ from rulings import places, still_said
 
 KEPT = ("teach", "check")
 GOES_TO = (*KEPT, "drop")
-# the reasons that drop only an old skill's row, as work-compare.md and work-sort.md word them
+# the drop reasons that apply only to an old skill's rows, worded as in work-compare.md and work-sort.md
 OLD_ONLY = ("another old rule says otherwise", "about the steps Claude took")
-QUESTION = re.compile(r".+ Pick: \S.*")  # as tools/call_skill.py reads a question; one line, `.` stops at its end
+QUESTION = re.compile(r".+ Pick: \S.*")  # how tools/call_skill.py reads a question: one line, as `.` stops at its end
 MARKDOWN = MarkdownIt("commonmark")
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---(?:\n|\Z)", re.DOTALL)
-TOP = ("h1", "h2")  # the headings that shape a SKILL.md: its title and its sections
-# a SKILL.md's headings, with a Think section and without: its title, then its sections
+TOP = ("h1", "h2")  # the heading levels that make up a SKILL.md's outline: its title and its sections
+# the headings a SKILL.md can have, with and without a Think section: its title, then its sections
 SHAPES = (["#", "## In", "## Out", "## Think", "## Act"], ["#", "## In", "## Out", "## Act"])
-INPUTS = ["Input", "What it must hold"]  # the heads of the table under `## In`
+INPUTS = ["Input", "What it must hold"]  # the column headers of the table under `## In`
 STEP = re.compile(r"\d+\. ")
-# the library every skill's check runs on, at its pinned version, as a check's header names it
+# the library every skill's check is built on, at its pinned version, as a check's header lists it
 LIBRARY = json.loads((Path(__file__).resolve().parents[1] / "library.json").read_text(encoding="utf-8"))["skill_check"]
 
 
 def lines_of(path: Path) -> set[str] | None:
-    """Read a written file's lines that hold something, the space around each taken off; None when it can't be read."""
+    """Read a written file's non-blank lines, without the space around them; return None when it can't be read."""
     try:
         return {line.strip() for line in path.read_text(encoding="utf-8").splitlines()} - {""}
     except OSError, ValueError:
@@ -62,7 +63,7 @@ def lines_of(path: Path) -> set[str] | None:
 
 
 def split(text: str) -> tuple[dict[str, Any], str]:
-    """Split a SKILL.md into its frontmatter's fields, none when it isn't YAML, and what follows it."""
+    """Split a SKILL.md into its frontmatter fields, which are empty when it isn't YAML, and the text after them."""
     front = FRONTMATTER.match(text)
     try:
         fields = yaml.safe_load(front[1]) if front else {}
@@ -72,14 +73,14 @@ def split(text: str) -> tuple[dict[str, Any], str]:
 
 
 def sections(body: str) -> tuple[list[str], dict[str, list[str]]]:
-    """Give a SKILL.md's title and section headings in order, the title as `#`, and the lines under each."""
+    """Return a SKILL.md's title and section headings in order, with the title as `#`, and the lines under each one."""
     lines = body.splitlines()
     heads = [head for head in MARKDOWN.parse("\n".join(lines)) if head.type == "heading_open" and head.tag in TOP]
     marks = ["#" if head.tag == "h1" else lines[head.map[0]].strip() for head in heads]
     ends = [*(head.map[0] for head in heads[1:]), len(lines)]
     return (
         marks,
-        {  # only the lines that hold something
+        {  # only the non-blank lines
             mark: [line.rstrip() for line in lines[head.map[1] : end] if line.strip()]
             for mark, head, end in zip(marks, heads, ends, strict=True)
         },
@@ -87,7 +88,7 @@ def sections(body: str) -> tuple[list[str], dict[str, list[str]]]:
 
 
 def starts(out: Path, fields: dict[str, Any]) -> bool:
-    """Tell whether a skill only starts a workflow: its `metadata` names the file it `starts`, there in its plugin."""
+    """Return whether a skill only starts a workflow: its `metadata` has `starts`, naming a file in its plugin."""
     metadata = fields.get("metadata")
     workflow = metadata.get("starts") if isinstance(metadata, dict) else None
     return bool(workflow) and (out.parents[1] / str(workflow)).is_file()
@@ -96,11 +97,12 @@ def starts(out: Path, fields: dict[str, Any]) -> bool:
 def misfit(
     out: Path, fields: dict[str, Any], act: list[str], settings: dict[str, Any], kept: set[str]
 ) -> dict[str, bool]:
-    """Hold what lets a skill be started by name and verify itself: its inputs, model, effort, check and hook.
+    """Check what lets a skill be started by name and verify its own work: its inputs, model, effort, check and hook.
 
-    A skill that only starts a workflow is held to none of it. A skill without its one check, beside any old one among
-    the files it `kept`, isn't also told what is wrong with the check, its hook and its last step. One that runs apart
-    has no hook, since Claude Code runs none for it, and its caller waits for it.
+    A skill that only starts a workflow is exempt from all of this. When a skill doesn't have exactly one check, not
+    counting an old one among the files it `kept`, it isn't also told what is wrong with the check, its hook and its
+    last step. A skill that runs in its own context (`context: fork`) has no hook, since Claude Code doesn't run one
+    for it, and its caller waits for it to finish.
     """
     if starts(out, fields):
         return {}
@@ -124,7 +126,7 @@ def misfit(
 
 
 def misshapen(out: Path, settings: dict[str, Any], kept: set[str]) -> list[str]:
-    """Hold a SKILL.md that can be read to the shape every skill has, a line per rule it breaks."""
+    """Check a readable SKILL.md against the layout every skill has; return a line for each rule it breaks."""
     fields, body = split((out / "SKILL.md").read_text(encoding="utf-8"))
     if not fields:
         return [fail("W7", out / "SKILL.md")]  # every other rule on the frontmatter would break too
@@ -147,7 +149,7 @@ def misshapen(out: Path, settings: dict[str, Any], kept: set[str]) -> list[str]:
 
 
 def unsorted(row: dict[str, Any], ruling: dict[str, Any]) -> str:
-    """Find the sorting rule a row's ruling breaks: its id, or nothing when the ruling breaks none."""
+    """Find the sorting rule a row's ruling breaks; return its id, or an empty string when it breaks none."""
     if ruling.get("goes_to") not in GOES_TO:
         return "S2"
     if row.get("reads") == "steps" and ruling["goes_to"] != "drop":
@@ -160,10 +162,10 @@ def unsorted(row: dict[str, Any], ruling: dict[str, Any]) -> str:
 
 
 def paired(ruled: list[tuple[dict[str, str], dict[str, Any]]]) -> tuple[list[str], list[str]]:
-    """Hold each ruling that says its row is the `same_as` another to that one, both in the rulings and in the skill.
+    """Check each ruling that marks its row `same_as` another row against that row, in the rulings and in the skill.
 
-    Gives a line per row that names none it can share with, then per row said in another place than the one it names.
-    A row the skill says and one its check holds are never in one place.
+    Returns a line for each row whose `same_as` names no row it can share a place with, then a line for each row said
+    in a different place from the row it names. A taught row and a checked row never share a place.
     """
     kept = {row["id"]: ruling for row, ruling in ruled if ruling.get("goes_to") in KEPT}
     loose, apart = [], []
@@ -177,13 +179,13 @@ def paired(ruled: list[tuple[dict[str, str], dict[str, Any]]]) -> tuple[list[str
 
 
 def place(ruling: dict[str, Any]) -> set[tuple[str, str]]:
-    """Give where the skill says a kept row: its file and the line there, or its rule when it is checked."""
+    """Return where the skill says a kept row: its file and the line in it, or its rule when the row is checked."""
     names = ("rule",) if ruling["goes_to"] == "check" else ("file", "line")
     return places({name: ruling[name] for name in names if name in ruling})
 
 
 def asks(ruling: dict[str, Any], *, needed: bool = False) -> bool:
-    """Tell whether a ruling's question is one line that ends in a pick; with none, whether it needs none."""
+    """Return whether a ruling's question is one line ending in a pick or, with no question, whether it needs none."""
     question = ruling.get("question")
     return (
         isinstance(question, str) and QUESTION.fullmatch(question) is not None if "question" in ruling else not needed
@@ -191,12 +193,12 @@ def asks(ruling: dict[str, Any], *, needed: bool = False) -> bool:
 
 
 def named(row: dict[str, str]) -> str:
-    """Name a row in a line: its id and its text."""
+    """Describe a row in one line: its id and its text."""
     return f"{row['id']} {json.dumps(row['text'], ensure_ascii=False)}"
 
 
 def rules_of(out: Path) -> dict[str, str]:
-    """Read the written skill's rules, each one's wording by its id; none when rules.json can't be read."""
+    """Read the written skill's rules, each one's wording by its id; return none when rules.json can't be read."""
     rules = load(out / "rules.json")
     listed = rules if isinstance(rules, list) else []
     return {rule.get("id"): rule.get("rule") for rule in listed if isinstance(rule, dict)}
@@ -205,11 +207,11 @@ def rules_of(out: Path) -> dict[str, str]:
 def unwritten(
     sources: Path, out: Path, ruled: list[tuple[dict[str, str], dict[str, Any]]], settings: dict[str, Any]
 ) -> list[str]:
-    """Hold the written skill, its SKILL.md there, to the rulings, each paired with its row.
+    """Check the written skill, which has a SKILL.md, against the rulings, each paired with its row.
 
-    Gives a line per teach row whose file doesn't hold its line, per check row whose rule rules.json doesn't hold, per
-    old file kept but not there as it was, or dropped but still there, per dropped row still written, per reference file
-    SKILL.md doesn't name, and for SKILL.md's shape.
+    Returns a line for each teach row whose file doesn't contain its line, each check row whose rule isn't in
+    rules.json, each old file that was kept but isn't there unchanged or was dropped but is still there, each dropped
+    row that is still written, each reference file SKILL.md doesn't mention, and each problem with SKILL.md's layout.
     """
     skill_md, rules = (out / "SKILL.md").read_text(encoding="utf-8"), rules_of(out)
     said = still_said(out, {row["id"]: ruling for row, ruling in ruled})
@@ -235,16 +237,17 @@ def unwritten(
 def tell(
     sources: Path, ruled: list[tuple[dict[str, str], dict[str, Any]]], settings: dict[str, Any], rules: dict[str, str]
 ) -> list[str]:
-    """Write the dropped rows to dropped.md; gives the line that counts them, then the other rulings' questions.
+    """Write the dropped rows to dropped.md; return the line that counts them, then the other rulings' questions.
 
-    A dropped heading may have no reason and no question. Then come the kept rows that are said where another is, each
-    with that one and the line that says it or, of the written skill's `rules`, the wording of the one that holds it;
-    and last the old scripts' parts with no row.
+    A dropped heading may have no reason and no question. After the dropped rows come the kept rows that are said in
+    the same place as another row, each with that row and either the line that says it or the wording of the rule in
+    the written skill's `rules` that holds it. Last come the parts of the old scripts that have no rule, and so no
+    row.
     """
     path, names = sources / "dropped.md", {row["id"]: named(row) for row, _ in ruled}
     dropped = [(row, ruling) for row, ruling in ruled if ruling["goes_to"] == "drop"]
     kept = [(row, ruling) for row, ruling in ruled if ruling["goes_to"] != "drop"]
-    # each line's heading, its words, and what follows them, if anything
+    # for each line: its heading, its words, and what follows them, if anything
     noted = [
         (str(ruling.get("reason", "a heading")), f"{named(row)}, in {row['source']}", ruling.get("question"))
         for row, ruling in dropped
@@ -266,10 +269,10 @@ def tell(
 
 
 def check(sources: Path, out: Path | None) -> tuple[list[str], int | None]:
-    """Hold the rulings to the rows and, given the skill's folder, the written skill to the rulings.
+    """Check the rulings against the rows and, when given the skill's folder, the written skill against the rulings.
 
-    Gives a line per broken rule, or, with none broken, what the rulings have to tell; and how many are broken, None
-    when a file can't be read.
+    Returns a line for each broken rule or, when none is broken, what the rulings report, along with how many rules are
+    broken, or None when a file can't be read.
     """
     rows, rulings = load(sources / "sentences.json"), load(sources / "rulings.json")
     for found, kind, name in ((rows, list, "sentences.json"), (rulings, dict, "rulings.json")):
@@ -288,9 +291,9 @@ def check(sources: Path, out: Path | None) -> tuple[list[str], int | None]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Check the folders named on the command line and print the lines; 0 when no rule is broken, else 1."""
+    """Check the folders given on the command line and print the result; return 0 when no rule is broken, else 1."""
     parser = argparse.ArgumentParser(description="Check write-skill's rulings, and the skill written from them.")
-    parser.add_argument("sources", type=Path, help="the folder holding sentences.json and rulings.json")
+    parser.add_argument("sources", type=Path, help="the folder with sentences.json and rulings.json")
     parser.add_argument("--written", type=Path, metavar="OUT", help="the skill's folder, to check what was written too")
     args = parser.parse_args(argv)
     return report(*check(args.sources, args.written.resolve() if args.written else None))

@@ -1,6 +1,6 @@
 ---
 name: sort-words
-description: "Read everything the owner said about a piece of work, kept in `words.json`, and write down what stands now: what they want, what they ruled out, and what they said first and later replaced. Use it after the owner has said something new, and before any step that builds from their words."
+description: "Read everything the owner said about a piece of work, as recorded in `words.json`, and write down what still stands: what they want, what they ruled out, and what they said first and later replaced. Use it after the owner has said something new, and before any step that builds on their words."
 arguments: [words, out]
 model: sonnet
 effort: medium
@@ -14,24 +14,24 @@ hooks:
 
 # Sort words
 
-It sorts the owner's words and nothing else: it draws nothing, and makes no requirements.
+This skill only sorts the owner's words. It doesn't draw anything or write requirements. Each thing the owner asks for is called a want.
 
 ## In
 
 | Input | What it must hold |
 | --- | --- |
-| `words` | The `words.json` that keeps what the owner said, a list of entries, oldest first, each with an `id` such as `W3`, its `kind`, what it is `about` and the owner's exact `words`. At least one entry is a `said`, a `comment` or an `answer`. |
-| `out` | The folder the files go in, for an app the app's folder. What is there already is the last sorting. It may be the folder `words.json` is in. |
+| `words` | The `words.json` file that records what the owner said. It is a list of entries, oldest first, each with an `id` such as `W3`, a `kind`, what it is `about`, and the owner's exact `words`. At least one entry has the kind `said`, `comment` or `answer`. |
+| `out` | The folder to write the files to; for an app, that's the app's folder. Any files already there are from the last sorting. It can be the same folder `words.json` is in. |
 
 ## Out
 
 The skill replies in one of these ways, and with nothing else:
 
-- `Missing: <input>: <what it must hold>`, a line for each input that is missing or short, and nothing written.
-- When it wrote something, a line for each of `wants.json` and `sorted.json` that it wrote, `Wrote: <out>/wants.json` and `Wrote: <out>/sorted.json`, and no line for one it left as it is. Under those, a line for each question still open, the ones from before too, as `Q<n>: <question> Pick: <pick>`.
-- When there is nothing after `through`, it writes nothing, and replies with the questions still open, or, when there are none, only `Nothing new since <through>.`, such as `Nothing new since W8.`, with the id `through` holds.
+- `Missing: <input>: <what it must hold>`, one line for each input that is missing or incomplete. Nothing is written.
+- When it wrote something: `Wrote: <out>/wants.json` and `Wrote: <out>/sorted.json`, one line for each of those files it wrote, and no line for a file it left unchanged. Below those, one line for each question that is still open, including ones from earlier runs, as `Q<n>: <question> Pick: <pick>`.
+- When there are no entries after `through`, the last entry the previous sorting covered, it writes nothing and replies with the questions that are still open. If there are none, it replies only `Nothing new since <through>.`, with the id from `through`, such as `Nothing new since W8.`
 
-`<out>/wants.json`, what stands and what doesn't any more:
+`<out>/wants.json` lists what still stands and what no longer does:
 
 ```json
 {
@@ -48,25 +48,25 @@ The skill replies in one of these ways, and with nothing else:
 }
 ```
 
-- `want`, `thing` and `was` are one plain sentence or name that can be understood without the quote.
-- `word` is the entry's id, and `quote` the shortest words of that entry that say it, letter for letter.
-- `terms` are the names a later step must not use for what is ruled out, one and many, and the parts it would need. It is empty when there is no such name. No `want` uses a term as a whole word or phrase. A term in lower case matches in any case; a term with a capital letter, such as an app's name, matches only as it is written.
-- `by` is the entry that stands now: it is the `word` of something in `wants` or `ruled_out`. It never comes earlier than what it replaces, and is the same entry only when the owner chose between two things they said in it.
-- A `was` never stands as a `want` or `thing` of the same entry.
+- Each `want`, `thing` and `was` is a single plain sentence or name that makes sense without the quote.
+- `word` is the id of the entry it comes from, and `quote` is the shortest part of that entry's words that says it, copied exactly.
+- `terms` lists the names a later step must not use for the thing that's ruled out, in both singular and plural, plus the names of the parts it would need. It is empty when there are no such names. No `want` uses a term as a whole word or phrase. A term in lower case matches in any case; a term with a capital letter, such as an app's name, matches only exactly as written.
+- `by` is the entry that replaced it and stands now, so it is the `word` of something in `wants` or `ruled_out`. It never comes before the entry it replaces, and it is the same entry only when the owner chose between two things they said in that one entry.
+- A `was` never also appears as a `want` or `thing` from the same entry.
 
-`<out>/sorted.json`, how far it got:
+`<out>/sorted.json` records how far the sorting got:
 
 ```json
 {"through": "W10", "nothing": ["W10"], "asked": []}
 ```
 
-- `through` is the last `said`, `comment` or `answer` in `words.json`.
-- `nothing` lists the entries that hold no want. An entry in it is nowhere else.
-- `asked` lists the entries a question is still open about.
+- `through` is the id of the last `said`, `comment` or `answer` entry in `words.json`.
+- `nothing` lists the entries that don't ask for anything. An entry listed there appears nowhere else.
+- `asked` lists the entries that have a question still open about them.
 
-Every `said`, `comment` and `answer` is in at least one of `wants`, `ruled_out`, `replaced`, `nothing` and `asked`. An `approval` or a `withdrawal` is in neither file.
+Every `said`, `comment` and `answer` entry appears in at least one of `wants`, `ruled_out`, `replaced`, `nothing` and `asked`. `approval` and `withdrawal` entries appear in neither file.
 
-`<out>/open-wants.json` holds the questions still open, as the reply gives them, and is there only while there is one:
+`<out>/open-wants.json` contains the questions that are still open, worded as in the reply. It exists only while at least one question is open:
 
 ```json
 {"title": "<the work>: wants", "questions": [{"id": "Q1", "question": "<question>", "pick": "<pick>", "why": "<why>"}]}
@@ -74,45 +74,45 @@ Every `said`, `comment` and `answer` is in at least one of `wants`, `ruled_out`,
 
 ## Act
 
-1. Check each input against `## In`. When one is missing or short, write nothing and reply `Missing:`.
-2. When there is nothing after `through`, write nothing, and reply as `## Out` says.
-3. Copy `wants.json`, when it is there, to `.wants.json` beside it, so the check can see that nothing gets lost.
-4. Leave what was sorted before as it is, in the same words and the same place. Later words move it only into `replaced`, its `want` or `thing` word for word as its `was`. Only its `terms` may change, each to a longer name that holds it, when a new want uses one for something else.
-5. Take the entries after `through`, and those in `asked` that the owner has answered, oldest first, and read each:
-   - It may hold several wants, and one quote may be both a want and the reason something is ruled out.
-   - When its words don't say it alone, such as "Agree" or "your pick", read them with its `about`, and word the want from that. Take from `about` only what the owner agreed to, not what it says is so now, its reasons, or an option they didn't pick.
-   - `Agree` takes the pick in `about`. `Disagree` to a yes or no means the other one.
-   - When the owner says yes to something long, such as a whole page or a list, each thing it says is a want of its own, the same as each screen of a design. Each one quotes their yes. If one of them disagrees with something else the owner said, the later words replace the earlier ones, as step 8 says. If you can't tell which came later, ask.
-   - `Disagree` to a choice rules nothing out: what the owner says they want instead is the want. When they say nothing else it goes in `nothing`, unless they had agreed to that pick before: then the pick is ruled out.
-6. Put in `wants` what it asks for:
-   - A want is about the thing being made: what it does, who it is for, how it looks or reads, how it is built, or where it runs.
-   - What is about the work on it holds no want, and goes in `nothing`: a question that asks for no change, thanks, the order things are built in, or a remark about one line of code.
-   - Something said before that still stands, said again with nothing new in it, goes in `nothing` too.
-   - Add nothing the owner didn't say, and make no want nicer than their words.
-7. Put in `ruled_out` what it says no to:
-   - Words that only say no, such as "leave X out for now", always go in `ruled_out` with their terms, never only inside a want. They stay there even when a limit already rules the thing out, and changing the limit doesn't replace them.
-   - Write a term the way people write the name. Keep an app's or a brand's capitals, because a term with a capital letter only matches with it. When a short name is also an everyday word, use a longer one, such as "LINE app".
-   - A term never appears in the owner's words that still stand, such as a page they agreed to. When it would, make the term narrower so it names only what they said no to. Saying they don't meet a health law rules out what that law covers; it doesn't rule out the word "healthcare" when their page says it is for businesses outside healthcare.
-   - Words that set a limit are a want, and they rule out what lies outside the limit.
-   - What is next to what the owner said no to, or inside a limit, isn't ruled out. "Only on this laptop" rules out syncing, a server and other devices; not saving a file or printing. "Only I use it" rules out other people's accounts and signing in; not sending something to somebody by email. "No photos" rules out taking, attaching or showing photos; not the icons on the page.
-   - When the owner said no in one place only, such as "no dates here" about one page, each term names that place too.
-   - When a want uses one of the names for something else, give the longer name as the term, such as "email a receipt" and not "email".
-8. Move to `replaced` what it changes:
-   - A want is replaced only when later words decide the same thing differently: another outcome, a new name for the same thing, or taking it away, for all of it or a part. Later words about the same thing are always a change of mind. "Show prices in dollars" is replaced by a later "Show prices in euros"; "Email a receipt" by "No receipts"; a button "Save draft" by "Call it Keep for later".
-   - Later words about something near it, about how it looks, or that add a detail, replace nothing, and both stand. "Each order shows its total" stands beside a later "Put the total on the right"; "A list of recipes" beside "Let long names wrap"; "Search orders by name" beside "Group orders by month".
-   - When later words change or take away a part, what is left is a want too, from the later words, and says all that still stands.
-   - A new name, or one thing swapped for another, also replaces every other want that names the old one: each is a want again under the new name, from the later words.
-   - What the owner changed twice is replaced by the last of them, both times.
-   - When the owner goes back to something replaced, it is a want again, from the later words, and everything before it about the same thing is replaced by it.
-   - What was ruled out and is later asked for goes out of `ruled_out` and into `replaced`. When the owner allows only a part of it, the rest is ruled out again from the later words.
-   - When the owner changes a limit, all that it ruled out is replaced with it. Rule out again, from the new words, what still lies outside.
-9. Ask only when two things the owner said are about something different, and can't both stand, such as a want that needs what they ruled out:
-   - The question gives both quotes and asks which stands, with a pick. It is about what the owner meant, so it goes straight to them, and never through `settle-question`.
-   - Until they answer, what stood before stands, and the later entry goes in `asked`. Sort at once what else that entry holds.
-   - Their answer is in `words.json`, as an `answer` or a `comment` whose `about` starts with the question. Any later words that settle the question count as their answer too.
-   - When they pick the later words, sort those as they say, and the earlier ones are replaced by them. When they pick the earlier words, the later ones go in `nothing`, unless their entry holds something else that stands.
-   - An answer that only picks one goes in `nothing` too, but for one that changes an earlier answer: sort that one as what it now says.
-   - When the answer says something else, it is the want, and replaces only what it decides differently. The rest of both stands.
-10. Write `sorted.json`, and `wants.json` when anything in it changed: leave a file exactly as it is when nothing in it changes, so nothing made from it has to be made again.
-11. Write each question still open to `open-wants.json`, those already in it that are still open first, with `why`, the reason for the pick, and `title`, what the work is, then `: wants`. Delete it when none is open.
-12. Write the reply to a new file from `mktemp`. Run `${CLAUDE_SKILL_DIR}/scripts/check_wants.py <the file> <input>=<value> ...` as it stands, never through `python`: its first line starts it. Quote each value so the shell takes it as written, with its apostrophes, backticks and `$`. Fix what it prints until it prints `FAILS: 0`. Then reply with what the file holds, word for word, with no code fence around it and nothing else.
+1. Check each input against `## In`. If one is missing or incomplete, don't write anything, and reply with `Missing:` lines.
+2. If there are no entries after `through`, don't write anything, and reply as `## Out` describes.
+3. If `wants.json` exists, copy it to `.wants.json` in the same folder, so the check can confirm that nothing gets lost.
+4. Leave everything sorted before exactly as it is, in the same words and the same place. The only place later words can move it to is `replaced`, with its `want` or `thing` copied word for word as the `was`. The only part that may change is its `terms`: when a new want uses one of them for something else, that term can become a longer name that contains it.
+5. Take the entries after `through`, plus the ones in `asked` that the owner has now answered, and read each one, oldest first:
+   - One entry can contain several wants, and the same quote can be both a want and the reason something is ruled out.
+   - When the words don't make sense on their own, such as "Agree" or "your pick", read them together with the entry's `about`, and word the want from that. Take from `about` only what the owner agreed to, not its description of how things are now, its reasons, or an option they didn't pick.
+   - `Agree` means the owner accepts the pick in `about`. `Disagree` to a yes-or-no question means the other answer.
+   - When the owner says yes to something long, such as a whole page or a list, each thing in it is a separate want, just like each screen of a design. Each of those wants quotes the owner's yes. If one of them conflicts with something else the owner said, the later words replace the earlier ones, as step 8 describes. If you can't tell which came later, ask.
+   - `Disagree` to a choice doesn't rule anything out: what the owner says they want instead becomes the want. If they don't say anything else, the entry goes in `nothing`, unless they had agreed to that pick before, in which case the pick is ruled out.
+6. Put what the entry asks for in `wants`:
+   - A want is about the thing being made: what it does, who it's for, how it looks or reads, how it's built, or where it runs.
+   - Anything about the process of working on it isn't a want, and goes in `nothing`: a question that asks for no change, thanks, the order things are built in, or a remark about one line of code.
+   - If the owner repeats something that still stands and adds nothing new, that entry goes in `nothing` too.
+   - Don't add anything the owner didn't say, and don't make a want sound better than their words.
+7. Put what the entry says no to in `ruled_out`:
+   - Words that only say no, such as "leave X out for now", always go in `ruled_out` with their terms, not just inside a want. They stay there even when a limit already rules the thing out, and changing the limit doesn't replace them.
+   - Write each term the way people normally write the name. Keep the capitals of an app or brand name, because a term with a capital letter only matches when it's written that way. When a short name is also an everyday word, use a longer one, such as "LINE app".
+   - A term never appears in the owner's words that still stand, such as a page they agreed to. If it would, make the term narrower so it names only what they said no to. For example, saying they don't meet a health law rules out what that law covers, but it doesn't rule out the word "healthcare" when their page says it's for businesses outside healthcare.
+   - Words that set a limit are a want, and they also rule out whatever lies outside the limit.
+   - Things close to what the owner said no to, or inside a limit, aren't ruled out. "Only on this laptop" rules out syncing, a server and other devices, but not saving a file or printing. "Only I use it" rules out other people's accounts and signing in, but not sending something to someone by email. "No photos" rules out taking, attaching or showing photos, but not the icons on the page.
+   - When the owner said no about one place only, such as "no dates here" about one page, each term includes that place too.
+   - When a want uses one of the names for something else, use a longer name as the term, such as "email a receipt" rather than "email".
+8. Move what the entry changes to `replaced`:
+   - A want is replaced only when later words decide the same thing differently: a different outcome, a new name for the same thing, or removing it, in whole or in part. Later words about the same thing are always a change of mind. "Show prices in dollars" is replaced by a later "Show prices in euros"; "Email a receipt" by "No receipts"; a button "Save draft" by "Call it Keep for later".
+   - Later words about something nearby, about how it looks, or that add a detail don't replace anything, and both stand. "Each order shows its total" stands alongside a later "Put the total on the right"; so does "A list of recipes" alongside "Let long names wrap", and "Search orders by name" alongside "Group orders by month".
+   - When later words change or remove part of a want, what's left is a want too, taken from the later words, and it states everything that still stands.
+   - A new name, or one thing swapped for another, also replaces every other want that mentions the old one. Each of those becomes a want again under the new name, taken from the later words.
+   - When the owner changed something twice, both earlier versions are replaced by the last one.
+   - When the owner goes back to something that was replaced, it becomes a want again, taken from the later words, and it replaces everything said before about the same thing.
+   - When something that was ruled out is later asked for, move it from `ruled_out` to `replaced`. If the owner allows only part of it, rule out the rest again, based on the later words.
+   - When the owner changes a limit, everything the old limit ruled out is replaced along with it. Then, based on the new words, rule out again whatever still lies outside the limit.
+9. Ask the owner only when two things they said are about different things and can't both stand, such as a want that needs something they ruled out:
+   - The question gives both quotes, asks which one stands, and suggests an answer. It's about what the owner meant, so it goes straight to them, never through `settle-question`.
+   - Until they answer, what stood before still stands, and the later entry goes in `asked`. Sort the rest of that entry right away.
+   - Their answer appears in `words.json` as an `answer` or `comment` whose `about` starts with the question. Any later words that settle the question also count as their answer.
+   - If they pick the later words, sort those as they say, and they replace the earlier ones. If they pick the earlier words, the later entry goes in `nothing`, unless it contains something else that stands.
+   - An answer that only picks one of the two goes in `nothing` too, except an answer that changes an earlier answer: sort that one by what it now says.
+   - If the answer says something else, that becomes the want, and it replaces only what it decides differently. The rest of both stands.
+10. Write `sorted.json`, and write `wants.json` only if anything in it changed. Leave a file exactly as it is when nothing in it changes, so nothing made from it has to be made again.
+11. Write each question that is still open to `open-wants.json`, with the ones already in the file that are still open first. Give each one a `why`, the reason for the pick, and set `title` to what the work is, followed by `: wants`. Delete the file when no question is open.
+12. Write the reply to a new file made with `mktemp`. Run `${CLAUDE_SKILL_DIR}/scripts/check_wants.py <the file> <input>=<value> ...` directly, never through `python`, because its first line sets up how it runs. Quote each value so the shell passes it through unchanged, including any apostrophes, backticks and `$`. Fix whatever it reports until it prints `FAILS: 0`. Then reply with exactly what the file contains, with no code fence around it and nothing else.

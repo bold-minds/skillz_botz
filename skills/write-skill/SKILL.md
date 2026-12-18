@@ -1,13 +1,13 @@
 ---
 name: write-skill
-description: Write a skill from the owner's words, or rewrite an old skill from itself, with or without words to change it. Every sentence, and every rule an old script enforces, is ruled teach, check or drop; the teach rules become the new SKILL.md, the check rules its check script. Use whenever a skill is created or changed.
+description: Writes a new skill from the owner's words, or rewrites an existing skill from its own files, with or without the owner's words on what to change. Every sentence, and every rule an old script enforces, is sorted into teach, check or drop; the teach rules become the new SKILL.md and the check rules become its check script. Use it whenever a skill is created or changed.
 arguments: [out, sources]
 metadata: {starts: tools/call_skill.py}
 ---
 
 # Write skill
 
-Run `${CLAUDE_SKILL_DIR}/../../tools/call_skill.py ${CLAUDE_SKILL_DIR} out=<folder> [sources=<folder>]` in the background, wait for it to finish, which takes several minutes, and longer for a long old skill, then reply with what it prints.
+Run `${CLAUDE_SKILL_DIR}/../../tools/call_skill.py ${CLAUDE_SKILL_DIR} out=<folder> [sources=<folder>]` in the background and wait for it to finish. It takes several minutes, and longer when the old skill is long. Then reply with what it prints.
 
-- `out`: the skill's folder in its plugin, `<plugin>/skills/<name>`. To rewrite a skill, give the folder that holds it.
-- `sources`: the working folder, with the owner's words in any `.md` or `.txt` file: for a new skill, what it does and when it is used; for an old one, what to change, when there is anything. Leave it out when the caller names none: it is then `<plugin>/.sources/<name>`.
+- `out`: the skill's folder inside its plugin, `<plugin>/skills/<name>`. To rewrite a skill, give the folder it is in.
+- `sources`: the working folder. The owner's words go in any `.md` or `.txt` file there: for a new skill, what it does and when it's used; for an existing one, what to change, if anything. If the caller doesn't name a folder, leave it out, and the run uses `<plugin>/.sources/<name>`.

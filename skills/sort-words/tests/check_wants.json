@@ -27,7 +27,7 @@
   },
 
   "succeeds": {
-    "a first sorting": {
+    "the first sorting": {
       "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
       "inputs": {"words": "<root>/words.json", "out": "<root>/out"}
     },
@@ -83,8 +83,8 @@
         "out/sorted.json": {"through": "W1", "nothing": [], "asked": []}
       }
     },
-    "a first sorting, with only out given": {"reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json", "inputs": {"out": "<root>/out"}},
-    "a second sorting that keeps what stood": {
+    "the first sorting, with only out given": {"reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json", "inputs": {"out": "<root>/out"}},
+    "a second sorting that keeps what already stood": {
       "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
       "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
       "files": {
@@ -98,7 +98,7 @@
         }
       }
     },
-    "only sorted.json written, wants as it was": {
+    "only sorted.json written, with wants.json unchanged": {
       "reply": "Wrote: <root>/out/sorted.json",
       "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
       "files": {
@@ -144,7 +144,7 @@
         "out/sorted.json": {"through": "W6", "nothing": ["W5"], "asked": []}
       }
     },
-    "a question under the lines": {
+    "a question below the Wrote lines": {
       "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json\nQ1: You said \"no logins\" and \"each person signs in to see their own chores\". Which stands? Pick: No logins: one list for the whole house",
       "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
       "files": {
@@ -165,7 +165,7 @@
         }
       }
     },
-    "nothing new, a question still open": {
+    "nothing new, with a question still open": {
       "reply": "Q1: You said \"no logins\" and \"each person signs in to see their own chores\". Which stands? Pick: No logins: one list for the whole house",
       "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
       "files": {
@@ -187,7 +187,7 @@
       }
     },
     "nothing new": {"reply": "Nothing new since W5.", "inputs": {"words": "<root>/words.json", "out": "<root>/out"}},
-    "an approval after the last said": {
+    "an approval after the last said entry": {
       "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
       "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
       "files": {
@@ -272,7 +272,7 @@
         "out/sorted.json": {"through": "W2", "nothing": [], "asked": []}
       }
     },
-    "a term only inside longer words": {
+    "a term that appears only inside longer words": {
       "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
       "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
       "files": {
@@ -300,14 +300,14 @@
   },
 
   "fails": {
-    "a reply with no line": {"reply": "", "breaks": [["reply-form", "reply"]]},
-    "a line that is none of them": {"reply": "Done.", "breaks": [["reply-form", "reply"]]},
-    "a Missing line beside a Wrote line": {"reply": "Missing: out: a folder\nWrote: <root>/out/sorted.json", "breaks": [["reply-form", "reply"]]},
-    "a Missing line beside a question": {
+    "an empty reply": {"reply": "", "breaks": [["reply-form", "reply"]]},
+    "a line that fits none of the forms": {"reply": "Done.", "breaks": [["reply-form", "reply"]]},
+    "a Missing line alongside a Wrote line": {"reply": "Missing: out: a folder\nWrote: <root>/out/sorted.json", "breaks": [["reply-form", "reply"]]},
+    "a Missing line alongside a question": {
       "reply": "Missing: out: a folder\nQ1: You said \"no logins\" and \"each person signs in to see their own chores\". Which stands? Pick: No logins: one list for the whole house",
       "breaks": [["reply-form", "reply"]]
     },
-    "nothing new, and a question": {
+    "Nothing new alongside a question": {
       "reply": "Nothing new since W5.\nQ1: You said \"no logins\" and \"each person signs in to see their own chores\". Which stands? Pick: No logins: one list for the whole house",
       "breaks": [["reply-form", "reply"]]
     },
@@ -316,7 +316,7 @@
       "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
       "breaks": [["wrote-lines", "Wrote: <root>/out/sorted.json"]]
     },
-    "a wants line for a wants.json left as it was": {
+    "a wants line for an unchanged wants.json": {
       "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
       "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
       "files": {
@@ -366,7 +366,7 @@
       },
       "breaks": [["wrote-lines", "Wrote: <root>/out/wants.json"]]
     },
-    "a line for a file outside out": {
+    "a line for a file outside the out folder": {
       "reply": "Wrote: <root>/other/sorted.json",
       "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
       "files": {
@@ -382,19 +382,19 @@
       },
       "breaks": [["wrote-lines", "Wrote: <root>/other/sorted.json"]]
     },
-    "a line for another file in out": {
+    "a line for another file in the out folder": {
       "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/notes.json",
       "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
       "files": {"out/notes.json": {}},
       "breaks": [["wrote-lines", "Wrote: <root>/out/wants.json"]]
     },
-    "a file named that isn't there": {
+    "a named file that doesn't exist": {
       "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
       "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
       "files": {"out/sorted.json": null},
       "breaks": [["files-there", "<root>/out/sorted.json"], ["sorted-form", "<root>/out/sorted.json"]]
     },
-    "a file named that isn't text": {
+    "a named file that can't be read as text": {
       "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
       "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
       "files": {"out/sorted.json": "\udcff"},
@@ -417,7 +417,7 @@
       "files": {"out/sorted.json": {"through": "W5", "nothing": ["W5"]}},
       "breaks": [["sorted-form", "<root>/out/sorted.json"]]
     },
-    "words that aren't text": {
+    "a words.json that can't be read as text": {
       "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
       "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
       "files": {
@@ -469,7 +469,7 @@
       },
       "breaks": [["open-form", "<root>/out/open-wants.json"]]
     },
-    "a question in the file that the reply hasn't": {
+    "a question in the file that isn't in the reply": {
       "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json\nQ1: You said \"no logins\" and \"each person signs in to see their own chores\". Which stands? Pick: No logins: one list for the whole house",
       "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
       "files": {
@@ -492,7 +492,7 @@
       },
       "breaks": [["open-form", "<root>/out/open-wants.json"]]
     },
-    "open-wants.json left when nothing is asked": {
+    "open-wants.json left behind when nothing is asked": {
       "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
       "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
       "files": {
@@ -522,7 +522,7 @@
       },
       "breaks": [["asked-open", "asked"]]
     },
-    "through before the last said": {
+    "through set before the last said entry": {
       "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
       "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
       "files": {"out/sorted.json": {"through": "W3", "nothing": [], "asked": []}},
@@ -534,7 +534,7 @@
       "files": {"out/sorted.json": {"through": "W5", "nothing": [], "asked": []}},
       "breaks": [["all-placed", "['W5']"]]
     },
-    "an id placed that words.json lacks": {
+    "an id placed that isn't in words.json": {
       "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
       "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
       "files": {"out/sorted.json": {"through": "W5", "nothing": ["W5", "W9"], "asked": []}},
@@ -546,7 +546,7 @@
       "files": {"out/sorted.json": {"through": "W5", "nothing": ["W4", "W5"], "asked": []}},
       "breaks": [["left-out", "words"]]
     },
-    "an entry in nothing placed too": {
+    "an entry in nothing that is also placed elsewhere": {
       "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
       "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
       "files": {"out/sorted.json": {"through": "W5", "nothing": ["W3", "W5"], "asked": []}},
@@ -598,7 +598,7 @@
       },
       "breaks": [["by-order", "W2"]]
     },
-    "replaced by what doesn't stand": {
+    "replaced by something that doesn't stand": {
       "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
       "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
       "files": {
@@ -613,7 +613,7 @@
       },
       "breaks": [["by-stands", "W5"]]
     },
-    "replaced and standing too": {
+    "replaced but still standing": {
       "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
       "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
       "files": {
@@ -629,7 +629,7 @@
       },
       "breaks": [["replaced-gone", "W2"]]
     },
-    "a want that holds a term, in capitals": {
+    "a want that contains a term in capitals": {
       "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
       "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
       "files": {
@@ -733,7 +733,7 @@
       },
       "breaks": [["earlier-kept", "W1"]]
     },
-    "a term added that holds no earlier one": {
+    "a new term that doesn't contain an earlier one": {
       "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
       "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
       "files": {
@@ -756,7 +756,7 @@
       },
       "breaks": [["earlier-kept", "W1"]]
     },
-    "a term grown into a word that only holds its letters": {
+    "a term grown into a word that only contains its letters": {
       "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
       "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
       "files": {
@@ -802,7 +802,7 @@
       },
       "breaks": [["earlier-kept", "W1"]]
     },
-    "a .wants.json not in its form": {
+    "a .wants.json that doesn't match the schema": {
       "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
       "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
       "files": {"out/.wants.json": {"wants": []}},
@@ -843,7 +843,7 @@
       },
       "breaks": [["terms-stand", "healthcare"]]
     },
-    "a yes to a whole page gives one want": {
+    "a yes to a whole page that produces one want": {
       "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
       "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
       "files": {

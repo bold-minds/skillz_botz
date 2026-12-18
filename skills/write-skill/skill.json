@@ -1,7 +1,7 @@
 {
   "inputs": [
-    {"name": "out", "must": "the skill's folder in its plugin, <plugin>/skills/<name>; to rewrite a skill, the folder that holds it"},
-    {"name": "sources", "must": "the working folder, with the owner's words in any .md or .txt file; it may be empty when out holds a skill", "default": "{out.parent.parent}/.sources/{out.name}"}
+    {"name": "out", "must": "the skill's folder inside its plugin, <plugin>/skills/<name>; to rewrite a skill, the folder it is in"},
+    {"name": "sources", "must": "the working folder, with the owner's words in any .md or .txt file; it may be empty when out already contains a skill", "default": "{out.parent.parent}/.sources/{out.name}"}
   ],
   "steps": [
     {"type": "script", "cmd": "{skill}/scripts/list_rules.py {sources} {out}"},

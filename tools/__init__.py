@@ -1,5 +1,6 @@
 # Copyright 2026 Bold Minds
-"""skillz's tools: what any skill may run.
+"""skillz's tools, which any skill can run.
 
-call_skill.py runs a skill's steps; make_page.py makes the owner's pages; words.py keeps the owner's words.
+call_skill.py runs a skill's steps, make_page.py builds the pages the owner reads, and words.py records the owner's
+words.
 """

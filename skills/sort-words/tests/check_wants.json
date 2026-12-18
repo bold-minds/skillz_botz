@@ -31,6 +31,58 @@
       "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
       "inputs": {"words": "<root>/words.json", "out": "<root>/out"}
     },
+    "an app's name in capitals doesn't match the everyday word": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "out/wants.json": {
+          "wants": [
+            {"want": "One page shows a line for each of today's chores", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+            {"want": "Whoever is late with a chore gets a text at 7 in the evening", "word": "W3", "quote": "text them at 7 instead"}
+          ],
+          "ruled_out": [{"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login", "logins", "log in", "sign in", "LINE"]}],
+          "replaced": [{"was": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening", "by": "W3"}]
+        }
+      }
+    },
+    "later words that also say no to a ruled-out thing": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "words.json": [
+          {"id": "W1", "kind": "said", "about": "", "words": "a list of jobs, no photos"},
+          {"id": "W2", "kind": "said", "about": "", "words": "show jobs in a grid, without photos"}
+        ],
+        "out/wants.json": {
+          "wants": [
+            {"want": "A list of jobs", "word": "W1", "quote": "a list of jobs"},
+            {"want": "Jobs show in a grid", "word": "W2", "quote": "show jobs in a grid"}
+          ],
+          "ruled_out": [{"thing": "Pictures of jobs", "word": "W1", "quote": "no photos", "terms": ["photos"]}],
+          "replaced": []
+        },
+        "out/sorted.json": {"through": "W2", "nothing": [], "asked": []}
+      }
+    },
+    "a yes to a whole page split into a want for each thing": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "words.json": [
+          {"id": "W1", "kind": "said", "about": "The page says this. Jobs come in from email. Jobs come in from a form. Each job gets a reply. Replies wait for a yes. A follow-up goes after a day. Another goes after three days. Old jobs are archived.", "words": "yes"}
+        ],
+        "out/wants.json": {
+          "wants": [
+            {"want": "Jobs come in from email", "word": "W1", "quote": "yes"},
+            {"want": "Jobs come in from a form", "word": "W1", "quote": "yes"},
+            {"want": "Each job gets a reply that waits for the owner's yes", "word": "W1", "quote": "yes"}
+          ],
+          "ruled_out": [],
+          "replaced": []
+        },
+        "out/sorted.json": {"through": "W1", "nothing": [], "asked": []}
+      }
+    },
     "a first sorting, with only out given": {"reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json", "inputs": {"out": "<root>/out"}},
     "a second sorting that keeps what stood": {
       "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
@@ -755,6 +807,57 @@
       "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
       "files": {"out/.wants.json": {"wants": []}},
       "breaks": [["earlier-kept", ".wants.json"]]
+    },
+    "a plain no kept inside a want": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "out/wants.json": {
+          "wants": [
+            {"want": "One page shows today's chores, with photos left out for now", "word": "W1", "quote": "a page that shows today's chores for everyone in the house"},
+            {"want": "Whoever is late with a chore gets a text at 7 in the evening", "word": "W3", "quote": "text them at 7 instead"}
+          ],
+          "ruled_out": [{"thing": "Signing in", "word": "W1", "quote": "no logins", "terms": ["login", "logins", "log in", "sign in"]}],
+          "replaced": [{"was": "Whoever is late with a chore gets a text at 8 in the evening", "word": "W2", "quote": "text whoever is late at 8 in the evening", "by": "W3"}]
+        }
+      },
+      "breaks": [["no-in-ruled-out", "W1"]]
+    },
+    "a ruled-out term in a page the owner said yes to": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "words.json": [
+          {"id": "W1", "kind": "said", "about": "", "words": "a list of jobs, not for hospitals"},
+          {"id": "W2", "kind": "said", "about": "The page says it is for businesses outside healthcare.", "words": "yes"}
+        ],
+        "out/wants.json": {
+          "wants": [
+            {"want": "A list of jobs", "word": "W1", "quote": "a list of jobs"},
+            {"want": "It is for businesses outside medicine", "word": "W2", "quote": "yes"}
+          ],
+          "ruled_out": [{"thing": "Hospitals", "word": "W1", "quote": "not for hospitals", "terms": ["healthcare"]}],
+          "replaced": []
+        },
+        "out/sorted.json": {"through": "W2", "nothing": [], "asked": []}
+      },
+      "breaks": [["terms-stand", "healthcare"]]
+    },
+    "a yes to a whole page gives one want": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "words.json": [
+          {"id": "W1", "kind": "said", "about": "The page says this. Jobs come in from email. Jobs come in from a form. Each job gets a reply. Replies wait for a yes. A follow-up goes after a day. Another goes after three days. Old jobs are archived.", "words": "yes"}
+        ],
+        "out/wants.json": {
+          "wants": [{"want": "It does everything the page says", "word": "W1", "quote": "yes"}],
+          "ruled_out": [],
+          "replaced": []
+        },
+        "out/sorted.json": {"through": "W1", "nothing": [], "asked": []}
+      },
+      "breaks": [["long-yes-split", "W1"]]
     }
   }
 }

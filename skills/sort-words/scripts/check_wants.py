@@ -140,16 +140,79 @@ def replaced_gone(wants: dict[str, Any]) -> Broken:
 
 
 def holds(text: str, term: str) -> bool:
-    """Tell whether a text holds a term, as a whole word or phrase, whatever its case."""
-    return bool(re.search(rf"(?<!\w){re.escape(term)}(?!\w)", text, re.IGNORECASE))
+    """Tell whether a text contains a term as a whole word or phrase.
+
+    A term written in lower case matches in any case. A term with a capital letter, such as an app's name,
+    matches only as it is written, so "LINE" doesn't match the everyday word "line".
+    """
+    flags = 0 if term != term.lower() else re.IGNORECASE
+    return bool(re.search(rf"(?<!\w){re.escape(term)}(?!\w)", text, flags))
 
 
 def terms_absent(wants: dict[str, Any]) -> Broken:
-    """Find a want that holds a term."""
+    """Find a want that contains a term."""
     terms = {term for each in wants["ruled_out"] for term in each["terms"]}
     return [
         ("terms-absent", want["word"]) for want in wants["wants"] if any(holds(want["want"], term) for term in terms)
     ]
+
+
+LEFT_OUT = re.compile(r"\b(left out|leave \w+(?: \w+)? out|out for now|not wanted|no longer wanted)\b", re.IGNORECASE)
+
+
+def plain_no_ruled_out(wants: dict[str, Any]) -> Broken:
+    """Find a want that only says something is left out: a plain no belongs in `ruled_out`."""
+    return [("no-in-ruled-out", want["word"]) for want in wants["wants"] if LEFT_OUT.search(want["want"])]
+
+
+NEGATED = re.compile(r"\b(?:no|not|without|never)\b(?:\W+\w+){0,3}\W*$", re.IGNORECASE)
+
+
+def uses(text: str, term: str) -> bool:
+    """Tell whether a text uses a term other than to say no to it, as in "no lead-by-lead summary"."""
+    flags = 0 if term != term.lower() else re.IGNORECASE
+    found = re.finditer(rf"(?<!\w){re.escape(term)}(?!\w)", text, flags)
+    return any(not NEGATED.search(text[: each.start()]) for each in found)
+
+
+def terms_stand(wants: dict[str, Any], held: list[dict[str, str]]) -> Broken:
+    """Find a term used by the owner's standing words that came after they said no to it.
+
+    Those words are an entry a want comes from, later than the no and not itself a no. Earlier words that mention
+    the thing are fine: the later no replaced them.
+    """
+    texts = {each["id"]: f"{each.get('about', '')} {each['words']}" for each in held}
+    place = {each["id"]: number for number, each in enumerate(held)}
+    refusing = {item["word"] for item in wants["ruled_out"]}
+    sources = sorted({want["word"] for want in wants["wants"]} - refusing)
+    return [
+        ("terms-stand", term)
+        for item in wants["ruled_out"]
+        for term in item["terms"]
+        if any(
+            place.get(name, -1) > place.get(item["word"], len(held)) and uses(texts.get(name, ""), term)
+            for name in sources
+        )
+    ]
+
+
+SENTENCE = re.compile(r"[.!?](?:\s|$)")
+LONG_ABOUT = 8  # sentences in the `about` of a short yes before it is read as a list of things agreed to
+SHORT_YES = 3  # words at most in a reply that only agrees, such as "yes" or "looks good"
+FEW_WANTS = 3  # a yes to something that long that gives fewer wants than this has lumped them together
+
+
+def approvals_split(wants: dict[str, Any], held: list[dict[str, str]]) -> Broken:
+    """Find a short yes to something long, such as a whole page, that gave only one want."""
+    counts: dict[str, int] = {}
+    for want in wants["wants"]:
+        counts[want["word"]] = counts.get(want["word"], 0) + 1
+    long_yes = [
+        each["id"]
+        for each in held
+        if len(each["words"].split()) <= SHORT_YES and len(SENTENCE.findall(each.get("about", ""))) >= LONG_ABOUT
+    ]
+    return [("long-yes-split", name) for name in long_yes if 0 < counts.get(name, 0) < FEW_WANTS]
 
 
 def is_longer(old: list[str], new: list[str]) -> bool:
@@ -216,7 +279,7 @@ def sorting(output: list[str], asks: list[str], inputs: dict[str, str]) -> Broke
     if not all(good.values()):
         return found
     found += asking(asks, out, sorted_) + nothing_alone(wants, sorted_)
-    found += replaced_gone(wants) + terms_absent(wants) + nothing_new(output, sorted_)
+    found += replaced_gone(wants) + terms_absent(wants) + plain_no_ruled_out(wants) + nothing_new(output, sorted_)
     if (out / ".wants.json").exists():
         found += earlier_kept(wants, read(out / ".wants.json"))
     if "words" not in inputs:
@@ -224,7 +287,8 @@ def sorting(output: list[str], asks: list[str], inputs: dict[str, str]) -> Broke
     held = entries(Path(inputs["words"]))
     if held is None:
         return [*found, ("words-read", inputs["words"])]
-    return found + placing(wants, sorted_, held) + quotes(wants, held) + replacing(wants, held)
+    found += placing(wants, sorted_, held) + quotes(wants, held) + replacing(wants, held)
+    return found + terms_stand(wants, held) + approvals_split(wants, held)
 
 
 def broken(output: list[str], asks: list[str], inputs: dict[str, str]) -> Broken:

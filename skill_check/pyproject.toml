@@ -1,4 +1,4 @@
-# The library every written skill's check runs on. A check pins it to a commit of this repo, in its own first lines.
+# The library that every written skill's check is built on. Each check pins it to a commit of this repo in its first lines.
 [project]
 name = "skill-check"
 version = "1.0.0"

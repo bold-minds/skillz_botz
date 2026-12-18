@@ -1,5 +1,5 @@
 # Copyright 2026 Bold Minds
-"""Unit tests for skill_check: a made-up skill's check, on each reply file and hook of skill_check_cases.json."""
+"""Unit tests for skill_check: a made-up skill's check, run on each reply and hook input in skill_check_cases.json."""
 
 import contextlib
 import io
@@ -17,9 +17,9 @@ CASES = json.loads(Path(__file__).with_name("skill_check_cases.json").read_text(
 
 
 def broken(output: list[str], asks: list[str], inputs: dict[str, str]) -> list[tuple[str, object]]:
-    """Find what a made-up skill's reply breaks: it is `good`, unless it only asks, and the input `seen` is a file.
+    """Find the rules a made-up skill's reply breaks: it must be `good` unless it only asks, and `seen` must be a file.
 
-    On `crash` it gives a rule that rules.json doesn't hold.
+    On `crash` it returns a rule that isn't in rules.json.
     """
     found: list[tuple[str, object]] = [("B9", "the reply")] if output == ["crash"] else []
     if output != ["good"] and not (asks and not output):
@@ -30,9 +30,9 @@ def broken(output: list[str], asks: list[str], inputs: dict[str, str]) -> list[t
 
 
 def run(argv: list[str], given: dict[str, Any] | None = None, reply: str = "") -> tuple[int, str, str]:
-    """Run main() for the made-up skill, in whose folder, `<root>`, the reply is reply.md.
+    """Run main() for the made-up skill, whose folder is `<root>` and whose reply is in reply.md.
 
-    Gives the exit code and what it printed on each stream.
+    Return the exit code and what it printed on each stream.
     """
     out, err = io.StringIO(), io.StringIO()
     with tempfile.TemporaryDirectory() as root:
@@ -50,10 +50,10 @@ def run(argv: list[str], given: dict[str, Any] | None = None, reply: str = "") -
 
 
 class TestMain(unittest.TestCase):
-    """main() checks a reply file, or the reply a Stop hook is given."""
+    """main() checks a reply file, or the reply a Stop hook receives."""
 
     def test_main_succeeds(self) -> None:
-        """A reply that breaks no rule prints the zero count."""
+        """A reply that breaks no rule prints a count of zero."""
         for name, case in CASES["passes"].items():
             with self.subTest(name):
                 # Arrange
@@ -79,7 +79,7 @@ class TestMain(unittest.TestCase):
                 self.assertEqual(result, (1, case["prints"], ""))
 
     def test_main_fails_with_mistyped_arguments(self) -> None:
-        """A command line it can't use says what to give, and checks nothing."""
+        """A command line it can't use prints what to give, and nothing is checked."""
         for name, argv in CASES["mistyped"].items():
             with self.subTest(name):
                 # Arrange
@@ -92,7 +92,7 @@ class TestMain(unittest.TestCase):
                 self.assertEqual(result, (1, usage, ""))
 
     def test_main_succeeds_with_hook(self) -> None:
-        """A turn that may end prints nothing."""
+        """When the turn is allowed to end, nothing is printed."""
         for name, given in CASES["lets stop"].items():
             with self.subTest(name):
                 # Arrange
@@ -105,7 +105,7 @@ class TestMain(unittest.TestCase):
                 self.assertEqual(result, (0, "", ""))
 
     def test_main_fails_with_work_still_running(self) -> None:
-        """A turn that started work may end, and the exit code keeps the hook for the next one."""
+        """A turn whose work is still running may end, and the exit code keeps the hook in place for the next turn."""
         for name, given in CASES["still running"].items():
             with self.subTest(name):
                 # Arrange
@@ -118,7 +118,7 @@ class TestMain(unittest.TestCase):
                 self.assertEqual(result, (1, "", ""))
 
     def test_main_fails_with_hook(self) -> None:
-        """A broken reply is sent back: the lines and what to do, on both streams."""
+        """A broken reply is sent back with its lines and what to do, on both stdout and stderr."""
         for name, case in CASES["sends back"].items():
             with self.subTest(name):
                 # Arrange

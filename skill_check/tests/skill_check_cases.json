@@ -13,7 +13,7 @@
     "the output with a question": {"reply": "good\nQ1: Which type? Pick: feat\n", "inputs": []},
     "only a question": {"reply": "Q1: Which type? Pick: feat\n", "inputs": []},
     "only what is missing": {"reply": "Missing: task: a title\n", "inputs": []},
-    "an input given as none is as if it weren't given": {"reply": "good\n", "inputs": ["seen="]}
+    "an input given as empty counts as not given": {"reply": "good\n", "inputs": ["seen="]}
   },
 
   "breaks": {
@@ -37,7 +37,7 @@
       "inputs": ["seen=gone.md"],
       "prints": "B2 gone.md: `seen` is there. Fix: name a file that is there\nFAILS: 1\n"
     },
-    "two rules at once, a line each": {
+    "two broken rules, one line each": {
       "reply": "bad\n",
       "inputs": ["seen=gone.md"],
       "prints": "B1 the reply: the reply is `good`. Fix: reply `good`\nB2 gone.md: `seen` is there. Fix: name a file that is there\nFAILS: 2\n"
@@ -58,8 +58,8 @@
   },
 
   "still running": {
-    "a subagent": {"last_assistant_message": "bad", "background_tasks": [{"type": "subagent"}]},
-    "its own check": {
+    "a subagent is still running": {"last_assistant_message": "bad", "background_tasks": [{"type": "subagent"}]},
+    "its own check is still running": {
       "last_assistant_message": "bad",
       "background_tasks": [{"type": "shell", "command": "scripts/check_word.py reply.md"}]
     }

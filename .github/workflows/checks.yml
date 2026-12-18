@@ -1,5 +1,5 @@
-# The checks on every pull request, and on every push to main: the same `task validate` a laptop runs, beside
-# the plugin's own validation. Every action is pinned to a commit.
+# The checks that run on every pull request and every push to main: the same `task validate` you run on a laptop,
+# plus the plugin's own validation. Every action is pinned to a commit.
 name: checks
 
 "on":
@@ -10,7 +10,7 @@ name: checks
 permissions:
   contents: read
 
-# A newer run on the same pull request cancels the older one; every push to main runs to its verdict.
+# A newer run on the same pull request cancels the older one, but every push to main runs until it passes or fails.
 concurrency:
   group: checks-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -38,7 +38,7 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 22
-      # npm's download cache, so Claude Code's install reuses what it fetched last time.
+      # Cache npm's downloads, so installing Claude Code reuses what it fetched last time.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.npm

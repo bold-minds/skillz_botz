@@ -271,7 +271,7 @@
       "given": ["doc"],
       "prints": ["call-skill: 'doc' isn't <input>=<path>", "call-skill: fail at step 0"]
     },
-    "a pair names no input": {
+    "a pair matches no input": {
       "files": {"skill/skill.json": {"inputs": [], "steps": [{"type": "script", "cmd": "true"}]}},
       "given": ["doc=doc.md"],
       "prints": ["call-skill: 'doc' isn't an input of skill: none", "call-skill: fail at step 0"]
@@ -286,10 +286,10 @@
       "given": ["doc=first.md", "doc=second.md"],
       "prints": ["call-skill: input 'doc' is given twice", "call-skill: fail at step 0"]
     },
-    "a cmd names a place that is no input": {
+    "a cmd uses a placeholder that isn't an input": {
       "files": {"skill/skill.json": {"inputs": [], "steps": [{"type": "script", "cmd": "test -f {doc}"}]}},
       "given": [],
-      "prints": ["call-skill: skill.json names {doc}, which isn't an input", "call-skill: fail at step 0"]
+      "prints": ["call-skill: skill.json uses {doc}, which isn't an input", "call-skill: fail at step 0"]
     },
     "a work file isn't in the skill": {
       "files": {"skill/skill.json": {"inputs": [], "steps": [{"type": "claude", "cmd": "work.md"}]}},

@@ -1,7 +1,7 @@
 # Copyright 2026 Bold Minds
-"""Unit tests for skill_check.testing: a made-up skill's check, run on each test file testing_cases.json gives.
+"""Unit tests for skill_check.testing: a made-up skill's check, run on each test file in testing_cases.json.
 
-A case there that has no `succeeds`, or no `fails`, takes that of `right`.
+A case there that has no `succeeds` or no `fails` uses the one from `right`.
 """
 
 import contextlib
@@ -17,8 +17,8 @@ from skill_check import testing
 
 CASES = json.loads(Path(__file__).with_name("testing_cases.json").read_text(encoding="utf-8"))
 TESTS = "tests/check_word.json"
-# The made-up skill's scripts: its reply is the word, which is in the file `seen` names, else what the command SAY names
-# prints, else in WORD, else `good`.
+# The made-up skill's scripts. Its right reply is one word: the contents of the file `seen` names, or else what the
+# command in SAY prints, or else the value of WORD, or else `good`.
 CODE = {
     "scripts/beside.py": 'GOOD = "good"\n',
     "scripts/check_word.py": """import os
@@ -52,7 +52,7 @@ class TestMain(unittest.TestCase):
     """main() runs a skill's cases on its check."""
 
     def run_main(self, root: Path, files: dict[str, Any]) -> tuple[object, str]:
-        """Write the made-up skill with these files and run main() on its check; gives its exit code and its output."""
+        """Write the made-up skill with these files and run main() on its check; return its exit code and output."""
         for name, held in (CODE | CASES["skill"] | files).items():
             (root / name).parent.mkdir(exist_ok=True)
             (root / name).write_text(held if isinstance(held, str) else json.dumps(held), encoding="utf-8")
@@ -66,7 +66,7 @@ class TestMain(unittest.TestCase):
         return end.exception.code, printed.getvalue()
 
     def test_main_succeeds(self) -> None:
-        """A right check with a case for every rule passes every test."""
+        """A correct check with a case for every rule passes every test."""
         with tempfile.TemporaryDirectory() as folder:
             # Arrange
             files = {TESTS: CASES["right"]}
@@ -79,7 +79,7 @@ class TestMain(unittest.TestCase):
             self.assertRegex(printed, PASSED)
 
     def test_main_fails(self) -> None:
-        """A wrong check, or a rule not proven, fails the tests that show it, and no other."""
+        """A wrong check, or a rule with no case, fails the tests that reveal it, and no others."""
         for name, case in CASES["fails"].items():
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 # Arrange
@@ -88,13 +88,13 @@ class TestMain(unittest.TestCase):
                 # Act
                 code, printed = self.run_main(Path(folder), files)
 
-                # Assert: the rest of what unittest prints holds timings and line numbers
+                # Assert: the rest of what unittest prints contains timings and line numbers
                 failed = ["".join(found) for found in FAILED.findall(printed)]
                 self.assertEqual((code, failed), (1, case["failed"]))
                 self.assertIn(case["says"], printed)
 
     def test_main_fails_with_an_unusable_file(self) -> None:
-        """A line says each thing that is wrong with the file of cases, and no test runs."""
+        """Each problem with the cases file gets a line, and no test runs."""
         for name, case in CASES["unusable"].items():
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 # Arrange

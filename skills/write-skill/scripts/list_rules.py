@@ -4,38 +4,44 @@
 # requires-python = "==3.14.*"
 # dependencies = ["markdown-it-py==4.3.0"]
 # ///
-"""List a skill's sources and its old skill as rows, so each gets a ruling.
+"""List a skill's sources and its old skill as rows, so each row gets a ruling.
 
 Usage (the first line runs it through uv, which fetches the pinned Python and markdown-it-py):
     list_rules.py <sources> <out>
 
-<sources> is write-skill's working folder for one skill, made when it isn't there: the owner's words, in any .md or .txt
-file at its top, and what each run leaves. <out> is the skill's folder. A skill found in it before any row is ruled is
-copied to <sources>/old, and every later run lists the old skill from there. In <plugin>/.sources, the working folder
-gets a .gitignore that keeps it out of git, before anything else is written.
+<sources> is write-skill's working folder for one skill, and is created when it isn't there. It contains the owner's
+words, in any .md or .txt file at its top level, and the files each run leaves behind. <out> is the skill's folder. A
+skill found there before any row is ruled is copied to <sources>/old, and every later run lists the old skill from
+that copy. When the working folder is in <plugin>/.sources, it gets a .gitignore that keeps it out of git before
+anything else is written.
 
-Writes <sources>/sentences.json, a list of rows `{"id", "source", "text"}`, and prints the count. A row's source is
-its file, an old skill's after `old:`. The old skill's files that sort.json skips are left out, and counted.
+Writes <sources>/sentences.json, a list of rows `{"id", "source", "text"}`, and prints how many there are. A row's
+source is the file it came from, with `old:` in front for a file of the old skill. Files of the old skill that sort.json
+says to skip are left out, and the number left out is printed.
 
-A file of the owner's words, or a .md file of the old skill, gives a row for each sentence of its prose and of its
-frontmatter's lines, for each `#` heading and code block as written, and for each other line that holds a letter or a
-digit, such as a table's. A sentence ends at a word that ends in `.`, `!` or `?`, unless the word is one of
-sort.json's abbreviations. The frontmatter's `hooks:` give no row: every skill gets its hook anew.
+A file of the owner's words, or a .md file of the old skill, gives a row for each sentence in its prose and in its
+frontmatter lines, a row for each `#` heading and code block as written, and a row for each other line that contains a
+letter or a digit, such as a table line. A sentence ends at a word that ends in `.`, `!` or `?`, unless that word is one
+of the abbreviations in sort.json. The frontmatter's `hooks:` give no row, because every skill gets its hook written
+from scratch.
 
-Any other file of the old skill gives one row, naming it. A script, which is a .py file, one that starts `#!`, or any
-other file in `scripts/`, also gives a row for each of its rules in <sources>/old-rules.json, which work-scripts.md has
-Claude write; the row has the rule's `line` and `reads` too, and its source is `old:<unit>`. Each part of a script that
-file has to cover is a unit, written to <sources>/old-units.json as `{"unit", "from", "to"}`: `<file>:` for the whole,
-and `<file>:<function>` or `<file>:<Class>.<method>` for each one a .py file holds.
+Any other file of the old skill gives one row that names it. A script also gives a row for each of its rules in
+<sources>/old-rules.json, which Claude writes by following work-scripts.md. A script is a .py file, a file that starts
+with `#!`, or any other file in `scripts/`. A rule's row also has the rule's `line` and `reads`, and its source is
+`old:<unit>`. Each part of a script that old-rules.json has to cover is a unit, written to <sources>/old-units.json as
+`{"unit", "from", "to"}`: `<file>:` for the whole file, and `<file>:<function>` or `<file>:<Class>.<method>` for each
+function or method in a .py file.
 
-A row listed on an earlier run keeps its id, and <sources>/rulings.json keeps its ruling, beside its `settings` and the
-`skill` the folder is for. A row that is no longer there goes, unless the skill still says it, where its ruling's
-`line` or `rule` names and no kept row's does: then it stays, ruled `drop`, until that is taken out.
+A row listed by an earlier run keeps its id, and <sources>/rulings.json keeps its ruling, along with the `settings` and
+the `skill` the folder is for. A row that is no longer in the sources is removed, unless the skill still says it at the
+`line` or `rule` its ruling names, and no kept row's ruling names that place too. In that case it stays, ruled `drop`,
+until those words are taken out of the skill.
 
-Stops, writing nothing, when <out> isn't named action-object or isn't in a plugin's skills folder. Stops, leaving no
-more than that .gitignore, when <sources> holds a file that is neither words nor a run's, sits inside <out>, was used
-for another skill, or has lost the rows or the old skill its rulings are for; when there is no row to list; when a
-file of words isn't UTF-8 text; when a run's JSON file can't be read; or when the old skill can't be copied whole.
+Stops without writing anything when <out> isn't named in action-object form or isn't in a plugin's skills folder.
+Stops, writing nothing but that .gitignore, in these cases: <sources> contains a file that is neither the owner's words
+nor one a run wrote, is inside <out>, was used for another skill, or has lost the rows or the old skill its rulings are
+for; there are no rows to list; a file of words isn't UTF-8 text; a JSON file from a run can't be read; or the old
+skill can't be copied in full.
 """
 
 import argparse
@@ -52,7 +58,7 @@ from markdown_it import MarkdownIt
 from rulings import carried
 
 CONFIG: dict[str, Any] = json.loads((Path(__file__).resolve().parents[1] / "sort.json").read_text(encoding="utf-8"))
-# what the runs leave in the working folder, beside the owner's words
+# the files runs leave in the working folder, next to the owner's words
 SENTENCES, RULINGS, UNITS, OLD_RULES, DROPPED, OLD = OURS = (
     "sentences.json",
     "rulings.json",
@@ -61,19 +67,19 @@ SENTENCES, RULINGS, UNITS, OLD_RULES, DROPPED, OLD = OURS = (
     "dropped.md",
     "old",
 )
-# beside the rulings: whose they are, and the model and effort it runs on
+# stored next to the rulings: the skill they are for, and the model and effort it runs on
 BESIDE = SKILL, SETTINGS = "skill", "settings"
 WORDS = (".md", ".txt")
 MARKDOWN = MarkdownIt("commonmark").enable("table").disable("html_block")
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---(?:\n|\Z)", re.DOTALL)
-HOOKS = re.compile(r"^hooks:.*\n?(?:[ \t].*\n?)*", re.MULTILINE)  # in the frontmatter, with the lines under it
-NAME = re.compile(r"[a-z]+-[a-z]+")  # a skill's folder: two words, action-object
-WHOLE = ("fence", "code_block")  # the blocks that are one row, as written
+HOOKS = re.compile(r"^hooks:.*\n?(?:[ \t].*\n?)*", re.MULTILINE)  # the frontmatter's hooks, with the lines under it
+NAME = re.compile(r"[a-z]+-[a-z]+")  # a skill's folder name: two words, action then object
+WHOLE = ("fence", "code_block")  # the blocks that each become one row, as written
 CELL = ("th_open", "td_open")
 
 
 def sentences(prose: str) -> list[str]:
-    """Split prose into its sentences, in order, each with its closing marks."""
+    """Split prose into sentences, in order, each keeping its closing punctuation."""
     found: list[str] = []
     words: list[str] = []
     for word in prose.split():
@@ -86,19 +92,19 @@ def sentences(prose: str) -> list[str]:
 
 
 def texts(markdown: str) -> list[str]:
-    """Cut a markdown file into the texts that each get a row, losing no line but the frontmatter's hooks.
+    """Split a markdown file into the texts that each get a row, losing no line except the frontmatter's hooks.
 
-    In order: the sentences of each block of prose, each `#` heading and code block as written, and each line no
-    block claims.
+    In order, these are the sentences of each block of prose, each `#` heading and code block as written, and each
+    line that isn't part of one of those.
     """
-    # each line of the frontmatter is made a block
+    # turn each line of the frontmatter into its own block
     markdown = FRONTMATTER.sub(lambda front: HOOKS.sub("", front[1]).replace("\n", "\n\n") + "\n\n", markdown)
     lines = markdown.splitlines()
-    found = {number: [line.strip()] for number, line in enumerate(lines)}  # a line is a row until a block claims it
-    opener, marks = "", ""  # the token before this one, which opens its block: its type, and the marks that made it
+    found = {number: [line.strip()] for number, line in enumerate(lines)}  # each line is a row until a block takes it
+    opener, marks = "", ""  # the token before this one, which opens its block: its type and its markup
     for token in MARKDOWN.parse("\n".join(lines)):
         start, end = token.map or (0, 0)
-        if token.type in WHOLE:  # keeps its indent, so a comment in code never reads as a heading
+        if token.type in WHOLE:  # keep its indent, so a comment in code is never read as a heading
             claimed = ["\n".join(lines[start:end]).rstrip()]
         elif token.type == "inline" and marks.startswith("#"):
             claimed = [lines[start].strip()]
@@ -106,7 +112,7 @@ def texts(markdown: str) -> list[str]:
             claimed = sentences(token.content)
         else:
             claimed = None
-        if claimed is not None:  # the block's first line takes its rows, its other lines none
+        if claimed is not None:  # the block's rows go on its first line, and its other lines get none
             found |= {number: claimed if number == start else [] for number in range(start, end)}
         opener, marks = token.type, token.markup
     rows = [text for claimed in found.values() for text in claimed]
@@ -114,7 +120,10 @@ def texts(markdown: str) -> list[str]:
 
 
 def functions(node: ast.AST, within: str = "") -> list[tuple[str, ast.FunctionDef | ast.AsyncFunctionDef]]:
-    """Find each function under a node, with its name, a method's as `Class.name`; one inside another is part of it."""
+    """Find each function under a node, with its name, written `Class.name` for a method.
+
+    A function nested inside another counts as part of it.
+    """
     found: list[tuple[str, ast.FunctionDef | ast.AsyncFunctionDef]] = []
     for child in ast.iter_child_nodes(node):
         if isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef):
@@ -125,12 +134,12 @@ def functions(node: ast.AST, within: str = "") -> list[tuple[str, ast.FunctionDe
 
 
 def units(name: str, script: Path) -> list[dict[str, Any]]:
-    """List the parts of an old script its rules have to cover: the whole, then each function Python finds in it."""
+    """List the parts of an old script that its rules have to cover: the whole script, then each function in it."""
     text = script.read_text(encoding="utf-8", errors="replace")
     try:
         tree = ast.parse(text if script.suffix == ".py" else "")
     except SyntaxError, ValueError:
-        tree = ast.parse("")  # Python can't read it, so it is one part
+        tree = ast.parse("")  # Python can't parse it, so it is one part
     whole = {"unit": f"{name}:", "from": 1, "to": max(1, len(text.splitlines()))}
     return [
         whole,
@@ -139,7 +148,7 @@ def units(name: str, script: Path) -> list[dict[str, Any]]:
 
 
 def old_files(old: Path) -> tuple[dict[str, Path], list[str]]:
-    """Find the old skill's files to list, each by its path in it, in name order; and a line for those skipped."""
+    """Find the old skill's files to list, by their path in it and in name order, and a line for each group skipped."""
     names = sorted(path.relative_to(old) for path in old.rglob("*", recurse_symlinks=True) if path.is_file())
     skipped = {pattern: [name for name in names if name.full_match(pattern)] for pattern in CONFIG["old_skipped"]}
     files = {name.as_posix(): old / name for name in names if not any(name in each for each in skipped.values())}
@@ -149,13 +158,13 @@ def old_files(old: Path) -> tuple[dict[str, Path], list[str]]:
 
 
 def is_script(name: str, path: Path) -> bool:
-    """Tell whether a file of the old skill is a script, by its path in the skill and its first bytes."""
+    """Return whether a file of the old skill is a script, judging by its path in the skill and its first bytes."""
     runs = path.suffix == ".py" or name.startswith("scripts/") or path.read_bytes().startswith(b"#!")
     return runs and path.suffix != ".md"
 
 
 def read(path: Path, name: str) -> list[str]:
-    """Cut a file of words into the texts that each get a row.
+    """Split a file of words into the texts that each get a row.
 
     Raises:
         ValueError: It isn't UTF-8 text.
@@ -169,9 +178,9 @@ def read(path: Path, name: str) -> list[str]:
 
 
 def listing(sources: Path, files: dict[str, Path], before: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """List the owner's words, then the old skill's files, then its scripts' rules, a row per text.
+    """List the owner's words, then the old skill's files, then the rules in its scripts, one row per text.
 
-    A row's id is the one it had in `before`, or the next new one.
+    A row keeps the id it had in `before`, or gets the next new one.
     """
     words = [path for path in sorted(sources.glob("[!.]*")) if path.suffix in WORDS and path.name != DROPPED]
     found: list[dict[str, Any]] = [{"source": path.name, "text": text} for path in words for text in read(path, path)]
@@ -204,23 +213,23 @@ def listing(sources: Path, files: dict[str, Path], before: list[dict[str, Any]])
 
 
 def misplaced(out: Path) -> str:
-    """Find why a folder can't be a skill's, by its name and where it is: the line saying so, or nothing."""
+    """Find why a folder can't hold a skill, from its name and location; return the message, or an empty string."""
     if not NAME.fullmatch(out.resolve().name):
-        return f"{out} isn't named action-object, two lowercase words and a hyphen; rename it"
+        return f"{out} isn't named action-object, two lowercase words joined by a hyphen; rename it"
     skills = out.resolve().parent
     if skills.name != "skills" or not (skills.parent / ".claude-plugin" / "plugin.json").is_file():
-        return f"{out} isn't in a plugin's skills folder, where its hook is found; give <plugin>/skills/<name>"
+        return f"{out} isn't in a plugin's skills folder, where its hook is looked up; use <plugin>/skills/<name>"
     return ""
 
 
 def unfit(sources: Path, out: Path, skill: str, before: list[dict[str, Any]], ruled: dict[str, Any]) -> str:
-    """Find why a folder can't be the skill's working folder, by what it holds and where it is.
+    """Find why a folder can't be the skill's working folder, from what it contains and where it is.
 
-    Gives the line saying so, or nothing.
+    Returns the message saying why, or an empty string.
     """
     extra = sorted(path.name for path in sources.glob("[!.]*") if path.suffix not in WORDS and path.name not in OURS)
     if extra:
-        return f"{sources} holds {', '.join(extra)}; it takes only .md and .txt files, so take them out"
+        return f"{sources} contains {', '.join(extra)}, but it should only contain .md and .txt files; take them out"
     if sources.resolve().is_relative_to(out.resolve()):
         return f"{sources} is inside {out}; keep the sources outside the skill's folder"
     if ruled.get(SKILL, skill) != skill:
@@ -235,10 +244,10 @@ def unfit(sources: Path, out: Path, skill: str, before: list[dict[str, Any]], ru
 
 
 def load(path: Path, kind: type) -> Any:  # ruff: ignore[any-type]: a list of rows or the rulings by id
-    """Read a JSON file an earlier run left; an empty `kind` when it isn't there.
+    """Read a JSON file an earlier run left; return an empty `kind` when the file isn't there.
 
     Raises:
-        ValueError: It doesn't hold one.
+        ValueError: The file doesn't contain valid JSON of that kind.
 
     """
     if not path.exists():
@@ -246,10 +255,10 @@ def load(path: Path, kind: type) -> Any:  # ruff: ignore[any-type]: a list of ro
     try:
         found = json.loads(path.read_text(encoding="utf-8"))
     except ValueError as error:
-        message = f"{path} isn't JSON; mend it: {error}"
+        message = f"{path} isn't valid JSON; fix it: {error}"
         raise ValueError(message) from error
     if not isinstance(found, kind):
-        message = f"{path} doesn't hold a JSON {'list' if kind is list else 'object'}; mend it"
+        message = f"{path} doesn't contain a JSON {'list' if kind is list else 'object'}; fix it"
         raise ValueError(message)  # ruff: ignore[type-check-without-type-error]: a file's fault, not the caller's
     return found
 
@@ -260,11 +269,11 @@ def save(path: Path, value: object) -> None:
 
 
 def list_all(sources: Path, out: Path) -> list[str]:
-    """Write the old skill's copy, its scripts' units, the rows and their rulings; gives the lines saying how many.
+    """Write the copy of the old skill, the units of its scripts, the rows and their rulings; return the counts.
 
     Raises:
-        ValueError: The listing stops, and why.
-        OSError: The old skill can't be copied whole.
+        ValueError: The listing stops; the message says why.
+        OSError: The old skill can't be copied in full.
 
     """
     if stop := misplaced(out):
@@ -278,20 +287,20 @@ def list_all(sources: Path, out: Path) -> list[str]:
     if stop := unfit(sources, out, skill, before, ruled):
         raise ValueError(stop)
     old = sources / OLD
-    # a run writes in `out` only once the rows are ruled, so with no ruling a skill there is taken for the old one
+    # a run writes to `out` only after the rows are ruled, so with no rulings yet, a skill there must be the old one
     uncopied = out.is_dir() and not old.exists() and not ruled.keys() - BESIDE
     files, skipped = old_files(out if uncopied else old)
     parts = [unit for name, path in files.items() if is_script(name, path) for unit in units(name, path)]
     rows = listing(sources, files, before)
     if not rows:
-        stop = f"{out} holds no skill and {sources} no words; say there, in a .md file, what the skill is for"
+        stop = f"{out} has no skill and {sources} has no words; write a .md file there that says what the skill is for"
         raise ValueError(stop)
     rows, rulings = carried(out, rows, before, ruled)
     if uncopied:
         try:
             shutil.copytree(out, old)
         except OSError:
-            shutil.rmtree(old, ignore_errors=True)  # the next run would take half a copy for the whole
+            shutil.rmtree(old, ignore_errors=True)  # otherwise the next run would take a partial copy for a full one
             raise
     settings = {SETTINGS: ruled[SETTINGS]} if SETTINGS in ruled else {}
     save(sources / UNITS, parts)
@@ -301,7 +310,7 @@ def list_all(sources: Path, out: Path) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """List the folders named on the command line into the working folder; 0 when written, 1 when it stops."""
+    """List the folders given on the command line into the working folder; return 0 when written, 1 when it stops."""
     parser = argparse.ArgumentParser(description="List a skill's sources and its old skill as rows.")
     parser.add_argument("sources", type=Path, help="the working folder, holding the owner's words in .md or .txt files")
     parser.add_argument("out", type=Path, help="the skill's folder, holding the old skill when there is one")

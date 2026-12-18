@@ -1,8 +1,9 @@
 # Copyright 2026 Bold Minds
-"""Unit tests for tools/call_skill.py: each case of call_skill_cases.json, then all a run prints, and tells claude.
+"""Unit tests for tools/call_skill.py: each case in call_skill_cases.json, checking all a run prints and sends claude.
 
-Every case's folder also holds the two scripts of call_skill_files/: a stand-in claude, and a check that says what the
-case's says.txt has for each time it runs. The settings are the JSON's own, so a change to run.json changes no case.
+Every case's folder also contains the two scripts in call_skill_files/: a stand-in claude, and a check that prints the
+next line of the case's says.txt each time it runs. The settings come from the JSON file, so changing run.json doesn't
+change any case.
 """
 
 import json
@@ -27,7 +28,7 @@ STAND_INS = {
 
 
 def put(root: Path, case: dict[str, Any]) -> None:
-    """Write the two scripts and the case's files, each script runnable, less what is gone."""
+    """Write the two scripts and the case's files, make each script executable, and delete the files listed as gone."""
     case_folder.put(root, STAND_INS | case["files"])
     for script in (root / "bin" / "claude", *root.glob("*.sh")):
         script.chmod(0o755)
@@ -36,7 +37,7 @@ def put(root: Path, case: dict[str, Any]) -> None:
 
 
 def run(root: Path, given: list[str]) -> tuple[int, list[str], list[list[str]]]:
-    """Run call() on the folder's skill; gives the exit code, the lines, and each session and prompt claude got."""
+    """Run call() on the folder's skill; return the exit code, the lines, and each session and prompt claude got."""
     printed: list[str] = []
     claude = shutil.which("claude", path=root / "bin")
     pairs = [pair.replace("<root>", str(root)) for pair in given]
@@ -52,7 +53,7 @@ class TestCall(unittest.TestCase):
     maxDiff = None
 
     def setUp(self) -> None:
-        """Give the settings."""
+        """Use the test settings."""
         self.enterContext(mock.patch.dict(call_skill.DEFAULTS, CASES["settings"]))
 
     def test_call_succeeds(self) -> None:
@@ -83,10 +84,10 @@ class TestCall(unittest.TestCase):
 
 
 class TestMain(unittest.TestCase):
-    """main() runs the skill named on the command line, in the folder it is in, with run.json's settings."""
+    """main() runs the skill given on the command line, in the current folder, with run.json's settings."""
 
     def test_main_succeeds(self) -> None:
-        """The lines print, and the exit code is the run's."""
+        """The lines are printed, and the exit code is the run's."""
         with tempfile.TemporaryDirectory() as folder:
             # Arrange
             case = CASES["runs"]["Claude gets a work file and the inputs, then, in that session, what a check found"]

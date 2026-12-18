@@ -18,7 +18,7 @@
         "saved": "Saved. Claude reads your answers from here."
       }
     },
-    "notes written before the store is read leave the answer there": {
+    "notes written before the store is read keep the answer": {
       "steps": [["wait", 3000], ["press", "Q1", "agree"], ["wait", 3000], ["reload"], ["note", "Q1", "Yes!"], ["wait", 3000]],
       "has": {
         "store": {"Q1": {"agree": true, "notes": "Yes!"}},
@@ -38,7 +38,7 @@
         "saved": "Saved. Claude reads your answers from here."
       }
     },
-    "an answer changed while the one before it is written": {
+    "an answer changed while the previous one is being written": {
       "steps": [
         ["wait", 3000],
         ["note", "Q2", "Bras"],
@@ -58,7 +58,7 @@
         "saved": "Saved. Claude reads your answers from here."
       }
     },
-    "a tab opened earlier leaves what another gave": {
+    "a tab opened earlier doesn't undo what another tab gave": {
       "steps": [
         ["wait", 3000],
         ["wait", 3000, "tab 2"],
@@ -78,7 +78,7 @@
         "saved": "Saved. Claude reads your answers from here."
       }
     },
-    "the store is back: it is sent by itself": {
+    "the store is back, so the answer is sent automatically": {
       "steps": [["wait", 3000], ["store", "down"], ["press", "Q1", "disagree"], ["wait", 3000], ["store", "up"], ["wait", 15000]],
       "has": {
         "store": {"Q1": {"agree": false}},

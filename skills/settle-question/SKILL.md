@@ -1,6 +1,6 @@
 ---
 name: settle-question
-description: Settle one question that came up in work, from the owner's words, the work's files and the installed tools, or hand it back as a default, as a question with one pick, or as returned when the question falls short. Other skills run it on each question they are about to ask the owner, and wait for it; the owner can also run it by hand.
+description: Settle one question that came up during the work, using the owner's words, the work's files and the installed tools. If they don't settle it, hand it back as a default, as a question for the owner with one suggested answer, or as returned when the question itself is incomplete. Other skills run it on each question they are about to ask the owner, and wait for the result; the owner can also run it by hand.
 arguments: [question, work, words]
 model: sonnet
 effort: medium
@@ -18,13 +18,13 @@ The owner is the person the work is for. The caller is often another skill.
 | --- | --- |
 | `question` | What must be chosen, and what the work can't do until it is. |
 | `work` | The files or folders the question came up in, separated by spaces. |
-| `words` | A file that holds the owner's words, what they said or decided that bears on it, with dates where known. |
+| `words` | A file with the owner's words: what they said or decided that bears on the question, with dates where known. |
 
-`work` and `words` may each be none.
+`work` and `words` can each be left out.
 
 ## Out
 
-These lines, in this order, and nothing before or after them:
+Reply with these lines, in this order, and nothing before or after them:
 
 ```
 Result: settled | default | question | returned
@@ -37,16 +37,16 @@ Lacks: <what the question lacks>
 New question: <what must be chosen>; blocks: <what the work can't do until it is>
 ```
 
-- `settled` has `Answer:` and `Source:`.
-- `default` has `Answer:` and `Why:`.
-- `question` has `Pick:` and `Why:`.
-- `returned` has `Lacks:`.
-- Any of them may have `New question:` lines, as many as it needs.
-- Every result has `Result:` and `Question:`, and no line that isn't its own.
-- `Source:` names a file by its full path.
-- When a source quotes a file, the quote is in that file, on that line.
-- A pick has no blank left to fill in, and takes nothing for a fact that nobody said.
-- Don't reply with a `Would answer:` line that names a tool that isn't installed.
+- A `settled` result has `Answer:` and `Source:`.
+- A `default` result has `Answer:` and `Why:`.
+- A `question` result has `Pick:` and `Why:`.
+- A `returned` result has `Lacks:`.
+- Any result can add as many `New question:` lines as it needs.
+- Every result has `Result:` and `Question:`, and no line that belongs to a different result.
+- `Source:` gives the file's full path.
+- When `Source:` quotes a file, the quote must be on that line of that file.
+- A pick is a complete answer with no blank left to fill in, and it doesn't treat as fact anything that nobody said.
+- Don't reply with a `Would answer:` line that mentions a tool that isn't installed.
 
 ## Think
 
@@ -54,15 +54,15 @@ New question: <what must be chosen>; blocks: <what the work can't do until it is
 
 ## Act
 
-1. Check each input against `## In`. When `question` is not given, write nothing and reply `Missing: question: what must be chosen, and what the work can't do until it is`. When it doesn't say what must be chosen, or what the work can't do until it is, the result is `returned`; reply with it, and read nothing else.
-2. Only read: never change a file, and never start anything that costs money.
-3. Never settle what only the owner can say: what they meant, what to drop, what they like, or an approval. That is always `question`, whatever you found.
+1. Check each input against `## In`. If `question` isn't given, don't write anything, and reply `Missing: question: what must be chosen, and what the work can't do until it is`. If the question doesn't say what must be chosen, or what the work can't do until it is chosen, the result is `returned`: reply with it, and don't read anything else.
+2. Only read. Don't change any file, and don't start anything that costs money.
+3. Don't settle anything only the owner can decide: what they meant, what to drop, what they like, or whether they approve. Those are always a `question`, whatever you found.
 4. Look in the owner's words, then the work, then other files, then the installed tools, in that order.
-5. When the owner said two different things, the later one stands, and so does one that replaces a provisional one.
-6. A source has to settle the question, not only mention it. One that only comes near settles nothing, and `Why:` gives it.
-7. If anything said, decided or in the inputs settles it, or an installed MCP or tool does, the result is `settled`, with the quote and its file and line, the file and line, or the tool, as `Source:`.
+5. When the owner said two different things, the later one stands, and so does anything that replaces something they called provisional.
+6. A source has to settle the question, not just mention it. A source that only comes close settles nothing, and you mention it in `Why:`.
+7. If anything that was said or decided, anything in the inputs, or an installed MCP server or tool settles it, the result is `settled`. Its `Source:` is the quote with its file and line, just the file and line, or the tool.
 8. When nothing settles it and it is easy to undo, the result is `default`.
-9. When nothing settles it and it is hard to undo, the result is `question`. Hard to undo means it spends money, it would cost more than an hour to change later, or somebody outside would see it. When the answer turns on a fact only the owner knows, pick one that needs no such fact, named in full, never one that hands the question back.
-10. Answer only the question you were given. Anything the work can go on without stays out.
-11. When settling it turns up another choice the work can't go on without, such as a case the answer doesn't cover, add a `New question:` line and leave it unanswered: answering it here commits the owner to a choice they never saw.
-12. Write the reply to a new file from `mktemp`. Run `${CLAUDE_SKILL_DIR}/scripts/check_result.py <the file> question=<question> work=<work> words=<words>` as it stands, never through `python`: its first line starts it. Quote each value so the shell takes it as written, with its apostrophes, backticks and `$`. Fix what it prints until it prints `FAILS: 0`. Then reply with what the file holds, word for word, with no code fence around it and nothing else.
+9. When nothing settles it and it is hard to undo, the result is `question`. Hard to undo means it spends money, it would take more than an hour to change later, or someone outside would see it. If the answer depends on a fact only the owner knows, pick an answer that doesn't need that fact, and spell it out in full. Never pick one that hands the question back.
+10. Answer only the question you were given. Leave out anything the work can go on without.
+11. If settling it turns up another choice the work can't go on without, such as a case the answer doesn't cover, add a `New question:` line and leave it unanswered, because answering it here would commit the owner to a choice they never saw.
+12. Write the reply to a new file made with `mktemp`. Run `${CLAUDE_SKILL_DIR}/scripts/check_result.py <the file> question=<question> work=<work> words=<words>` directly, never through `python`, because its first line sets up how it runs. Quote each value so the shell passes it through unchanged, including any apostrophes, backticks and `$`. Fix whatever it reports until it prints `FAILS: 0`. Then reply with exactly what the file contains, with no code fence around it and nothing else.

@@ -4,16 +4,17 @@
 # requires-python = "==3.14.*"
 # dependencies = []
 # ///
-"""Check the unit tests of a written skill's check: they are there, and they pass.
+"""Check that a written skill's check has unit tests, and that they pass.
 
 Usage (the first line runs it through uv, which fetches the pinned Python):
     check_tests.py <skill folder>
 
-skill_check runs them, with the packages the check's own header pins, itself among them, and fails them when a rule has
-no case. Prints a line per broken rule, `<rule> <where>: <what the rule says>. Fix: <its fix>`, both from
-rules.json, with what the tests printed under T2's; then, when the tests are there, `FAILS: <n>`, how many failed.
-Exits 0 at `FAILS: 0`, else 1. A skill with no check that runs on skill_check has nothing to test; check_sort.py allows
-that only of one that starts a workflow.
+skill_check runs the tests with the packages pinned in the check's own header, skill_check among them, and fails them
+when a rule has no case. Prints a line for each broken rule, `<rule> <where>: <what the rule says>. Fix: <its fix>`,
+with the wording and the fix taken from rules.json, and puts what the tests printed under the T2 line. Then, when the
+tests exist, prints `FAILS: <n>`, the number of tests that failed. Exits 0 when it prints `FAILS: 0`, and 1 otherwise.
+A skill with no check built on skill_check has nothing to test, and check_sort.py allows that only for a skill that
+starts a workflow.
 """
 
 import argparse
@@ -29,7 +30,7 @@ FAILED = re.compile(r"(?:failures|errors)=(\d+)")  # in the last line unittest p
 
 
 def run(script: Path) -> tuple[bool, str]:
-    """Run a check's tests with the packages the check pins: whether they passed, and what they printed."""
+    """Run a check's tests with the packages the check pins; return whether they passed and what they printed."""
     command = ["uv", "run", "--quiet", "--no-project", "--python", PYTHON, "--with-requirements", str(script)]
     command += ["python", "-B", "-m", "skill_check.testing", str(script)]
     # uv and python are fixed, and the tests are the skill's own
@@ -40,9 +41,9 @@ def run(script: Path) -> tuple[bool, str]:
 
 
 def check(out: Path) -> tuple[list[str], int | None]:
-    """Hold a written skill's tests to the rules; gives a line for the one that broke, and how many tests failed.
+    """Check a written skill's tests; return a line for the rule that broke, and how many tests failed.
 
-    How many is None when there are no tests to run.
+    The count is None when there are no tests to run.
     """
     checks = [script for script in (out / "scripts").glob("check_*.py") if ENDS.search(script.read_text("utf-8"))]
     if not checks:
@@ -58,9 +59,9 @@ def check(out: Path) -> tuple[list[str], int | None]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Check the skill named on the command line and print the lines; 0 when no rule is broken, else 1."""
+    """Check the skill given on the command line and print the result; return 0 when no rule is broken, else 1."""
     parser = argparse.ArgumentParser(description="Check the unit tests of a written skill's check.")
-    parser.add_argument("skill", type=Path, help="the skill's folder, in its plugin")
+    parser.add_argument("skill", type=Path, help="the skill's folder inside its plugin")
     args = parser.parse_args(argv)
     return report(*check(args.skill.resolve()))
 

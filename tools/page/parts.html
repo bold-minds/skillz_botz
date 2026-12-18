@@ -1,12 +1,12 @@
 {#
-  What a page is made of: `{% from "parts.html" import card, facts, table, steps, code, quote, drawing %}`.
+  The building blocks of a page: `{% from "parts.html" import card, facts, table, steps, code, quote, drawing %}`.
 
-  All data is escaped; only drawing lets markup through. A list with nothing in it shows as "None."
+  All data is escaped, and only drawing lets markup through. An empty list shows as "None."
 #}
 
 {#
-  A box with a heading that links to itself. Its body is what the call wraps: {% call card(title, id) %}...{% endcall %}.
-  When the card is for a group of the page's drawings, place gives it that group's colour: 1 for the first.
+  A box with a heading that links to itself. Its body is whatever the call wraps: {% call card(title, id) %}...{% endcall %}.
+  When the card is for a group in the page's drawings, place gives it that group's colour: 1 for the first group.
 #}
 {% macro card(title, id, place=0) %}
 <section class="card{{ ' c%d' % place if place }}" id="{{ id }}">
@@ -28,7 +28,7 @@
 {% endif %}
 {% endmacro %}
 
-{# A table; on a phone each row stacks, each value under its head. rows: a list of cells for each, in the heads' order #}
+{# A table; on a phone each row stacks, with each value under its heading. rows: a list of cells per row, in heads order #}
 {% macro table(heads, rows) %}
 {% if rows %}
 <table>
@@ -44,7 +44,7 @@
 {% endif %}
 {% endmacro %}
 
-{# A numbered list that links to cards. items: [{"title": ..., "id": ...}, ...], the title and id their cards have #}
+{# A numbered list that links to cards. items: [{"title": ..., "id": ...}, ...], with the same title and id as their cards #}
 {% macro steps(items) %}
 {% if items %}
 <ol class="steps">
@@ -57,7 +57,7 @@
 {% endif %}
 {% endmacro %}
 
-{# An example, laid out as written, under what kind it is: a language, or a file's name #}
+{# An example, laid out exactly as written, under a label saying what it is: a language, or a file name #}
 {% macro code(text, kind) %}
 <figure class="code"><figcaption>{{ kind }}</figcaption><pre><code>{{ text }}</code></pre></figure>
 {% endmacro %}
@@ -71,14 +71,15 @@
 {% endmacro %}
 
 {#
-  An SVG, no wider than the page, in the page's own colours and type. On a phone it shrinks to about 320 wide, its text
-  too, so draw it tall, not wide. It holds only shapes, text and arrows, with no style and no class: make-page names
-  anything else it finds.
+  An SVG, no wider than the page, in the page's own colours and fonts. On a phone it shrinks to about 320 wide, text
+  included, so draw it tall, not wide. It may contain only shapes, text and arrows, with no style and no class; make-page
+  reports anything else it finds.
 
-  A box that can be coloured is a <g data-part="<name>"> holding a shape. groups: {"<group>": ["<part>", ...], ...},
-  only parts this drawing has. A group's colour comes from its place, so give each drawing of a page every group, in the
-  same order, with no parts where it has none. There are eight colours; a part of a later group, or of none, stays plain.
-  key says what the colours mean, before the groups that have a part here. With no groups, {}, there is no key.
+  A box that can be coloured is a <g data-part="<name>"> that contains a shape. groups: {"<group>": ["<part>", ...], ...},
+  listing only parts this drawing has. A group's colour comes from its position, so give every drawing on a page every
+  group, in the same order, with an empty list where the drawing has no parts for it. There are eight colours; a part in
+  a later group, or in no group, stays plain. key is the label that explains the colours, shown before the groups that
+  have a part here. With no groups, {}, there is no key.
 #}
 {% macro drawing(svg, caption, groups, key) %}
 <figure class="drawing">

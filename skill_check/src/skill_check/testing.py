@@ -1,7 +1,8 @@
 # Copyright 2026 Bold Minds
 """Run the unit tests of a skill's check: `python -m skill_check.testing <the check>`. The skill gives only the cases.
 
-They are in `tests/check_<output>.json` in the skill's folder, named as the check is. It is this, with more cases:
+The cases are in `tests/check_<output>.json` in the skill's folder, named after the check. The file looks like this,
+with more cases:
 
     {
       "succeeds": {
@@ -12,14 +13,15 @@ They are in `tests/check_<output>.json` in the skill's folder, named as the chec
       }
     }
 
-Each case runs the check as its caller does, and all the check prints is held to what the case says. A case that gives
-no inputs runs as the hook too, since a hook gives none; so does every passing one, without its inputs. Every skill is
-tested on a reply that only says an input is missing, `only that <input> is missing`; a case of that name replaces it.
+Each case runs the check the way its caller does, and everything the check prints is compared with what the case
+expects. A case that gives no inputs also runs as the hook, since a hook gets no inputs; so does every passing case,
+with its inputs left out. Every skill is also tested on a reply that only says an input is missing, in a case named
+`only that <input> is missing`; a case you give with that name replaces it.
 
-A file that most cases need is given once, in a `files` beside `succeeds` and `fails`. A case has it unless its own
-`files` gives another, or null when it isn't there.
+A file that most cases need can be given once, in a `files` object next to `succeeds` and `fails`. Every case gets that
+file unless its own `files` gives different contents, or null to say the file isn't there.
 
-It prints and exits as unittest does, or with a line for each thing that is wrong with the file.
+It prints and exits as unittest does, or prints a line for each problem with the file and exits.
 """
 
 import argparse
@@ -42,19 +44,20 @@ if TYPE_CHECKING:
     from collections.abc import Container
 
 AGAIN = "Reply again as `## Out` says, and with nothing else.\n"
-MUST = {"succeeds": {"reply"}, "fails": {"reply", "breaks"}}  # what a case of each table must hold
-MAY = {"inputs", "files", "env"}  # and what it may
+MUST = {"succeeds": {"reply"}, "fails": {"reply", "breaks"}}  # the keys a case in each table must have
+MAY = {"inputs", "files", "env"}  # and the keys it may also have
 
 
 @dataclass(frozen=True)
 class Case:
-    r"""A reply, and what stands around it. In every text, `<root>` is the folder the case's files are in.
+    r"""A reply and its surroundings. In every text, `<root>` stands for the folder the case's files are in.
 
-    `inputs` are the inputs given. `files` are what each file holds, by its path in the folder: its text, or anything
-    else but null, written as JSON. In a text, "\udcff" is a byte that isn't text, and one that starts with `#!` can be
-    run, so it can stand in for a command. `breaks` are the rules the reply breaks, in the order the check finds them:
-    each one's id, and where. `env` sets environment variables: `{"PATH": ""}` is a machine without the linter the
-    check runs, and `{"PATH": "<root>/bin:/usr/bin:/bin"}` one where the case's own `bin/` comes first.
+    `inputs` are the inputs given. `files` gives each file's contents by its path in the folder: a text, or any other
+    value except null, which is written as JSON. In a text, "\udcff" is a byte that isn't valid text, and a text that
+    starts with `#!` is made executable, so it can stand in for a command. `breaks` lists the rules the reply breaks, in
+    the order the check finds them: each rule's id, and where it breaks. `env` sets environment variables:
+    `{"PATH": ""}` stands for a machine without the linter the check runs, and `{"PATH": "<root>/bin:/usr/bin:/bin"}`
+    for one where the case's own `bin/` comes first.
     """
 
     reply: str
@@ -65,7 +68,7 @@ class Case:
 
 
 class CheckTests(unittest.TestCase):
-    """The tests of a skill's check; `main` gives the skill, and its cases by their names."""
+    """The tests of a skill's check. `main` sets the skill, and its cases by name."""
 
     skill: ClassVar[Skill]
     succeeds: ClassVar[dict[str, Case]]
@@ -74,13 +77,13 @@ class CheckTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        """Add what every skill is tested on, and find the broken replies that a hook can meet."""
+        """Add the cases every skill is tested on, and pick out the broken replies that a hook can receive."""
         missing = {f"only that {name} is missing": Case(f"Missing: {name}: a value") for name in cls.skill.inputs}
         cls.passing = missing | cls.succeeds
         cls.hooked = {name: case for name, case in cls.fails.items() if not case.inputs}
 
     def unproven(self) -> list[str]:
-        """Give what the cases leave unproven: each rule with no broken reply, replies that pass, the hook."""
+        """List what the cases leave unproven: a rule with no broken reply, no passing reply, or no case for a hook."""
         proven = {rule for case in self.fails.values() for rule, _ in case.breaks}
         gaps = {f"no case in `fails` breaks {rule}": rule in proven for rule in self.skill.rules}
         gaps["`succeeds` has no case"] = bool(self.succeeds)
@@ -88,7 +91,7 @@ class CheckTests(unittest.TestCase):
         return [gap for gap, is_proven in gaps.items() if not is_proven]
 
     def run_check(self, case: Case, root: Path, *, hook: bool = False) -> tuple[object, str, str]:
-        """Write a case's files and run the check on its reply; gives the exit code and what each stream got."""
+        """Write a case's files and run the check on its reply; return the exit code and what each stream got."""
         for name, held in case.files.items():
             text = held if isinstance(held, str) else json.dumps(held, ensure_ascii=False)
             (root / name).parent.mkdir(parents=True, exist_ok=True)
@@ -116,7 +119,7 @@ class CheckTests(unittest.TestCase):
         return code, out.getvalue(), err.getvalue()
 
     def printed(self, case: Case, root: Path) -> str:
-        """Write what the check prints for the rules a case breaks: a line each, then the count."""
+        """Build what the check should print for the rules a case breaks: one line per rule, then the count."""
         lines = [self.skill.line(rule, where.replace("<root>", str(root))) for rule, where in case.breaks]
         return "".join(f"{line}\n" for line in lines) + f"FAILS: {len(lines)}\n"
 
@@ -129,7 +132,7 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(gaps, [])
 
     def test_check_succeeds(self) -> None:
-        """A reply that breaks no rule prints the zero count."""
+        """A reply that breaks no rule prints a count of zero."""
         for name, case in self.passing.items():
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 # Arrange
@@ -155,7 +158,7 @@ class CheckTests(unittest.TestCase):
                 self.assertEqual(result, (1, self.printed(case, root), ""))
 
     def test_check_succeeds_with_hook(self) -> None:
-        """A reply that breaks no rule lets the turn end, with no inputs to go by."""
+        """A reply that breaks no rule lets the turn end, even with no inputs to go by."""
         for name, case in self.passing.items():
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 # Arrange
@@ -168,7 +171,7 @@ class CheckTests(unittest.TestCase):
                 self.assertEqual(result, (0, "", ""))
 
     def test_check_fails_with_hook(self) -> None:
-        """A broken reply is sent back: the lines and what to do, on both streams."""
+        """A broken reply is sent back with its lines and what to do, on both stdout and stderr."""
         for name, case in self.hooked.items():
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 # Arrange
@@ -183,10 +186,10 @@ class CheckTests(unittest.TestCase):
 
 
 def once(pairs: list[tuple[str, object]]) -> dict[str, object]:
-    """Read a JSON object, in which a second case of one name would take the first one's place unseen.
+    """Read a JSON object, refusing a repeated name, which would otherwise silently replace the first case.
 
     Raises:
-        ValueError: A name is given twice.
+        ValueError: A name appears twice.
 
     """
     names = [name for name, _ in pairs]
@@ -197,21 +200,21 @@ def once(pairs: list[tuple[str, object]]) -> dict[str, object]:
 
 
 def wrong(tables: object, rules: Container[str]) -> list[str]:
-    """Say each thing that would keep a case from being run as its writer meant it."""
+    """List each problem that would stop a case from running the way its author meant."""
     if not isinstance(tables, dict) or not all(isinstance(cases, dict) for cases in tables.values()):
-        return ["must hold `succeeds` and `fails`, cases by their names, and may hold `files`, each of them an object"]
+        return ["must have `succeeds` and `fails`, which list cases by name, and may have `files`; each is an object"]
     found = [
-        f"holds `{key}`, which isn't `files`, `succeeds` or `fails`" for key in tables if key not in {"files", *MUST}
+        f"has `{key}`, which isn't `files`, `succeeds` or `fails`" for key in tables if key not in {"files", *MUST}
     ]
     for where, name, case in ((table, *pair) for table in MUST for pair in tables.get(table, {}).items()):
         if not isinstance(case, dict) or not MUST[where] <= case.keys() <= MUST[where] | MAY:
             must, may = (", ".join(f"`{key}`" for key in sorted(keys)) for keys in (MUST[where], MAY))
-            found.append(f"the case `{name}` in `{where}` must hold {must}, and may hold only {may} beside it")
+            found.append(f"the case `{name}` in `{where}` must have {must}, and may also have only {may}")
             continue
         for broken in case.get("breaks", []):
             if not isinstance(broken, list) or [type(each) for each in broken] != [str, str]:
                 found.append(
-                    f"the case `{name}`: each of its `breaks` must be a list of two texts, a rule's id and where"
+                    f"the case `{name}`: each item in its `breaks` must be a list of two strings, a rule's id and where"
                 )
             elif broken[0] not in rules:
                 found.append(f"the case `{name}` breaks `{broken[0]}`, which isn't in rules.json")
@@ -219,7 +222,7 @@ def wrong(tables: object, rules: Container[str]) -> list[str]:
 
 
 def load(path: Path, rules: Container[str]) -> list[dict[str, Case]]:
-    """Read a skill's cases, those in `succeeds`, then those in `fails`; exits with a line for each thing wrong."""
+    """Read a skill's cases, first those in `succeeds`, then those in `fails`; exit with a line for each problem."""
     try:
         tables = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=once)
     except OSError as error:
@@ -233,7 +236,7 @@ def load(path: Path, rules: Container[str]) -> list[dict[str, Case]]:
 
 
 def with_files(every: dict[str, object], case: dict[str, Any]) -> Case:
-    """Give a case with the files that every case has, less those it says aren't there."""
+    """Build a case with the files every case shares, minus those this case says aren't there."""
     files = every | case.get("files", {})
     return Case(**case | {"files": {path: held for path, held in files.items() if held is not None}})
 

@@ -1,6 +1,6 @@
-// A stand-in for claude.ai's db, as its guide describes it: update merges and needs the document, set replaces it, and
-// each takes time. It is kept in the browser, at `db`, and is down while `store` is `down`. Two writes at once, which the
-// guide asks a page not to make, show beside what the browser keeps.
+// A stand-in for claude.ai's db, as its guide describes it: update merges into the document and needs it to exist, set
+// replaces it, and each one takes time. It is kept in the browser at `db`, and is down while `store` is `down`. Two
+// writes at once, which the guide asks a page not to make, are recorded next to what the browser keeps.
 const all = () => JSON.parse(localStorage.getItem("db") ?? "{}");
 const keep = (path, held) => localStorage.setItem("db", JSON.stringify({...all(), [path]: held}));
 const merge = (held, given) =>

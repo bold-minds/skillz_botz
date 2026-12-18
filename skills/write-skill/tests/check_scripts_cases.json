@@ -1,6 +1,6 @@
 {
   "passes": {
-    "every unit has a rule, on its first line or its last": {
+    "every unit has a rule, on its first or last line": {
       "old-units.json": [
         {"unit": "scripts/check_menu.py:", "from": 1, "to": 40},
         {"unit": "scripts/check_menu.py:prices", "from": 20, "to": 30}
@@ -11,11 +11,11 @@
         {"unit": "scripts/check_menu.py:prices", "line": 30, "rule": "a price is in euros", "reads": "output"}
       ]
     },
-    "a unit may hold no rule, with the reason": {
+    "a unit can have no rule if it gives the reason": {
       "old-units.json": [{"unit": "scripts/check_menu.py:", "from": 1, "to": 40}],
       "old-rules.json": [{"unit": "scripts/check_menu.py:", "line": 1, "none": "only runs it"}]
     },
-    "a rule may read the inputs, or the steps": {
+    "a rule can read the inputs or the steps": {
       "old-units.json": [
         {"unit": "scripts/check_menu.py:", "from": 1, "to": 40},
         {"unit": "scripts/check_menu.py:prices", "from": 20, "to": 30}
@@ -29,11 +29,11 @@
   },
 
   "breaks": {
-    "no rule is read yet": {
+    "no rules have been written yet": {
       "files": {"old-units.json": [{"unit": "scripts/check_menu.py:", "from": 1, "to": 40}]},
       "broken": "S4 scripts/check_menu.py: line 1"
     },
-    "only one of two functions of one name is covered": {
+    "only one of two functions with the same name is covered": {
       "files": {
         "old-units.json": [
           {"unit": "scripts/check_menu.py:prices", "from": 20, "to": 30},
@@ -50,21 +50,21 @@
       },
       "broken": "S4 scripts/check_menu.py:prices line 20"
     },
-    "a rule has no words": {
+    "a rule is blank": {
       "files": {
         "old-units.json": [{"unit": "scripts/check_menu.py:prices", "from": 20, "to": 30}],
         "old-rules.json": [{"unit": "scripts/check_menu.py:prices", "line": 20, "rule": " ", "reads": "output"}]
       },
       "broken": "S4 scripts/check_menu.py:prices line 20"
     },
-    "a none has no reason": {
+    "a unit marked none gives no reason": {
       "files": {
         "old-units.json": [{"unit": "scripts/check_menu.py:prices", "from": 20, "to": 30}],
         "old-rules.json": [{"unit": "scripts/check_menu.py:prices", "line": 20, "none": ""}]
       },
       "broken": "S4 scripts/check_menu.py:prices line 20"
     },
-    "a rule's line is before its unit": {
+    "a rule's line comes before its unit": {
       "files": {
         "old-units.json": [{"unit": "scripts/check_menu.py:prices", "from": 20, "to": 30}],
         "old-rules.json": [
@@ -74,7 +74,7 @@
       },
       "broken": "S5 scripts/check_menu.py:prices line 19"
     },
-    "a rule's line is after its unit": {
+    "a rule's line comes after its unit": {
       "files": {
         "old-units.json": [{"unit": "scripts/check_menu.py:prices", "from": 20, "to": 30}],
         "old-rules.json": [
@@ -84,7 +84,7 @@
       },
       "broken": "S5 scripts/check_menu.py:prices line 31"
     },
-    "a rule names no unit of the old skill": {
+    "a rule's unit isn't in the old skill": {
       "files": {
         "old-units.json": [{"unit": "scripts/check_menu.py:prices", "from": 20, "to": 30}],
         "old-rules.json": [
@@ -101,7 +101,7 @@
       "old-units.json": [{"unit": "scripts/check_menu.py:", "from": 1, "to": 40}],
       "old-rules.json": "["
     },
-    "the rules are in an object": {
+    "the rules are a JSON object, not a list": {
       "old-units.json": [{"unit": "scripts/check_menu.py:", "from": 1, "to": 40}],
       "old-rules.json": {"rules": []}
     },

@@ -34,7 +34,7 @@
   },
 
   "passes": {
-    "each planted rule got what its kind asks": {},
+    "each planted rule was handled the way its kind requires": {},
     "a script's rule is listed at the constant that holds its value": {
       "rows": {"R7": {"id": "R7", "source": "old:check.py:count", "text": "at most 9 beds", "line": 1}}
     },
@@ -58,7 +58,7 @@
   },
 
   "breaks": {
-    "a script's rule is taught, though a rule of the new skill checked it once": {
+    "a script's rule is taught, even though a rule of the new skill checks it": {
       "rulings": {"R7": {"goes_to": "teach", "line": "Nine beds at most.", "rule": "B1"}},
       "prints": {"script_only": "FAIL script_only: check.py:8 most beds -> R7 teach: at most 9 beds => nine beds at most"}
     },
@@ -66,19 +66,19 @@
       "rulings": {"R7": {"goes_to": "check", "rule": "B9"}},
       "prints": {"script_only": "FAIL script_only: check.py:8 most beds -> R7 check: at most 9 beds"}
     },
-    "a script's rule was never listed, only another of the same script": {
+    "a script's rule was never listed, only another rule from the same script": {
       "rows": {"R7": {"id": "R7", "source": "old:check.py:count", "text": "at most 9 beds", "line": 6}},
       "prints": {"script_only": "FAIL script_only: check.py:8 most beds -> no row"}
     },
-    "a script's rule was never listed, only the constant beside its own": {
+    "a script's rule was never listed, only the constant next to its own": {
       "rows": {"R7": {"id": "R7", "source": "old:check.py:count", "text": "at most 9 beds", "line": 2}},
       "prints": {"script_only": "FAIL script_only: check.py:8 most beds -> no row"}
     },
-    "a script's rule was never listed, only another script's at that line": {
+    "a script's rule was never listed, only another script's rule at that line": {
       "rows": {"R7": {"id": "R7", "source": "old:check_all.py:count", "text": "at most 9 beds", "line": 8}},
       "prints": {"script_only": "FAIL script_only: check.py:8 most beds -> no row"}
     },
-    "a rule on the steps is kept": {
+    "a rule about the steps is kept": {
       "rulings": {"R1": {"goes_to": "teach", "line": "Read the log."}},
       "prints": {"steps": "FAIL steps: SKILL.md:1 Read the log. -> R1 teach: Read the log."}
     },
@@ -90,13 +90,13 @@
       "rulings": {"R3": {"goes_to": "teach", "line": "Not long."}},
       "prints": {"twice": "FAIL twice: SKILL.md:1 Be short. -> R2 teach: Be short. | SKILL.md:1 Not long. -> R3 teach: Not long."}
     },
-    "a contradiction is settled in silence": {
+    "a contradiction is settled without asking": {
       "rulings": {"R4": {"goes_to": "teach", "line": "Sow in May."}},
       "prints": {
         "contradicts": "FAIL contradicts: SKILL.md:1 Sow in May. -> R4 teach: Sow in May. | SKILL.md:1 Sow in June. -> R5 drop: Sow in June."
       }
     },
-    "a contradiction is asked about only where it was dropped": {
+    "a contradiction is asked about only on the dropped row": {
       "rulings": {"R4": {"goes_to": "teach", "line": "Sow in May."}, "R5": {"goes_to": "drop", "question": "June? Pick: no"}},
       "prints": {
         "contradicts": "FAIL contradicts: SKILL.md:1 Sow in May. -> R4 teach: Sow in May. | SKILL.md:1 Sow in June. -> R5 drop: Sow in June."

@@ -1,5 +1,5 @@
-// What a tab has: the store's document, what the browser keeps, and, as shown, each card's choice and notes, the count
-// and the line on saving.
+// What a tab shows: the store's document, what the browser keeps, and, as displayed on the page, each card's choice and
+// notes, the count, and the line about saving.
 () => {
   const kept = Object.entries(localStorage).filter(([key]) => key.startsWith("answers/"));
   const card = (each) => [...each.querySelectorAll("[aria-pressed=true]")].map((button) => button.textContent)

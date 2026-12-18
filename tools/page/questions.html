@@ -1,10 +1,11 @@
 {#
-  The page of questions: a card for each, with its pick to agree or disagree with, and notes either way. Its data is the
-  open-<output>.json that a skill leaves beside its output.
+  The questions page: a card for each question, with its pick to agree or disagree with, and notes either way. Its data
+  is the open-<output>.json that a skill leaves next to its output.
 
-  Each choice saves by itself, in the store of the page (claude.ai's `db`) at answers/<made-from>, as
-  {"Q1": {"agree": true, "notes": ""}}: agree once a button is pressed, and null when it is pressed again; notes once some
-  are written. The browser keeps what the store doesn't have: all of it when there is no store.
+  Each choice saves automatically to the page's store (claude.ai's `db`) at answers/<made-from>, as
+  {"Q1": {"agree": true, "notes": ""}}: agree is set once a button is pressed, and becomes null when it is pressed again;
+  notes is set once some are written. The browser keeps whatever the store doesn't have yet, which is everything when
+  there is no store.
 #}
 {% extends "skillz.html" %}
 {% from "parts.html" import card %}
@@ -31,11 +32,11 @@ const UNSAVED = "Kept in this browser only: not saved for Claude.";
 const cards = [...document.querySelectorAll(".card")];
 const fields = (card) => ["agree", "disagree", "notes"].map((name) => card.querySelector("." + name));
 const say = (words) => { document.getElementById("saved").textContent = words; };
-const unsent = {};  // what was given and the store doesn't have yet, by question
+const unsent = {};  // what was entered that the store doesn't have yet, by question
 let store = null;  // the page's document in claude.ai's db, once it has been read
 let sending = false;
 
-// what the browser keeps of a question, for all its tabs; some browsers refuse
+// what the browser keeps for a question, shared by all its tabs; some browsers refuse to store it
 function browser(act, id, value) {
   try { return localStorage[act](`${KEY}/${id}`, value); } catch { return null; }
 }
@@ -58,7 +59,7 @@ function give(card, given) {
   send();
 }
 
-// only what was given is sent, so nothing given on another device is undone; the first one makes the document
+// only what was entered is sent, so nothing entered on another device is undone; the first write creates the document
 async function write(given) {
   try { await store.update(given); } catch (error) {
     if (error.code !== "invalid_argument") throw error;
@@ -66,7 +67,7 @@ async function write(given) {
   }
 }
 
-// one write at a time, each a moment after the last, until the store has it all
+// one write at a time, each shortly after the last, until the store has everything
 async function send() {
   if (!store || sending) return;
   sending = true;
@@ -89,7 +90,7 @@ async function send() {
   sending = false;
 }
 
-// what the store never got stands over what it has
+// what the store never received takes priority over what it has
 async function restore() {
   const db = await window.claude?.use?.("db");
   if (!db) return;

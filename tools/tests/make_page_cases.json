@@ -4,7 +4,7 @@
       "folder": "drawings",
       "run": "page.html data.json out.html drawings[]=field.svg drawings[]=till.svg"
     },
-    "the page of questions is found by its name alone, though one made before is in the folder": {
+    "the questions page is found by its name alone, even with an earlier built one in the folder": {
       "folder": "questions",
       "run": "questions.html data.json out.html"
     }
@@ -88,7 +88,7 @@
       "added": "sign=a.txt",
       "prints": "make-page: a.txt: No such file or directory\n"
     },
-    "what is added names no file": {
+    "an added variable has no file": {
       "files": {"page.html": ""},
       "added": "sign",
       "prints": "make-page: 'sign' isn't <name>=<file>\n"
@@ -97,7 +97,7 @@
       "files": {"page.html": "Hi\n{{ name }}\n"},
       "prints": "make-page: page.html: 'name' is undefined, line 2\n"
     },
-    "a macro lacks what it shows: the line is the page's": {
+    "a macro is missing a value it shows: the line is the page's": {
       "files": {"page.html": "{% from 'parts.html' import steps %}\n\n{{ steps([{'id': 'one'}]) }}"},
       "prints": "make-page: page.html: 'dict object' has no attribute 'title', line 3\n"
     },
@@ -112,49 +112,49 @@
   },
 
   "broken drawings": {
-    "what isn't a shape, text or an arrow": {
+    "something that isn't a shape, text or an arrow": {
       "svg": "<svg><g><foreignObject/></g></svg>",
-      "prints": "make-page: page.html: the drawing 'The field' holds <foreignObject>, which isn't one of rect, circle, ellipse, line, polyline, polygon, path, text, tspan, svg, g, defs, marker, use, title, desc, line 2\n"
+      "prints": "make-page: page.html: the drawing 'The field' contains <foreignObject>, which isn't one of rect, circle, ellipse, line, polyline, polygon, path, text, tspan, svg, g, defs, marker, use, title, desc, line 2\n"
     },
     "a script": {
       "svg": "<svg><SCRIPT/></svg>",
-      "prints": "make-page: page.html: the drawing 'The field' holds <SCRIPT>, which isn't one of rect, circle, ellipse, line, polyline, polygon, path, text, tspan, svg, g, defs, marker, use, title, desc, line 2\n"
+      "prints": "make-page: page.html: the drawing 'The field' contains <SCRIPT>, which isn't one of rect, circle, ellipse, line, polyline, polygon, path, text, tspan, svg, g, defs, marker, use, title, desc, line 2\n"
     },
     "an on... attribute": {
       "svg": "<svg><g ONload=\"x()\"/></svg>",
-      "prints": "make-page: page.html: the drawing 'The field' holds the attribute ONload, line 2\n"
+      "prints": "make-page: page.html: the drawing 'The field' contains the attribute ONload, line 2\n"
     },
     "a style of its own": {
       "svg": "<svg><g Style=\"position: fixed\"/></svg>",
-      "prints": "make-page: page.html: the drawing 'The field' holds the attribute Style, line 2\n"
+      "prints": "make-page: page.html: the drawing 'The field' contains the attribute Style, line 2\n"
     },
     "a class of its own": {
       "svg": "<svg><g class=\"c3\"/></svg>",
-      "prints": "make-page: page.html: the drawing 'The field' holds the attribute class, line 2\n"
+      "prints": "make-page: page.html: the drawing 'The field' contains the attribute class, line 2\n"
     },
     "a link that runs": {
       "svg": "<svg xmlns:x=\"http://www.w3.org/1999/xlink\"><use x:HREF=\"javascript:x()\"/></svg>",
-      "prints": "make-page: page.html: the drawing 'The field' holds the outside link javascript:x(), line 2\n"
+      "prints": "make-page: page.html: the drawing 'The field' contains the outside link javascript:x(), line 2\n"
     },
     "an address": {
       "svg": "<svg><g cursor=\"a //b.test\"/></svg>",
-      "prints": "make-page: page.html: the drawing 'The field' holds the outside link a //b.test, line 2\n"
+      "prints": "make-page: page.html: the drawing 'The field' contains the outside link a //b.test, line 2\n"
     },
     "a file": {
       "svg": "<svg><g mask=\"URL( 'a.svg#b')\"/></svg>",
-      "prints": "make-page: page.html: the drawing 'The field' holds the outside link URL( 'a.svg#b'), line 2\n"
+      "prints": "make-page: page.html: the drawing 'The field' contains the outside link URL( 'a.svg#b'), line 2\n"
     },
     "an image": {
       "svg": "<svg><g mask=\"image-set('http:a')\"/></svg>",
-      "prints": "make-page: page.html: the drawing 'The field' holds the outside link image-set('http:a'), line 2\n"
+      "prints": "make-page: page.html: the drawing 'The field' contains the outside link image-set('http:a'), line 2\n"
     },
     "a link that a backslash hides": {
       "svg": "<svg><g mask=\"u\\72l(a.svg)\"/></svg>",
-      "prints": "make-page: page.html: the drawing 'The field' holds the outside link u\\72l(a.svg), line 2\n"
+      "prints": "make-page: page.html: the drawing 'The field' contains the outside link u\\72l(a.svg), line 2\n"
     },
-    "a part that a group names isn't there": {
+    "a part that a group lists isn't there": {
       "svg": "<svg/>",
-      "prints": "make-page: page.html: the drawing 'The field' has no part 'Tent', which 'Friday' names, line 2\n"
+      "prints": "make-page: page.html: the drawing 'The field' has no part 'Tent', which 'Friday' lists, line 2\n"
     },
     "it isn't XML": {
       "svg": "<svg>",

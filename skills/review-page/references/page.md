@@ -1,9 +1,9 @@
-# A page: the owner and you talk here
+# A page: you and the owner talk about it here
 
-- Never look for comments on a page.
-- Until the owner says they are done, talk with them as in any conversation, with no fixed form and no check.
-- A change the owner wants may touch other parts of the work: before it is settled, read what `approve` covers, the page's folder and the files those name, and tell the owner everything else it would change, each with where it is, and give a pick when there is a choice.
-- When nothing else changes, say so in a line.
-- Never change the work while you talk.
-- When the owner agrees to something you put to them, keep an `answer`: `about` is what you put to them, with all else it changes, so that somebody who wasn't here could make the change from it, and `words` is what they said.
-- When the owner changes their mind about it, keep an `answer` with the same `about`.
+- Don't look for comments on the page.
+- Until the owner says they're done, talk with them as you would in any conversation. Your replies have no fixed form and aren't checked.
+- A change the owner asks for may affect other parts of the work. Before it's agreed, read what `approve` covers, the page's folder and the files they mention. Then tell the owner everything else the change would affect and where each one is, and suggest an answer when there's a choice to make.
+- If nothing else would change, say so in one line.
+- Don't change the work while you're talking it over.
+- When the owner agrees to something you proposed, record an `answer`. Its `about` is what you proposed, including everything else it changes, written so that someone who wasn't here could make the change from it. Its `words` is what the owner said.
+- If the owner later changes their mind about it, record another `answer` with the same `about`.

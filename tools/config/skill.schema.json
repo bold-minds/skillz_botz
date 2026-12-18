@@ -8,7 +8,7 @@
   "additionalProperties": false,
   "properties": {
     "inputs": {
-      "description": "What the caller gives, as name=<path>; each is a {name} placeholder in the steps",
+      "description": "The inputs the caller gives, as name=<path>; each one can be used as a {name} placeholder in the steps",
       "type": "array",
       "items": {
         "type": "object",
@@ -18,7 +18,7 @@
           "name": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "not": {"const": "skill"}},
           "must": {"description": "what the input must be or contain, in one line", "type": "string", "minLength": 1},
           "default": {
-            "description": "The path used when the input isn't given, which makes it optional; it may be made from the other inputs' full paths, as Python formats a Path: {out}, {out.parent}, {out.name}",
+            "description": "The path used when the input isn't given, which makes the input optional. It can be built from the other inputs' full paths, using Python's format syntax on a Path: {out}, {out.parent}, {out.name}",
             "type": "string",
             "minLength": 1
           }
@@ -33,7 +33,7 @@
   },
   "$defs": {
     "script": {
-      "description": "Runs a command. Exit 0 is success; anything else is fail, and stops the run unless a fix mends it.",
+      "description": "Runs a command. Exit 0 is success; anything else is a fail, which stops the run unless a fix repairs it.",
       "type": "object",
       "required": ["type", "cmd"],
       "additionalProperties": false,
@@ -42,12 +42,12 @@
         "type": {"const": "script"},
         "cmd": {"type": "string", "pattern": "\\S"},
         "fix": {
-          "description": "On fail: the work file Claude gets with the script's lines, before the script runs again",
+          "description": "On a fail: the work file Claude gets along with the script's output, before the script runs again",
           "type": "string",
           "pattern": "\\.md$"
         },
         "retry": {
-          "description": "How many rounds of fixing in a row may take the script's `FAILS: <n>` to no new low before the run stops; one without it",
+          "description": "How many fixing rounds in a row may fail to bring the script's `FAILS: <n>` to a new low before the run stops; 1 if not given",
           "type": "integer",
           "minimum": 1
         }

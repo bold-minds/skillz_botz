@@ -128,7 +128,7 @@ The owner gives feedback on each kind of page in a different place:
 - `sorted.json` records how far it got, the words that don't express a want (such as "thanks"), and the words that a question is still open about.
 
 - When it runs again, it sorts only what is new. Something that was current before can only move to `replaced`, and the check compares it with the copy it saved. A file that nothing changes is left byte for byte as it was, so nothing built from it has to be rebuilt.
-- Later words about the same thing count as a change of mind. When two things the owner said can't both stand, such as a want that needs something they ruled out, it asks them which one they mean, with a pick, in `open-wants.json`. Until they answer, what was current before stays current.
+- Later words about the same thing count as a change of mind, even when they're worded differently, and a new limit replaces each earlier want that lies outside it. When two things the owner said can't both stand, such as a want that needs something they ruled out, it asks them which one they mean, with a pick, in `open-wants.json`. Until they answer, what was current before stays current.
 
 ## skill_check
 

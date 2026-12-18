@@ -50,7 +50,7 @@ The skill replies in one of these ways, and with nothing else:
 
 - `want`, `thing` and `was` are one plain sentence or name that can be understood without the quote.
 - `word` is the entry's id, and `quote` the shortest words of that entry that say it, letter for letter.
-- `terms` are the names a later step must not use for what is ruled out, one and many, and the parts it would need. It is empty when there is no such name. No `want` holds a term, as a whole word or phrase, whatever its case.
+- `terms` are the names a later step must not use for what is ruled out, one and many, and the parts it would need. It is empty when there is no such name. No `want` uses a term as a whole word or phrase. A term in lower case matches in any case; a term with a capital letter, such as an app's name, matches only as it is written.
 - `by` is the entry that stands now: it is the `word` of something in `wants` or `ruled_out`. It never comes earlier than what it replaces, and is the same entry only when the owner chose between two things they said in it.
 - A `was` never stands as a `want` or `thing` of the same entry.
 
@@ -82,6 +82,7 @@ Every `said`, `comment` and `answer` is in at least one of `wants`, `ruled_out`,
    - It may hold several wants, and one quote may be both a want and the reason something is ruled out.
    - When its words don't say it alone, such as "Agree" or "your pick", read them with its `about`, and word the want from that. Take from `about` only what the owner agreed to, not what it says is so now, its reasons, or an option they didn't pick.
    - `Agree` takes the pick in `about`. `Disagree` to a yes or no means the other one.
+   - When the owner says yes to something long, such as a whole page or a list, each thing it says is a want of its own, the same as each screen of a design. Each one quotes their yes. If one of them disagrees with something else the owner said, the later words replace the earlier ones, as step 8 says. If you can't tell which came later, ask.
    - `Disagree` to a choice rules nothing out: what the owner says they want instead is the want. When they say nothing else it goes in `nothing`, unless they had agreed to that pick before: then the pick is ruled out.
 6. Put in `wants` what it asks for:
    - A want is about the thing being made: what it does, who it is for, how it looks or reads, how it is built, or where it runs.
@@ -89,7 +90,9 @@ Every `said`, `comment` and `answer` is in at least one of `wants`, `ruled_out`,
    - Something said before that still stands, said again with nothing new in it, goes in `nothing` too.
    - Add nothing the owner didn't say, and make no want nicer than their words.
 7. Put in `ruled_out` what it says no to:
-   - Words that only say no are in `ruled_out`, also when a limit rules it out already, and changing the limit doesn't replace them.
+   - Words that only say no, such as "leave X out for now", always go in `ruled_out` with their terms, never only inside a want. They stay there even when a limit already rules the thing out, and changing the limit doesn't replace them.
+   - Write a term the way people write the name. Keep an app's or a brand's capitals, because a term with a capital letter only matches with it. When a short name is also an everyday word, use a longer one, such as "LINE app".
+   - A term never appears in the owner's words that still stand, such as a page they agreed to. When it would, make the term narrower so it names only what they said no to. Saying they don't meet a health law rules out what that law covers; it doesn't rule out the word "healthcare" when their page says it is for businesses outside healthcare.
    - Words that set a limit are a want, and they rule out what lies outside the limit.
    - What is next to what the owner said no to, or inside a limit, isn't ruled out. "Only on this laptop" rules out syncing, a server and other devices; not saving a file or printing. "Only I use it" rules out other people's accounts and signing in; not sending something to somebody by email. "No photos" rules out taking, attaching or showing photos; not the icons on the page.
    - When the owner said no in one place only, such as "no dates here" about one page, each term names that place too.

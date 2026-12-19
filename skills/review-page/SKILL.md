@@ -28,7 +28,7 @@ The owner reviews three kinds of work and gives feedback on each in a different 
 
 ## Out
 
-After you show the work, and until the owner says they're done, talk with them freely. Write any date the owner reads, in a reply, a question or the talk, the way people write it, with the month's name and the day's ending, such as "<Month> <day>th, <year>", and any time of day on a 12-hour clock. Copy a date the owner or a page gave word for word, and never reformat it. Every other reply takes one of these forms, with nothing else in it:
+After you show the work, and until the owner says they're done, talk with them freely. Write any date the owner reads, in a reply, a question or the talk, the way people write it, with the month's name and the day's ending, such as "<Month> <day>th, <year>", and any time of day on a 12-hour clock. Copy a date word for word as the caller gives it, and never reformat it. The machine times in `pages.json` are only a record, so never show them to the owner. Every other reply takes one of these forms, with nothing else in it:
 
 - `Missing: <input>: <what it must hold>`, one line for each input that is missing or incomplete. Nothing is written.
 - Once everything is shown, a `Page:` line for each thing shown, followed by this question, which invites the owner to talk:

@@ -12,20 +12,23 @@ from pathlib import Path
 
 import skill_check
 
-KEYS = ("Result", "Question", "Answer", "Source", "Pick", "Why", "Lacks", "New question")
+KEYS = ("Result", "Question", "Answer", "Source", "Pick", "Why", "Lacks", "Would answer", "New question")
 LINE = re.compile(rf"({'|'.join(KEYS)}):(?: (.*))?")
-ONCE = KEYS[:-1]  # every key but `New question`
-OWN = {
+ONCE = KEYS[:-2]  # every key but `Would answer` and `New question`
+OWN = {  # the lines each result must have
     "settled": ("Answer", "Source"),
     "default": ("Answer", "Why"),
     "question": ("Pick", "Why"),
     "returned": ("Lacks",),
 }
-FILE_SOURCE = re.compile(r'(?:"(?P<quote>.+)" in )?(?P<path>/.+):(?P<line>\d+)')
+# the lines a result may also have: an MCP that isn't installed is suggested only when nothing settled the question
+MAY = {"default": ("Would answer",), "question": ("Would answer",)}
+FILE_SOURCE = re.compile(r'(?:"(?P<quote>.+)"(?: \([^()]+\))? in )?(?P<path>/.+):(?P<line>\d+)')
 TOOL_SOURCE = re.compile(r"tool: \S.*")
 CODE = re.compile(r"`[^`]*`")  # in a pick, a pattern in backticks doesn't count as a blank
 BLANK = re.compile(r"<[^<>\s][^<>]*>|_{3,}|\bTBD\b")
 NEW_QUESTION = re.compile(r".+; blocks: \S.*")
+WOULD_ANSWER = re.compile(r"[^;]*\S[^;]*; \S.*")
 
 type Broken = list[tuple[str, object]]
 type Parsed = list[tuple[str, str]]
@@ -72,7 +75,8 @@ def own_lines(parsed: Parsed) -> Broken:
     if result not in OWN:
         return []
     lacking = [("result-lines", f"{result} lacks {key}") for key in OWN[result] if key not in keys]
-    foreign = [("own-lines", key) for key in KEYS[2:-1] if key in keys and key not in OWN[result]]
+    allowed = OWN[result] + MAY.get(result, ())
+    foreign = [("own-lines", key) for key in KEYS[2:-1] if key in keys and key not in allowed]
     return lacking + foreign
 
 
@@ -104,6 +108,8 @@ def values(parsed: Parsed, inputs: dict[str, str]) -> Broken:
             found.extend(source(text))
         if key == "Pick" and BLANK.search(CODE.sub("", text)):
             found.append(("pick-complete", text))
+        if key == "Would answer" and text and not WOULD_ANSWER.fullmatch(text):
+            found.append(("would-answer-form", text))
         if key == "New question" and text and not NEW_QUESTION.fullmatch(text):
             found.append(("new-question-form", text))
     return found

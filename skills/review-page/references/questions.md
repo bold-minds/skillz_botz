@@ -1,5 +1,7 @@
 # Questions: the owner answers them on a form
 
+Read when: a skill left questions for the owner in its `open-<output>.json`.
+
 - Create a `pages/` folder next to `words.json`. From your current folder, run `make-page questions.html <questions> <that folder>/<step>-questions.html`, and publish that page with the page store (the `db` capability) so the owner's answers are saved.
 - When the owner says they're done, read the answers saved at `answers/<made-from>`, where `<made-from>` is the stamp of the form they were shown last. They look like this: `{"Q1": {"agree": false, "notes": "<notes>"}}`.
 - Record each one as an `answer`. Its `words` is `Agree` or `Disagree`, followed by `: ` and the owner's notes if there are any. Its `about` is the question, followed by ` Pick: ` and its suggested answer.

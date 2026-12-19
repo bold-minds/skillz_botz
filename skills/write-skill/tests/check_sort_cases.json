@@ -72,6 +72,18 @@
         },
         "dropped.md": "# Dropped\n\n## the owner's words say otherwise\n\n- R2 \"Branch names are kebab-case: the owner, \\\"kebab-case for every branch\\\".\", in old:references/git.md: Dropped kebab-case for snake_case. Pick: leave it out\n"
       },
+      "an old row that quotes the owner is dropped because a linter already checks it": {
+        "rows": [
+          {"id": "R1", "source": "words.md", "text": "Name a git branch for a task."},
+          {"id": "R2", "source": "old:references/git.md", "text": "Branch names are kebab-case: the owner, \"kebab-case for every branch\"."}
+        ],
+        "rulings": {
+          "R1": {"goes_to": "teach"},
+          "R2": {"goes_to": "drop", "reason": "a linter already checks it", "linted_by": "<root>/lint/branches.yml: kebab-case", "question": "Dropped kebab-case, which the branch linter checks. Pick: leave it out"}
+        },
+        "files": {"lint/branches.yml": "rules:\n  - kebab-case-strict\n  - kebab-case\n"},
+        "dropped.md": "# Dropped\n\n## a linter already checks it\n\n- R2 \"Branch names are kebab-case: the owner, \\\"kebab-case for every branch\\\".\", in old:references/git.md: Dropped kebab-case, which the branch linter checks. Pick: leave it out\n"
+      },
       "an old row that cites the owner is the row of the owner's words that overrules another old row": {
         "rows": [
           {"id": "R1", "source": "old:references/git.md", "text": "Source: notes.md, \"a branch name is at most five words\""},
@@ -150,7 +162,18 @@
           "R1": {"goes_to": "teach", "file": "references/git.md", "line": "Name the branch `<type>/<slug>`."},
           "R2": {"goes_to": "drop", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"}
         },
-        "files": {"made/skills/name-branch/references/git.md": "# Git\n\nName the branch `<type>/<slug>`.\n"},
+        "files": {"made/skills/name-branch/references/git.md": "# Git\n\nRead when: you name a branch.\n\nName the branch `<type>/<slug>`.\n"},
+        "edits": [["SKILL.md", "2. Name a git branch for the task.", "2. Run `cat ${CLAUDE_SKILL_DIR}/references/git.md` and follow every rule it prints."]]
+      },
+      "a reference names SKILL.md, which isn't a link to it": {
+        "rulings": {
+          "R1": {"goes_to": "teach", "file": "references/git.md", "line": "Name the branch `<type>/<slug>`."},
+          "R2": {"goes_to": "drop", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"}
+        },
+        "files": {
+          "made/skills/name-branch/references/git.md": "# Git\n\nRead when: you name a branch.\n\nName the branch `<type>/<slug>`.\nKeep to the types SKILL.md lists.\n",
+          "made/skills/name-branch/references/gitlab.md": "# GitLab\n\nRead when: the repo is on GitLab.\n\nKeep the name under 60 characters.\n"
+        },
         "edits": [["SKILL.md", "2. Name a git branch for the task.", "2. Run `cat ${CLAUDE_SKILL_DIR}/references/git.md` and follow every rule it prints."]]
       },
       "two taught rows that say the same thing share a line, and dropped.md shows it": {
@@ -390,6 +413,44 @@
           "R2": {"goes_to": "drop", "reason": "another old rule says otherwise", "question": "Five or eight words? Pick: eight"}
         },
         "broken": "S11 R2 \"The owner said: \\\"five words at most\\\".\""
+      },
+      "a row a linter checks doesn't say which linter": {
+        "rulings": {
+          "R1": {"goes_to": "teach"},
+          "R2": {"goes_to": "drop", "reason": "a linter already checks it", "question": "Dropped the day. Pick: leave it out"}
+        },
+        "broken": "S12 R2 \"I wrote this on a Tuesday.\""
+      },
+      "a row a linter checks names a linter config that isn't there": {
+        "rulings": {
+          "R1": {"goes_to": "teach"},
+          "R2": {"goes_to": "drop", "reason": "a linter already checks it", "linted_by": "<root>/lint/branches.yml: kebab-case", "question": "Dropped the day. Pick: leave it out"}
+        },
+        "broken": "S12 R2 \"I wrote this on a Tuesday.\""
+      },
+      "a row a linter checks gives its linter config by a path that isn't a full one": {
+        "rulings": {
+          "R1": {"goes_to": "teach"},
+          "R2": {"goes_to": "drop", "reason": "a linter already checks it", "linted_by": "lint/branches.yml: kebab-case", "question": "Dropped the day. Pick: leave it out"}
+        },
+        "files": {"lint/branches.yml": "rules:\n  - kebab-case\n"},
+        "broken": "S12 R2 \"I wrote this on a Tuesday.\""
+      },
+      "a row a linter checks names a rule its linter config doesn't have": {
+        "rulings": {
+          "R1": {"goes_to": "teach"},
+          "R2": {"goes_to": "drop", "reason": "a linter already checks it", "linted_by": "<root>/lint/branches.yml: snake-case", "question": "Dropped the day. Pick: leave it out"}
+        },
+        "files": {"lint/branches.yml": "rules:\n  - kebab-case\n"},
+        "broken": "S12 R2 \"I wrote this on a Tuesday.\""
+      },
+      "a row a linter checks names a rule its linter config has only inside a longer name": {
+        "rulings": {
+          "R1": {"goes_to": "teach"},
+          "R2": {"goes_to": "drop", "reason": "a linter already checks it", "linted_by": "<root>/lint/branches.yml: kebab-case", "question": "Dropped the day. Pick: leave it out"}
+        },
+        "files": {"lint/branches.yml": "rules:\n  - kebab-case-strict\n"},
+        "broken": "S12 R2 \"I wrote this on a Tuesday.\""
       }
     },
     "<root>/sources --written <root>/made/skills/name-branch": {
@@ -402,7 +463,7 @@
           "R1": {"goes_to": "teach", "file": "references/git.md", "line": "2. Name the branch."},
           "R2": {"goes_to": "drop", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"}
         },
-        "files": {"made/skills/name-branch/references/git.md": "# Git\n\nName the branch `<type>/<slug>`.\n"},
+        "files": {"made/skills/name-branch/references/git.md": "# Git\n\nRead when: you name a branch.\n\nName the branch `<type>/<slug>`.\n"},
         "edits": [["SKILL.md", "2. Name a git branch for the task.", "2. Name the branch.\n   Run `cat ${CLAUDE_SKILL_DIR}/references/git.md` and follow every rule it prints."]],
         "broken": "W2 R1 \"Name a git branch for a task.\""
       },
@@ -418,8 +479,55 @@
           "R1": {"goes_to": "teach", "file": "references/git.md", "line": "Name the branch `<type>/<slug>`."},
           "R2": {"goes_to": "drop", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"}
         },
-        "files": {"made/skills/name-branch/references/git.md": "# Git\n\nName the branch `<type>/<slug>`.\n"},
+        "files": {"made/skills/name-branch/references/git.md": "# Git\n\nRead when: you name a branch.\n\nName the branch `<type>/<slug>`.\n"},
         "broken": "W4 references/git.md"
+      },
+      "a reference links to another markdown file": {
+        "rulings": {
+          "R1": {"goes_to": "teach", "file": "references/git.md", "line": "Name the branch `<type>/<slug>`."},
+          "R2": {"goes_to": "drop", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"}
+        },
+        "files": {"made/skills/name-branch/references/git.md": "# Git\n\nRead when: you name a branch.\n\nName the branch `<type>/<slug>`.\nPick the type from [the guide](../docs/guide.md#types).\n"},
+        "edits": [["SKILL.md", "2. Name a git branch for the task.", "2. Run `cat ${CLAUDE_SKILL_DIR}/references/git.md` and follow every rule it prints."]],
+        "broken": "W20 references/git.md"
+      },
+      "a reference names another of the skill's references": {
+        "rulings": {
+          "R1": {"goes_to": "teach", "file": "references/git.md", "line": "Name the branch `<type>/<slug>`."},
+          "R2": {"goes_to": "drop", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"}
+        },
+        "files": {
+          "made/skills/name-branch/references/git.md": "# Git\n\nRead when: you name a branch.\n\nName the branch `<type>/<slug>`.\nOn GitLab, read gitlab.md too.\n",
+          "made/skills/name-branch/references/gitlab.md": "# GitLab\n\nRead when: the repo is on GitLab.\n\nKeep the name under 60 characters.\n"
+        },
+        "edits": [["SKILL.md", "2. Name a git branch for the task.", "2. Run `cat ${CLAUDE_SKILL_DIR}/references/git.md` and follow every rule it prints."]],
+        "broken": "W20 references/git.md"
+      },
+      "a reference has no Read when line after its title": {
+        "rulings": {
+          "R1": {"goes_to": "teach", "file": "references/git.md", "line": "Name the branch `<type>/<slug>`."},
+          "R2": {"goes_to": "drop", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"}
+        },
+        "files": {"made/skills/name-branch/references/git.md": "# Git\n\nName the branch `<type>/<slug>`.\n"},
+        "edits": [["SKILL.md", "2. Name a git branch for the task.", "2. Run `cat ${CLAUDE_SKILL_DIR}/references/git.md` and follow every rule it prints."]],
+        "broken": "W21 references/git.md"
+      },
+      "a reference starts with its Read when line instead of a title": {
+        "rulings": {
+          "R1": {"goes_to": "teach", "file": "references/git.md", "line": "Name the branch `<type>/<slug>`."},
+          "R2": {"goes_to": "drop", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"}
+        },
+        "files": {"made/skills/name-branch/references/git.md": "Read when: you name a branch.\n\nName the branch `<type>/<slug>`.\n"},
+        "edits": [["SKILL.md", "2. Name a git branch for the task.", "2. Run `cat ${CLAUDE_SKILL_DIR}/references/git.md` and follow every rule it prints."]],
+        "broken": "W21 references/git.md"
+      },
+      "a reference can't be read as text": {
+        "rulings": {
+          "R1": {"goes_to": "teach", "line": "2. Name a git branch for the task."},
+          "R2": {"goes_to": "drop", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"}
+        },
+        "files": {"made/skills/name-branch/references/git.md": "\udcff"},
+        "broken": "W21 references/git.md"
       },
       "SKILL.md's name doesn't match its folder": {
         "edits": [["SKILL.md", "name: name-branch", "name: branch-name"]],
@@ -628,7 +736,7 @@
           "R1": {"goes_to": "teach", "line": "2. Name a git branch for the task."},
           "R2": {"goes_to": "drop", "file": "references/git.md", "line": "Note the day.", "reason": "not about the work", "question": "Dropped the day. Pick: leave it out"}
         },
-        "files": {"made/skills/name-branch/references/git.md": "# Git\n\nNote the day.\n"},
+        "files": {"made/skills/name-branch/references/git.md": "# Git\n\nRead when: you name a branch.\n\nNote the day.\n"},
         "broken": "W18 R2 \"I wrote this on a Tuesday.\""
       },
       "a rule still contains a dropped row": {

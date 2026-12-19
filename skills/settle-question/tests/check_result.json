@@ -7,6 +7,10 @@
       "inputs": {"question": "Which format?"},
       "files": {"notes.md": "first\nwe will use JSON here\n"}
     },
+    "settled by a quote with its date": {
+      "reply": "Result: settled\nQuestion: q\nAnswer: JSON\nSource: \"use JSON\" (the second day) in <root>/notes.md:2",
+      "files": {"notes.md": "first\nwe will use JSON here\n"}
+    },
     "settled by a file line": {
       "reply": "Result: settled\nQuestion: q\nAnswer: JSON\nSource: <root>/notes.md:2",
       "files": {"notes.md": "first\nwe will use JSON here\n"}
@@ -18,7 +22,11 @@
       "reply": "Result: default\nQuestion: Which   format?\nAnswer: a\nWhy: w",
       "inputs": {"question": "Which format?"}
     },
-    "new questions after the lines": {"reply": "Result: default\nQuestion: q\nAnswer: a\nWhy: w\nNew question: the colour; blocks: the theme\nNew question: the font; blocks: the page"}
+    "new questions after the lines": {"reply": "Result: default\nQuestion: q\nAnswer: a\nWhy: w\nNew question: the colour; blocks: the theme\nNew question: the font; blocks: the page"},
+    "a default that suggests MCPs to install": {
+      "reply": "Result: default\nQuestion: q\nAnswer: a\nWhy: w\nWould answer: a calendar server; which days the team is free\nWould answer: a mail server; who replied\nNew question: the colour; blocks: the theme"
+    },
+    "a question that suggests an MCP to install": {"reply": "Result: question\nQuestion: q\nPick: p\nWhy: w\nWould answer: a shop server; what the plan costs"}
   },
 
   "fails": {
@@ -37,7 +45,11 @@
       "breaks": [["lines-in-order", "reply"]]
     },
     "a line that isn't one of the reply's lines": {
-      "reply": "Result: default\nQuestion: q\nAnswer: a\nWhy: w\nWould answer: some tool; a thing",
+      "reply": "Result: default\nQuestion: q\nAnswer: a\nWhy: w\nSee also: the notes",
+      "breaks": [["lines-in-order", "reply"]]
+    },
+    "a suggested MCP after a new question": {
+      "reply": "Result: default\nQuestion: q\nAnswer: a\nWhy: w\nNew question: c; blocks: t\nWould answer: a mail server; who replied",
       "breaks": [["lines-in-order", "reply"]]
     },
     "a result that isn't one of the four": {"reply": "Result: maybe\nQuestion: q\nAnswer: a", "breaks": [["result-value", "maybe"]]},
@@ -62,6 +74,14 @@
     "a returned result with a pick line": {"reply": "Result: returned\nQuestion: q\nPick: p\nLacks: what waits for it", "breaks": [["own-lines", "Pick"]]},
     "a settled result with a why line": {"reply": "Result: settled\nQuestion: q\nAnswer: a\nSource: tool: grep\nWhy: w", "breaks": [["own-lines", "Why"]]},
     "a default result with a lacks line": {"reply": "Result: default\nQuestion: q\nAnswer: a\nWhy: w\nLacks: x", "breaks": [["own-lines", "Lacks"]]},
+    "a settled result that suggests an MCP to install": {
+      "reply": "Result: settled\nQuestion: q\nAnswer: a\nSource: tool: grep\nWould answer: a mail server; who replied",
+      "breaks": [["own-lines", "Would answer"]]
+    },
+    "a returned result that suggests an MCP to install": {
+      "reply": "Result: returned\nQuestion: q\nLacks: what waits for it\nWould answer: a mail server; who replied",
+      "breaks": [["own-lines", "Would answer"]]
+    },
 
     "a Missing line alongside a result": {
       "reply": "Result: returned\nQuestion: q\nLacks: what waits for it\nMissing: question: a value",
@@ -104,6 +124,10 @@
     "a pick with underscores": {"reply": "Result: question\nQuestion: q\nPick: use ___\nWhy: w", "breaks": [["pick-complete", "use ___"]]},
     "a pick left as TBD": {"reply": "Result: question\nQuestion: q\nPick: TBD\nWhy: w", "breaks": [["pick-complete", "TBD"]]},
 
+    "a suggested MCP that doesn't say what it would answer": {
+      "reply": "Result: default\nQuestion: q\nAnswer: a\nWhy: w\nWould answer: a mail server",
+      "breaks": [["would-answer-form", "a mail server"]]
+    },
     "a new question without blocks": {
       "reply": "Result: default\nQuestion: q\nAnswer: a\nWhy: w\nNew question: the colour",
       "breaks": [["new-question-form", "the colour"]]

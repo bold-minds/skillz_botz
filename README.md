@@ -124,7 +124,7 @@ The owner gives feedback on each kind of page in a different place:
 
 `/sort-words words=<words.json> out=<folder>` reads everything the owner said and writes down what is still current, so a later step never builds on words they took back:
 
-- `wants.json` has three lists. `wants` is what the owner wants now, each as a plain sentence with their exact words. `ruled_out` is what they said no to, with the words a later step must not use for it. Words about how the app is built or where it runs are only ever wants, for the technical design, and never rule anything out, so the screens and requirements are never checked against them. `replaced` is what they said first and later changed, with what replaced it.
+- `wants.json` has three lists. `wants` is what the owner wants now, each as a plain sentence with their exact words. `ruled_out` is what they said no to, with the words a later step must not use for it. Words about how the app is built or where it runs are wants for the technical design, which later words can replace like any other. They never go in `ruled_out`, so the screens and requirements aren't checked against them. `replaced` is what they said first and later changed, with what replaced it.
 - `sorted.json` records how far it got, the words that don't express a want (such as "thanks"), and the words that a question is still open about.
 
 - When it runs again, it sorts only what is new. Something that was current before can only move to `replaced`, and the check compares it with the copy it saved. A file that nothing changes is left byte for byte as it was, so nothing built from it has to be rebuilt.

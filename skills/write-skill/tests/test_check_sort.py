@@ -2,7 +2,8 @@
 """Unit tests for scripts/check_sort.py: each case of check_sort_cases.json, then all main() prints and writes.
 
 check_sort.py checks a written skill, so every case has one: the made-up skill in check_sort_files/SKILL.md, which
-breaks no rule. A case says what is different in its own by `edits`, each `[<file>, <old>, <new>]`.
+breaks no rule. A case says what is different in its own by `edits`, each `[<file>, <old>, <new>]`. In the rulings,
+`<root>` stands for the case's folder.
 
 What is at the top of the JSON breaks no rule either, and is what a case has unless it says otherwise: the rows, their
 rulings, the settings beside them, the skill's rules, and what a check that passes prints and leaves in dropped.md. A
@@ -40,9 +41,10 @@ sys.exit(skill_check.main(__file__, broken))
 def arrange(root: Path, case: dict[str, Any]) -> dict[str, str]:
     """Write a case's files; gives all there are."""
     has = CASES | case
+    rulings = json.dumps(has["rulings"] | {"settings": has["settings"]}).replace("<root>", str(root))
     files = {
         "sources/sentences.json": has["rows"],
-        "sources/rulings.json": has["rulings"] | {"settings": has["settings"]},
+        "sources/rulings.json": json.loads(rulings),  # a full path in a ruling starts at <root>, the case's folder
         f"{FOLDER}/rules.json": has["rules"],
         f"{FOLDER}/SKILL.md": MADE_UP,
         f"{FOLDER}/scripts/check_branch.py": CHECK,

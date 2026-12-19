@@ -79,9 +79,9 @@
         ],
         "rulings": {
           "R1": {"goes_to": "teach"},
-          "R2": {"goes_to": "drop", "reason": "a linter already checks it", "linted_by": "lint/branches.yml: kebab-case", "question": "Dropped kebab-case, which the branch linter checks. Pick: leave it out"}
+          "R2": {"goes_to": "drop", "reason": "a linter already checks it", "linted_by": "<root>/lint/branches.yml: kebab-case", "question": "Dropped kebab-case, which the branch linter checks. Pick: leave it out"}
         },
-        "files": {"lint/branches.yml": "rules:\n  - kebab-case\n"},
+        "files": {"lint/branches.yml": "rules:\n  - kebab-case-strict\n  - kebab-case\n"},
         "dropped.md": "# Dropped\n\n## a linter already checks it\n\n- R2 \"Branch names are kebab-case: the owner, \\\"kebab-case for every branch\\\".\", in old:references/git.md: Dropped kebab-case, which the branch linter checks. Pick: leave it out\n"
       },
       "an old row that cites the owner is the row of the owner's words that overrules another old row": {
@@ -424,16 +424,32 @@
       "a row a linter checks names a linter config that isn't there": {
         "rulings": {
           "R1": {"goes_to": "teach"},
+          "R2": {"goes_to": "drop", "reason": "a linter already checks it", "linted_by": "<root>/lint/branches.yml: kebab-case", "question": "Dropped the day. Pick: leave it out"}
+        },
+        "broken": "S12 R2 \"I wrote this on a Tuesday.\""
+      },
+      "a row a linter checks gives its linter config by a path that isn't a full one": {
+        "rulings": {
+          "R1": {"goes_to": "teach"},
           "R2": {"goes_to": "drop", "reason": "a linter already checks it", "linted_by": "lint/branches.yml: kebab-case", "question": "Dropped the day. Pick: leave it out"}
         },
+        "files": {"lint/branches.yml": "rules:\n  - kebab-case\n"},
         "broken": "S12 R2 \"I wrote this on a Tuesday.\""
       },
       "a row a linter checks names a rule its linter config doesn't have": {
         "rulings": {
           "R1": {"goes_to": "teach"},
-          "R2": {"goes_to": "drop", "reason": "a linter already checks it", "linted_by": "lint/branches.yml: snake-case", "question": "Dropped the day. Pick: leave it out"}
+          "R2": {"goes_to": "drop", "reason": "a linter already checks it", "linted_by": "<root>/lint/branches.yml: snake-case", "question": "Dropped the day. Pick: leave it out"}
         },
         "files": {"lint/branches.yml": "rules:\n  - kebab-case\n"},
+        "broken": "S12 R2 \"I wrote this on a Tuesday.\""
+      },
+      "a row a linter checks names a rule its linter config has only inside a longer name": {
+        "rulings": {
+          "R1": {"goes_to": "teach"},
+          "R2": {"goes_to": "drop", "reason": "a linter already checks it", "linted_by": "<root>/lint/branches.yml: kebab-case", "question": "Dropped the day. Pick: leave it out"}
+        },
+        "files": {"lint/branches.yml": "rules:\n  - kebab-case-strict\n"},
         "broken": "S12 R2 \"I wrote this on a Tuesday.\""
       }
     },

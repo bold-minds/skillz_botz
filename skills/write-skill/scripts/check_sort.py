@@ -50,7 +50,7 @@ OVERRULED = "the owner's words say otherwise"  # the drop reason that needs the 
 # the drop reason that needs the linter config and its rule in `linted_by`; it drops the owner's words too, because the
 # owner asked that a skill never repeat a linter's rule
 LINTED = "a linter already checks it"
-LINTED_BY = re.compile(r"(?P<path>[^:]+): (?P<rule>\S.*)")
+LINTED_BY = re.compile(r"(?P<path>/[^:]+): (?P<rule>\S.*)")  # the config's full path, so it never depends on the cwd
 # in a reference, a link to a markdown file, with or without a part of it after `#`
 MARKDOWN_LINK = re.compile(r"\]\([^)\s]*\.md(?:#[^)\s]*)?\)")
 READ_WHEN = re.compile(r"Read when: \S.*")
@@ -194,7 +194,10 @@ def overruled(row: dict[str, Any], ruling: dict[str, Any], said: set[str]) -> st
 
 
 def linted(ruling: dict[str, Any]) -> bool:
-    """Return whether a ruling's `linted_by` gives a linter config that can be read and contains the rule's name."""
+    """Return whether a ruling's `linted_by` points to a linter config, by its full path, that contains the rule.
+
+    The rule has to appear as a whole name, so `kebab-case` isn't found inside `kebab-case-strict`.
+    """
     found = LINTED_BY.fullmatch(str(ruling.get("linted_by", "")))
     if not found:
         return False
@@ -202,7 +205,7 @@ def linted(ruling: dict[str, Any]) -> bool:
         config = Path(found["path"]).read_text(encoding="utf-8")
     except OSError, ValueError:
         return False
-    return found["rule"] in config
+    return re.search(rf"(?<![\w-]){re.escape(found['rule'])}(?![\w-])", config) is not None
 
 
 def unsorted(row: dict[str, Any], ruling: dict[str, Any], said: set[str]) -> str:

@@ -1,6 +1,6 @@
 # Write the skill
 
-Write the skill in `{out}` from the rulings in `{sources}/rulings.json`; `{sources}/sentences.json` has the text of each row. Where a row from the old skill and the owner's words disagree, write what the owner's words say. Leave out any action that a row's `question` says was dropped. A row whose ruling has `same_as` is said in the same place as the row it points to, in one line that includes every detail either of them gives.
+Write the skill in `{out}` from the rulings in `{sources}/rulings.json`; `{sources}/sentences.json` has the text of each row. Where a row from the old skill and the owner's words disagree, write what the owner's words say. Leave out any action that a row's `question` says was dropped. A row whose ruling has `same_as` is said in the same place as the row it points to, in one line that includes every detail either of them gives. A kept row that cites the owner, with a date, a source or a quote, is written as the rule it states: leave out the date, the source and the quote, and keep everything the rule asks for.
 
 When no ruling has a `line` or a `rule`, nothing has been written yet, so write every file from scratch, from the rulings. Whatever is in `{out}` at that point is the old skill or a new one left half done; never edit it into the new one.
 

@@ -54,12 +54,12 @@ The first lines of each script say what it does and how to run it. The runner's 
 
 `/settle-question question=<...> work=<files> words=<file>` tries to settle one question before it reaches the owner. It only reads files and never changes them: first the owner's words, then the work, other files and the installed tools. It replies in one of four ways:
 
-- `settled`: the answer, and the line, file or tool it comes from.
-- `default`: an answer to go with when nothing settles the question and the choice is easy to undo.
-- `question`: a question for the owner with one pick. It asks when nothing settles the question and the choice spends money, would take more than an hour to change later, or would be seen by someone outside. It always asks when only the owner can answer.
+- `settled`: the answer, and the line, file or tool it comes from, with the date of the owner's words when they give one.
+- `default`: an answer to go with when nothing settles the question and the choice is easy to undo, or doesn't change what comes next.
+- `question`: a question for the owner with one pick. It asks when nothing settles the question, the choice changes what comes next, and it spends money, would take more than an hour to change later, or would be seen by someone outside. It always asks when only the owner can answer.
 - `returned`: what the question is missing.
 
-If it runs into another choice along the way, it reports it as a `New question:` line and doesn't answer it. The skills that write-skill writes run settle-question on every question they would otherwise ask.
+When nothing settles the question, it adds a `Would answer:` line for each tool or MCP server that isn't installed but would answer it, so the owner can choose to install one. If it runs into another choice along the way, it reports it as a `New question:` line and doesn't answer it. The skills that write-skill writes run settle-question on every question they would otherwise ask.
 
 ## make-page
 

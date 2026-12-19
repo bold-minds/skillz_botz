@@ -21,7 +21,7 @@ OWN = {  # the lines each result must have
     "question": ("Pick", "Why"),
     "returned": ("Lacks",),
 }
-# the lines a result may also have: a tool that isn't installed is suggested only when nothing settled the question
+# the lines a result may also have: an MCP that isn't installed is suggested only when nothing settled the question
 MAY = {"default": ("Would answer",), "question": ("Would answer",)}
 FILE_SOURCE = re.compile(r'(?:"(?P<quote>.+)"(?: \([^()]+\))? in )?(?P<path>/.+):(?P<line>\d+)')
 TOOL_SOURCE = re.compile(r"tool: \S.*")

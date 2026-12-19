@@ -59,7 +59,7 @@ The first lines of each script say what it does and how to run it. The runner's 
 - `question`: a question for the owner with one pick. It asks when nothing settles the question, the choice changes what comes next, and it spends money, would take more than an hour to change later, or would be seen by someone outside. It always asks when only the owner can answer.
 - `returned`: what the question is missing.
 
-When nothing settles the question, it adds a `Would answer:` line for each tool or MCP server that isn't installed but would answer it, so the owner can choose to install one. If it runs into another choice along the way, it reports it as a `New question:` line and doesn't answer it. The skills that write-skill writes run settle-question on every question they would otherwise ask.
+When nothing settles the question, it adds a `Would answer:` line for each MCP that isn't installed but would answer it, so the owner can choose to install one. If it runs into another choice along the way, it reports it as a `New question:` line and doesn't answer it. The skills that write-skill writes run settle-question on every question they would otherwise ask.
 
 ## make-page
 

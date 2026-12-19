@@ -114,6 +114,16 @@
         "prints": "list-rules: 1 rows in <root>/sources/sentences.json, 0 already ruled\n",
         "writes": {"sources/sentences.json": [{"id": "R1", "source": "job.md", "text": "Name it."}]}
       },
+      "the changes an earlier run wrote down aren't read as the owner's words": {
+        "files": {"sources/job.md": "Name it.\n", "sources/changes.md": "# Changes\n\n- \"Name it.\": the step names it\n"},
+        "prints": "list-rules: 1 rows in <root>/sources/sentences.json, 0 already ruled\n",
+        "writes": {"sources/sentences.json": [{"id": "R1", "source": "job.md", "text": "Name it."}]}
+      },
+      "the runs that went wrong are read by Claude, but give no rows": {
+        "files": {"sources/job.md": "Name it.\n", "sources/failures/run.txt": "It named the branch after the wrong task.\n"},
+        "prints": "list-rules: 1 rows in <root>/sources/sentences.json, 0 already ruled\n",
+        "writes": {"sources/sentences.json": [{"id": "R1", "source": "job.md", "text": "Name it."}]}
+      },
       "the old skill is copied, and its .md files are listed after the owner's words": {
         "files": {"made/skills/name-it/SKILL.md": "Old.\n", "sources/job.md": "New.\n"},
         "prints": "list-rules: 2 rows in <root>/sources/sentences.json, 0 already ruled\n",

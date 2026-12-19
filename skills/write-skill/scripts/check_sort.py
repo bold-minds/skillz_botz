@@ -7,13 +7,15 @@
 """Check write-skill's rulings and, with --written, the skill written from them.
 
 Usage (the first line runs it through uv, which fetches the pinned Python and packages):
-    check_sort.py <sources>                    checks that every row has a ruling, that the settings are there, and
-                                               that a row the owner's words overrule quotes the line that does
+    check_sort.py <sources>                    checks that every row has a ruling, that the settings are there, that
+                                               a row the owner's words overrule quotes the line that does, and that
+                                               a row a linter already checks names the linter's config and rule
     check_sort.py <sources> --written <out>    checks that too, and that the written skill contains what the rulings
                                                point to: a teach row's line in the file its ruling names, or else in
                                                SKILL.md, a check row's rule in rules.json, each reference named in
-                                               SKILL.md, each old file that is kept, nothing for a dropped row, and
-                                               SKILL.md's frontmatter, hook, title and sections
+                                               SKILL.md, each old file that is kept, nothing for a dropped row, each
+                                               reference's title and `Read when:` line and no link from it to other
+                                               markdown, and SKILL.md's frontmatter, hook, title and sections
 
 <sources>/sentences.json lists the rows, as list_rules.py wrote them, and <sources>/rulings.json has a ruling for each
 row's id, plus the skill's model and effort under `settings`. An old row that cites the owner, with a date, a `Source:`
@@ -45,6 +47,13 @@ GOES_TO = (*KEPT, "drop")
 # the drop reasons that apply only to an old skill's rows, worded as in work-compare.md and work-sort.md
 OLD_ONLY = ("another old rule says otherwise", "about the steps Claude took")
 OVERRULED = "the owner's words say otherwise"  # the drop reason that needs the owner's line, quoted in `overruled_by`
+# the drop reason that needs the linter config and its rule in `linted_by`; it drops the owner's words too, because the
+# owner asked that a skill never repeat a linter's rule
+LINTED = "a linter already checks it"
+LINTED_BY = re.compile(r"(?P<path>[^:]+): (?P<rule>\S.*)")
+# in a reference, a link to a markdown file, with or without a part of it after `#`
+MARKDOWN_LINK = re.compile(r"\]\([^)\s]*\.md(?:#[^)\s]*)?\)")
+READ_WHEN = re.compile(r"Read when: \S.*")
 MONTHS = "January|February|March|April|May|June|July|August|September|October|November|December"
 # what shows that an old row cites the owner, outside code: a date, a `Source:` line that quotes a ruling, or `the
 # owner` followed by a comma or colon and a quote
@@ -174,13 +183,26 @@ def overruled(row: dict[str, Any], ruling: dict[str, Any], said: set[str]) -> st
     """Find the rule a dropped row breaks when the owner's words don't overrule it; return its id, or an empty string.
 
     `said` contains the text of every row of the owner's words. A row is overruled only when its ruling quotes one of
-    them, other than the row itself, in `overruled_by`.
+    them, other than the row itself, in `overruled_by`. An old row that cites the owner can also be dropped because a
+    linter already checks it, which `unsorted` checks first.
     """
     quote = ruling.get("overruled_by")
     shown = ruling.get("reason") == OVERRULED and isinstance(quote, str) and quote in said - {row["text"]}
-    if cites(row) and not shown:
+    if cites(row) and not shown and ruling.get("reason") != LINTED:
         return "S11"
     return "S10" if ruling.get("reason") == OVERRULED and not shown else ""
+
+
+def linted(ruling: dict[str, Any]) -> bool:
+    """Return whether a ruling's `linted_by` gives a linter config that can be read and contains the rule's name."""
+    found = LINTED_BY.fullmatch(str(ruling.get("linted_by", "")))
+    if not found:
+        return False
+    try:
+        config = Path(found["path"]).read_text(encoding="utf-8")
+    except OSError, ValueError:
+        return False
+    return found["rule"] in config
 
 
 def unsorted(row: dict[str, Any], ruling: dict[str, Any], said: set[str]) -> str:
@@ -195,6 +217,8 @@ def unsorted(row: dict[str, Any], ruling: dict[str, Any], said: set[str]) -> str
     dropped = ruling["goes_to"] == "drop"
     if dropped and ruling.get("reason") in OLD_ONLY and not row["source"].startswith("old:"):
         return "S9"
+    if dropped and ruling.get("reason") == LINTED and not linted(ruling):
+        return "S12"
     if dropped and (broken := overruled(row, ruling, said)):
         return broken
     needed = dropped and not row["text"].startswith("#")
@@ -237,6 +261,28 @@ def named(row: dict[str, str]) -> str:
     return f"{row['id']} {json.dumps(row['text'], ensure_ascii=False)}"
 
 
+def unread_references(out: Path) -> list[str]:
+    """Check each reference file: it starts with its title and a `Read when:` line, and points to no other markdown.
+
+    Returns a line for each reference that links to a markdown file or names another of the skill's references, then a
+    line for each one that doesn't start with a title followed by `Read when:`.
+    """
+    references = sorted((out / "references").glob("*.md"))
+    linking, unheaded = [], []
+    for file in references:
+        try:
+            text = file.read_text(encoding="utf-8")
+        except OSError, ValueError:
+            text = ""  # a file that can't be read has no title either
+        others = [other.name for other in references if other != file]
+        if MARKDOWN_LINK.search(text) or any(re.search(rf"(?<![\w.-]){re.escape(name)}\b", text) for name in others):
+            linking.append(fail("W20", file.relative_to(out)))
+        title, read_when = ([line.strip() for line in text.splitlines() if line.strip()] + ["", ""])[:2]
+        if not title.startswith("# ") or not READ_WHEN.fullmatch(read_when):
+            unheaded.append(fail("W21", file.relative_to(out)))
+    return linking + unheaded
+
+
 def rules_of(out: Path) -> dict[str, str]:
     """Read the written skill's rules, each one's wording by its id; return none when rules.json can't be read."""
     rules = load(out / "rules.json")
@@ -251,7 +297,8 @@ def unwritten(
 
     Returns a line for each teach row whose file doesn't contain its line, each check row whose rule isn't in
     rules.json, each old file that was kept but isn't there unchanged or was dropped but is still there, each dropped
-    row that is still written, each reference file SKILL.md doesn't mention, and each problem with SKILL.md's layout.
+    row that is still written, each reference file SKILL.md doesn't mention, each problem with a reference's start or
+    its links, and each problem with SKILL.md's layout.
     """
     skill_md, rules = (out / "SKILL.md").read_text(encoding="utf-8"), rules_of(out)
     said = still_said(out, {row["id"]: ruling for row, ruling in ruled})
@@ -271,7 +318,7 @@ def unwritten(
             broken["W3"] = ruling.get("rule") not in rules
         fails += [fail(rule, named(row)) for rule, is_broken in broken.items() if is_broken]
     unnamed = [file for file in sorted(references - {"SKILL.md"}) if file not in skill_md]
-    return fails + [fail("W4", file) for file in unnamed] + misshapen(out, settings, kept)
+    return fails + [fail("W4", file) for file in unnamed] + unread_references(out) + misshapen(out, settings, kept)
 
 
 def tell(

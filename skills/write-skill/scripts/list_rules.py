@@ -10,7 +10,9 @@ Usage (the first line runs it through uv, which fetches the pinned Python and ma
     list_rules.py <sources> <out>
 
 <sources> is write-skill's working folder for one skill, and is created when it isn't there. It contains the owner's
-words, in any .md or .txt file at its top level, and the files each run leaves behind. <out> is the skill's folder. A
+words, in any .md or .txt file at its top level, and the files each run leaves behind. It may also contain a `failures`
+folder of transcripts or outputs from real runs in which a model got the work wrong; Claude reads them, but they give
+no rows. Neither does `dropped.md` nor `changes.md`, which a run writes. <out> is the skill's folder. A
 skill found there before any row is ruled is copied to <sources>/old, and every later run lists the old skill from
 that copy. When the working folder is in <plugin>/.sources, it gets a .gitignore that keeps it out of git before
 anything else is written.
@@ -59,14 +61,17 @@ from rulings import carried
 
 CONFIG: dict[str, Any] = json.loads((Path(__file__).resolve().parents[1] / "sort.json").read_text(encoding="utf-8"))
 # the files runs leave in the working folder, next to the owner's words
-SENTENCES, RULINGS, UNITS, OLD_RULES, DROPPED, OLD = OURS = (
+SENTENCES, RULINGS, UNITS, OLD_RULES, DROPPED, CHANGES, OLD = RUNS_LEAVE = (
     "sentences.json",
     "rulings.json",
     "old-units.json",
     "old-rules.json",
     "dropped.md",
+    "changes.md",
     "old",
 )
+FAILURES = "failures"  # the owner's folder of real runs that went wrong, which Claude reads but which gives no rows
+OURS = (*RUNS_LEAVE, FAILURES)
 # stored next to the rulings: the skill they are for, and the model and effort it runs on
 BESIDE = SKILL, SETTINGS = "skill", "settings"
 WORDS = (".md", ".txt")
@@ -182,7 +187,7 @@ def listing(sources: Path, files: dict[str, Path], before: list[dict[str, Any]])
 
     A row keeps the id it had in `before`, or gets the next new one.
     """
-    words = [path for path in sorted(sources.glob("[!.]*")) if path.suffix in WORDS and path.name != DROPPED]
+    words = [path for path in sorted(sources.glob("[!.]*")) if path.suffix in WORDS and path.name not in OURS]
     found: list[dict[str, Any]] = [{"source": path.name, "text": text} for path in words for text in read(path, path)]
     for name, path in files.items():
         said = read(path, f"the old skill's {name}") if path.suffix == ".md" else [f"The file {name}"]

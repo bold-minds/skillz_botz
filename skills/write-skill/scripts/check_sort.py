@@ -7,7 +7,8 @@
 """Check write-skill's rulings and, with --written, the skill written from them.
 
 Usage (the first line runs it through uv, which fetches the pinned Python and packages):
-    check_sort.py <sources>                    checks that every row has a ruling and that the settings are there
+    check_sort.py <sources>                    checks that every row has a ruling, that the settings are there, and
+                                               that a row the owner's words overrule quotes the line that does
     check_sort.py <sources> --written <out>    checks that too, and that the written skill contains what the rulings
                                                point to: a teach row's line in the file its ruling names, or else in
                                                SKILL.md, a check row's rule in rules.json, each reference named in
@@ -15,12 +16,13 @@ Usage (the first line runs it through uv, which fetches the pinned Python and pa
                                                SKILL.md's frontmatter, hook, title and sections
 
 <sources>/sentences.json lists the rows, as list_rules.py wrote them, and <sources>/rulings.json has a ruling for each
-row's id, plus the skill's model and effort under `settings`. <out> is the skill's folder inside its plugin. Prints a
-line for each broken rule, `<rule> <where>: <what the rule says>. Fix: <its fix>`, with the wording and the fix taken
-from rules.json. When nothing is broken, it writes every dropped row to <sources>/dropped.md with its question, under
-the reason it was dropped, along with each part of an old script that has no rule and why. It then prints
-`Dropped: <n> of <m>, in <the file>`, followed by every other ruling's question as `Q<n>: <question>`, with the
-settings' question last. Finally it prints `FAILS: <n>`, unless a file can't be read. Exits 0 when it prints
+row's id, plus the skill's model and effort under `settings`. An old row that cites the owner, with a date, a `Source:`
+line that quotes a ruling, or `the owner` followed by a quote, counts as the owner's words. <out> is the skill's folder
+inside its plugin. Prints a line for each broken rule, `<rule> <where>: <what the rule says>. Fix: <its fix>`, with the
+wording and the fix taken from rules.json. When nothing is broken, it writes every dropped row to <sources>/dropped.md
+with its question, under the reason it was dropped, along with each part of an old script that has no rule and why. It
+then prints `Dropped: <n> of <m>, in <the file>`, followed by every other ruling's question as `Q<n>: <question>`, with
+the settings' question last. Finally it prints `FAILS: <n>`, unless a file can't be read. Exits 0 when it prints
 `FAILS: 0`, and 1 otherwise.
 """
 
@@ -42,6 +44,15 @@ KEPT = ("teach", "check")
 GOES_TO = (*KEPT, "drop")
 # the drop reasons that apply only to an old skill's rows, worded as in work-compare.md and work-sort.md
 OLD_ONLY = ("another old rule says otherwise", "about the steps Claude took")
+OVERRULED = "the owner's words say otherwise"  # the drop reason that needs the owner's line, quoted in `overruled_by`
+MONTHS = "January|February|March|April|May|June|July|August|September|October|November|December"
+# what shows that an old row cites the owner, outside code: a date, a `Source:` line that quotes a ruling, or `the
+# owner` followed by a comma or colon and a quote
+CITES = re.compile(
+    rf"\b(?:{MONTHS}) \d{{1,2}}(?:st|nd|rd|th)?\b|\b\d{{4}}-\d{{2}}-\d{{2}}\b"
+    r"|\ASource: .*[\"“]|\b[Tt]he owner(?: said| asked| wrote| ruled)?[,:][^.]*?[\"“]"
+)
+CODE = re.compile(r"`[^`\n]*`")
 QUESTION = re.compile(r".+ Pick: \S.*")  # how tools/call_skill.py reads a question: one line, as `.` stops at its end
 MARKDOWN = MarkdownIt("commonmark")
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---(?:\n|\Z)", re.DOTALL)
@@ -148,8 +159,35 @@ def misshapen(out: Path, settings: dict[str, Any], kept: set[str]) -> list[str]:
     return [fail(rule, out / "SKILL.md") for rule, is_broken in broken.items() if is_broken]
 
 
-def unsorted(row: dict[str, Any], ruling: dict[str, Any]) -> str:
-    """Find the sorting rule a row's ruling breaks; return its id, or an empty string when it breaks none."""
+def cites(row: dict[str, Any]) -> bool:
+    """Return whether an old row cites the owner, which makes it the owner's words too; a rule on steps never does."""
+    old = row["source"].startswith("old:") and row.get("reads") != "steps"
+    return old and CITES.search(CODE.sub("", row["text"])) is not None
+
+
+def owners(rows: list[dict[str, Any]]) -> set[str]:
+    """Return the text of every row of the owner's words, counting each old row that cites the owner."""
+    return {row["text"] for row in rows if not row["source"].startswith("old:") or cites(row)}
+
+
+def overruled(row: dict[str, Any], ruling: dict[str, Any], said: set[str]) -> str:
+    """Find the rule a dropped row breaks when the owner's words don't overrule it; return its id, or an empty string.
+
+    `said` contains the text of every row of the owner's words. A row is overruled only when its ruling quotes one of
+    them, other than the row itself, in `overruled_by`.
+    """
+    quote = ruling.get("overruled_by")
+    shown = ruling.get("reason") == OVERRULED and isinstance(quote, str) and quote in said - {row["text"]}
+    if cites(row) and not shown:
+        return "S11"
+    return "S10" if ruling.get("reason") == OVERRULED and not shown else ""
+
+
+def unsorted(row: dict[str, Any], ruling: dict[str, Any], said: set[str]) -> str:
+    """Find the sorting rule a row's ruling breaks; return its id, or an empty string when it breaks none.
+
+    `said` contains the text of every row of the owner's words, which a ruling can quote as the line that overrules it.
+    """
     if ruling.get("goes_to") not in GOES_TO:
         return "S2"
     if row.get("reads") == "steps" and ruling["goes_to"] != "drop":
@@ -157,6 +195,8 @@ def unsorted(row: dict[str, Any], ruling: dict[str, Any]) -> str:
     dropped = ruling["goes_to"] == "drop"
     if dropped and ruling.get("reason") in OLD_ONLY and not row["source"].startswith("old:"):
         return "S9"
+    if dropped and (broken := overruled(row, ruling, said)):
+        return broken
     needed = dropped and not row["text"].startswith("#")
     return "S3" if not asks(ruling, needed=needed) or (needed and not ruling.get("reason")) else ""
 
@@ -281,7 +321,8 @@ def check(sources: Path, out: Path | None) -> tuple[list[str], int | None]:
     if out and lines_of(out / "SKILL.md") is None:
         return [fail("W1", out / "SKILL.md")], None
     ruled = [(row, ruling if isinstance(ruling := rulings.get(row["id"]), dict) else {}) for row in rows]
-    fails = [fail(rule, named(row)) for row, ruling in ruled if (rule := unsorted(row, ruling))]
+    said = owners(rows)
+    fails = [fail(rule, named(row)) for row, ruling in ruled if (rule := unsorted(row, ruling, said))]
     settings = found if isinstance(found := rulings.get("settings"), dict) else {}
     if not (settings.get("model") and settings.get("effort") and asks(settings)):
         fails.append(fail("S7", sources / "rulings.json"))

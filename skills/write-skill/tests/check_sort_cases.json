@@ -50,6 +50,61 @@
         "prints": "Dropped: 1 of 1, in <root>/sources/dropped.md\nFAILS: 0\n",
         "dropped.md": "# Dropped\n\n## another old rule says otherwise\n\n- R1 \"Use five words.\", in old:SKILL.md: Four or five words? Pick: four\n"
       },
+      "an old row is dropped because a row of the owner's words contradicts it, and its ruling quotes that row": {
+        "rows": [
+          {"id": "R1", "source": "words.md", "text": "Name the branch in snake_case."},
+          {"id": "R2", "source": "old:SKILL.md", "text": "Name the branch in kebab-case."}
+        ],
+        "rulings": {
+          "R1": {"goes_to": "teach"},
+          "R2": {"goes_to": "drop", "reason": "the owner's words say otherwise", "overruled_by": "Name the branch in snake_case.", "question": "Dropped kebab-case for snake_case. Pick: leave it out"}
+        },
+        "dropped.md": "# Dropped\n\n## the owner's words say otherwise\n\n- R2 \"Name the branch in kebab-case.\", in old:SKILL.md: Dropped kebab-case for snake_case. Pick: leave it out\n"
+      },
+      "an old row that quotes the owner is dropped because a newer row of the owner's words contradicts it": {
+        "rows": [
+          {"id": "R1", "source": "words.md", "text": "Name the branch in snake_case."},
+          {"id": "R2", "source": "old:references/git.md", "text": "Branch names are kebab-case: the owner, \"kebab-case for every branch\"."}
+        ],
+        "rulings": {
+          "R1": {"goes_to": "teach"},
+          "R2": {"goes_to": "drop", "reason": "the owner's words say otherwise", "overruled_by": "Name the branch in snake_case.", "question": "Dropped kebab-case for snake_case. Pick: leave it out"}
+        },
+        "dropped.md": "# Dropped\n\n## the owner's words say otherwise\n\n- R2 \"Branch names are kebab-case: the owner, \\\"kebab-case for every branch\\\".\", in old:references/git.md: Dropped kebab-case for snake_case. Pick: leave it out\n"
+      },
+      "an old row that cites the owner is the row of the owner's words that overrules another old row": {
+        "rows": [
+          {"id": "R1", "source": "old:references/git.md", "text": "Source: notes.md, \"a branch name is at most five words\""},
+          {"id": "R2", "source": "old:SKILL.md", "text": "A branch name has up to eight words."}
+        ],
+        "rulings": {
+          "R1": {"goes_to": "teach"},
+          "R2": {"goes_to": "drop", "reason": "the owner's words say otherwise", "overruled_by": "Source: notes.md, \"a branch name is at most five words\"", "question": "Dropped eight words for five. Pick: leave it out"}
+        },
+        "dropped.md": "# Dropped\n\n## the owner's words say otherwise\n\n- R2 \"A branch name has up to eight words.\", in old:SKILL.md: Dropped eight words for five. Pick: leave it out\n"
+      },
+      "a row of the owner's words is dropped because a later row of them contradicts it": {
+        "rows": [
+          {"id": "R1", "source": "words.md", "text": "Name the branch in snake_case."},
+          {"id": "R2", "source": "notes.md", "text": "Name the branch in kebab-case."}
+        ],
+        "rulings": {
+          "R1": {"goes_to": "teach"},
+          "R2": {"goes_to": "drop", "reason": "the owner's words say otherwise", "overruled_by": "Name the branch in snake_case.", "question": "Dropped kebab-case for snake_case. Pick: leave it out"}
+        },
+        "dropped.md": "# Dropped\n\n## the owner's words say otherwise\n\n- R2 \"Name the branch in kebab-case.\", in notes.md: Dropped kebab-case for snake_case. Pick: leave it out\n"
+      },
+      "an old row whose quote of the owner is inside code doesn't cite the owner, so it can be dropped for another reason": {
+        "rows": [
+          {"id": "R1", "source": "words.md", "text": "Name a git branch for a task."},
+          {"id": "R2", "source": "old:SKILL.md", "text": "Print `the owner: \"<words>\"` after you ask."}
+        ],
+        "rulings": {
+          "R1": {"goes_to": "teach"},
+          "R2": {"goes_to": "drop", "reason": "about the steps Claude took", "question": "Dropped the printed words. Pick: leave it out"}
+        },
+        "dropped.md": "# Dropped\n\n## about the steps Claude took\n\n- R2 \"Print `the owner: \\\"<words>\\\"` after you ask.\", in old:SKILL.md: Dropped the printed words. Pick: leave it out\n"
+      },
       "a row that was put back still has the reason it was dropped for": {
         "rulings": {
           "R1": {"goes_to": "teach"},
@@ -273,6 +328,68 @@
           "R2": {"goes_to": "drop", "reason": "about the steps Claude took", "question": "Dropped the day. Pick: leave it out"}
         },
         "broken": "S9 R2 \"I wrote this on a Tuesday.\""
+      },
+      "a row is dropped because the owner's words say otherwise, but its ruling quotes no row of them": {
+        "rows": [
+          {"id": "R1", "source": "words.md", "text": "Name a git branch for a task."},
+          {"id": "R2", "source": "old:SKILL.md", "text": "Name the branch in kebab-case."}
+        ],
+        "rulings": {
+          "R1": {"goes_to": "teach"},
+          "R2": {"goes_to": "drop", "reason": "the owner's words say otherwise", "question": "Dropped kebab-case. Pick: leave it out"}
+        },
+        "broken": "S10 R2 \"Name the branch in kebab-case.\""
+      },
+      "a row is dropped because the owner's words say otherwise, but the row its ruling quotes is an old rule": {
+        "rows": [
+          {"id": "R1", "source": "old:SKILL.md", "text": "Name the branch in snake_case."},
+          {"id": "R2", "source": "old:SKILL.md", "text": "Name the branch in kebab-case."}
+        ],
+        "rulings": {
+          "R1": {"goes_to": "teach"},
+          "R2": {"goes_to": "drop", "reason": "the owner's words say otherwise", "overruled_by": "Name the branch in snake_case.", "question": "Dropped kebab-case. Pick: leave it out"}
+        },
+        "broken": "S10 R2 \"Name the branch in kebab-case.\""
+      },
+      "a row of the owner's words is dropped because the owner's words say otherwise, and its ruling quotes the row itself": {
+        "rulings": {
+          "R1": {"goes_to": "teach"},
+          "R2": {"goes_to": "drop", "reason": "the owner's words say otherwise", "overruled_by": "I wrote this on a Tuesday.", "question": "Dropped the day. Pick: leave it out"}
+        },
+        "broken": "S10 R2 \"I wrote this on a Tuesday.\""
+      },
+      "an old row that quotes the owner is dropped as not about the work": {
+        "rows": [
+          {"id": "R1", "source": "words.md", "text": "Name a git branch for a task."},
+          {"id": "R2", "source": "old:references/git.md", "text": "Branch names are kebab-case: the owner, \"kebab-case for every branch\"."}
+        ],
+        "rulings": {
+          "R1": {"goes_to": "teach"},
+          "R2": {"goes_to": "drop", "reason": "not about the work", "question": "Dropped the quote. Pick: leave it out"}
+        },
+        "broken": "S11 R2 \"Branch names are kebab-case: the owner, \\\"kebab-case for every branch\\\".\""
+      },
+      "an old row that quotes a ruling in a Source line is dropped because the owner's words say otherwise, with no row of them quoted": {
+        "rows": [
+          {"id": "R1", "source": "words.md", "text": "Leave dates and quotes out of the text."},
+          {"id": "R2", "source": "old:references/git.md", "text": "Source: git.md, \"a branch name never has a capital letter\" Good:"}
+        ],
+        "rulings": {
+          "R1": {"goes_to": "teach"},
+          "R2": {"goes_to": "drop", "reason": "the owner's words say otherwise", "question": "Dropped a quoted ruling. Pick: leave it out"}
+        },
+        "broken": "S11 R2 \"Source: git.md, \\\"a branch name never has a capital letter\\\" Good:\""
+      },
+      "an old row that quotes the owner is dropped because another old rule says otherwise": {
+        "rows": [
+          {"id": "R1", "source": "old:SKILL.md", "text": "A branch name has up to eight words."},
+          {"id": "R2", "source": "old:references/git.md", "text": "The owner said: \"five words at most\"."}
+        ],
+        "rulings": {
+          "R1": {"goes_to": "teach"},
+          "R2": {"goes_to": "drop", "reason": "another old rule says otherwise", "question": "Five or eight words? Pick: eight"}
+        },
+        "broken": "S11 R2 \"The owner said: \\\"five words at most\\\".\""
       }
     },
     "<root>/sources --written <root>/made/skills/name-branch": {

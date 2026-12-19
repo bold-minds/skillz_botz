@@ -6,6 +6,7 @@
 - Split a part off into its own skill when it stands alone, needs a different model or a fresh context, can run alongside the rest, serves another skill too, or needs a check or an approval before the next part.
 - An action that can't be undone, such as a push, a post or a merge, belongs to the workflow that calls the skill, after the skill's check passes. It is never a step of the skill itself.
 - Write for every case the skill will meet. Leave out people, projects and dates, any name, phrase or example taken from a real case or a test case, and any fixed list of things the output must always contain. What goes in the output comes from the caller's inputs.
+- A rule that came from one of the owner's rulings stays in the skill, even when the ruling had a date or a quote. Write the rule itself, and leave out the date, the name and the quote it came with.
 - Write the skill like a function. Whoever runs it, a person or another skill, is "the caller". The person the work is for is "the owner", and their words, preferences and approvals are never "the caller's".
 - The frontmatter has these fields, in this order, followed by a `# ` title that spells out the name in words:
 

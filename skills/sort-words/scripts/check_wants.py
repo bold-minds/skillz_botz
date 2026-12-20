@@ -9,6 +9,7 @@
 import json
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -117,6 +118,36 @@ def quotes(wants: dict[str, Any], held: list[dict[str, str]]) -> Broken:
     return [("quotes-exact", item["word"]) for item in items if item["quote"] not in said.get(item["word"], "")]
 
 
+def agreed_exact(wants: dict[str, Any], held: list[dict[str, str]]) -> Broken:
+    """Find an `agreed` that isn't in the `about` of the entry its `word` points to."""
+    about = {each["id"]: each.get("about", "") for each in held}
+    items = [item for name in LISTS for item in wants[name] if "agreed" in item]
+    return [("agreed-exact", item["word"]) for item in items if item["agreed"] not in about.get(item["word"], "")]
+
+
+def key(item: dict[str, Any]) -> tuple[str, str, str | None]:
+    """Return what a later step tells an item apart by: its entry, its quote and what it agreed to."""
+    return item["word"], item["quote"], item.get("agreed")
+
+
+def agreed_apart(wants: dict[str, Any], held: list[dict[str, str]]) -> Broken:
+    """Find an item that a later step can't tell apart from another item with the same entry and quote.
+
+    Each of those items needs an `agreed`, and a replaced one can't have the same one as a want that stands. An entry
+    whose `about` is empty has nothing to copy, so its items are left alone.
+    """
+    about = {each["id"]: each.get("about", "").strip() for each in held}
+    items = [(name, item) for name in LISTS for item in wants[name] if about.get(item["word"])]
+    shared = Counter((item["word"], item["quote"]) for _, item in items)
+    stands = {key(want) for want in wants["wants"]}
+    return [
+        ("agreed-apart", item[LISTS[name]])
+        for name, item in items
+        if shared[item["word"], item["quote"]] > 1
+        and ("agreed" not in item or (name == "replaced" and key(item) in stands))
+    ]
+
+
 def replacing(wants: dict[str, Any], held: list[dict[str, str]]) -> Broken:
     """Check the `by` of each replaced item."""
     found: Broken = []
@@ -222,7 +253,12 @@ def is_longer(old: list[str], new: list[str]) -> bool:
 
 
 def same_item(name: str, before: dict[str, Any], now: dict[str, Any]) -> bool:
-    """Return whether an item is unchanged, except that `terms` may grow and a replaced item's `by` may change."""
+    """Return whether an item is unchanged, apart from the changes an earlier item may have.
+
+    Its `terms` may grow, a replaced item's `by` may change, and it may be given an `agreed` it didn't have.
+    """
+    if "agreed" not in before:
+        now = {field: value for field, value in now.items() if field != "agreed"}
     if name == "ruled_out":
         return is_longer(before["terms"], now["terms"]) and {**before, "terms": 0} == {**now, "terms": 0}
     if name == "replaced":
@@ -287,7 +323,8 @@ def sorting(output: list[str], asks: list[str], inputs: dict[str, str]) -> Broke
     held = entries(Path(inputs["words"]))
     if held is None:
         return [*found, ("words-read", inputs["words"])]
-    found += placing(wants, sorted_, held) + quotes(wants, held) + replacing(wants, held)
+    found += placing(wants, sorted_, held) + quotes(wants, held) + agreed_exact(wants, held)
+    found += agreed_apart(wants, held) + replacing(wants, held)
     return found + terms_stand(wants, held) + approvals_split(wants, held)
 
 

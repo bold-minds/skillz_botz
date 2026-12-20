@@ -73,14 +73,64 @@
         ],
         "out/wants.json": {
           "wants": [
-            {"want": "Jobs come in from email", "word": "W1", "quote": "yes"},
-            {"want": "Jobs come in from a form", "word": "W1", "quote": "yes"},
-            {"want": "Each job gets a reply that waits for the owner's yes", "word": "W1", "quote": "yes"}
+            {"want": "Jobs come in from email", "word": "W1", "quote": "yes", "agreed": "Jobs come in from email."},
+            {"want": "Jobs come in from a form", "word": "W1", "quote": "yes", "agreed": "Jobs come in from a form."},
+            {"want": "Each job gets a reply that waits for the owner's yes", "word": "W1", "quote": "yes", "agreed": "Each job gets a reply. Replies wait for a yes."}
           ],
           "ruled_out": [],
           "replaced": []
         },
         "out/sorted.json": {"through": "W1", "nothing": [], "asked": []}
+      }
+    },
+    "one of the wants a rename made replaced, from an entry with no about": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "words.json": [
+          {"id": "W1", "kind": "said", "about": "", "words": "a chore list and a chore calendar"},
+          {"id": "W2", "kind": "said", "about": "", "words": "call chores jobs"},
+          {"id": "W3", "kind": "said", "about": "", "words": "drop the job calendar"}
+        ],
+        "out/wants.json": {
+          "wants": [{"want": "A job list", "word": "W2", "quote": "call chores jobs"}],
+          "ruled_out": [{"thing": "A calendar of jobs", "word": "W3", "quote": "drop the job calendar", "terms": ["job calendar", "job calendars"]}],
+          "replaced": [
+            {"was": "A chore list", "word": "W1", "quote": "a chore list", "by": "W2"},
+            {"was": "A chore calendar", "word": "W1", "quote": "a chore calendar", "by": "W2"},
+            {"was": "A job calendar", "word": "W2", "quote": "call chores jobs", "by": "W3"}
+          ]
+        },
+        "out/sorted.json": {"through": "W3", "nothing": [], "asked": []}
+      }
+    },
+    "earlier lines of a whole page given the part they agreed to": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "words.json": [
+          {"id": "W1", "kind": "said", "about": "The page says this. Jobs come in from email. Each job gets a reply. Old jobs are archived.", "words": "yes"},
+          {"id": "W2", "kind": "said", "about": "", "words": "keep old jobs forever"}
+        ],
+        "out/.wants.json": {
+          "wants": [
+            {"want": "Jobs come in from email", "word": "W1", "quote": "yes"},
+            {"want": "Each job gets a reply", "word": "W1", "quote": "yes"},
+            {"want": "Old jobs are archived", "word": "W1", "quote": "yes"}
+          ],
+          "ruled_out": [],
+          "replaced": []
+        },
+        "out/wants.json": {
+          "wants": [
+            {"want": "Jobs come in from email", "word": "W1", "quote": "yes", "agreed": "Jobs come in from email."},
+            {"want": "Each job gets a reply", "word": "W1", "quote": "yes", "agreed": "Each job gets a reply."},
+            {"want": "Old jobs are kept forever", "word": "W2", "quote": "keep old jobs forever"}
+          ],
+          "ruled_out": [],
+          "replaced": [{"was": "Old jobs are archived", "word": "W1", "quote": "yes", "agreed": "Old jobs are archived.", "by": "W2"}]
+        },
+        "out/sorted.json": {"through": "W2", "nothing": [], "asked": []}
       }
     },
     "the first sorting, with only out given": {"reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json", "inputs": {"out": "<root>/out"}},
@@ -858,6 +908,94 @@
         "out/sorted.json": {"through": "W1", "nothing": [], "asked": []}
       },
       "breaks": [["long-yes-split", "W1"]]
+    },
+    "only the replaced line of a whole page given the part it agreed to": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "words.json": [
+          {"id": "W1", "kind": "said", "about": "The page says this. Jobs come in from email. Each job gets a reply. Old jobs are archived.", "words": "yes"},
+          {"id": "W2", "kind": "said", "about": "", "words": "keep old jobs forever"}
+        ],
+        "out/wants.json": {
+          "wants": [
+            {"want": "Jobs come in from email", "word": "W1", "quote": "yes"},
+            {"want": "Each job gets a reply", "word": "W1", "quote": "yes"},
+            {"want": "Old jobs are kept forever", "word": "W2", "quote": "keep old jobs forever"}
+          ],
+          "ruled_out": [],
+          "replaced": [{"was": "Old jobs are archived", "word": "W1", "quote": "yes", "agreed": "Old jobs are archived.", "by": "W2"}]
+        },
+        "out/sorted.json": {"through": "W2", "nothing": [], "asked": []}
+      },
+      "breaks": [["agreed-apart", "Jobs come in from email"], ["agreed-apart", "Each job gets a reply"]]
+    },
+    "a replaced line of a whole page with the same part agreed to as a line that stands": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "words.json": [
+          {"id": "W1", "kind": "said", "about": "The page says this. Jobs come in from email. Each job gets a reply, and old jobs are archived.", "words": "yes"},
+          {"id": "W2", "kind": "said", "about": "", "words": "keep old jobs forever"}
+        ],
+        "out/wants.json": {
+          "wants": [
+            {"want": "Jobs come in from email", "word": "W1", "quote": "yes", "agreed": "Jobs come in from email."},
+            {"want": "Each job gets a reply", "word": "W1", "quote": "yes", "agreed": "Each job gets a reply, and old jobs are archived."},
+            {"want": "Old jobs are kept forever", "word": "W2", "quote": "keep old jobs forever"}
+          ],
+          "ruled_out": [],
+          "replaced": [{"was": "Old jobs are archived", "word": "W1", "quote": "yes", "agreed": "Each job gets a reply, and old jobs are archived.", "by": "W2"}]
+        },
+        "out/sorted.json": {"through": "W2", "nothing": [], "asked": []}
+      },
+      "breaks": [["agreed-apart", "Old jobs are archived"]]
+    },
+    "a part agreed to that isn't in its entry's about": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "words.json": [
+          {"id": "W1", "kind": "said", "about": "The page says this. Jobs come in from email. Each job gets a reply.", "words": "yes"}
+        ],
+        "out/wants.json": {
+          "wants": [
+            {"want": "Jobs come in from email", "word": "W1", "quote": "yes", "agreed": "Jobs come in by email."},
+            {"want": "Each job gets a reply", "word": "W1", "quote": "yes", "agreed": "Each job gets a reply."}
+          ],
+          "ruled_out": [],
+          "replaced": []
+        },
+        "out/sorted.json": {"through": "W1", "nothing": [], "asked": []}
+      },
+      "breaks": [["agreed-exact", "W1"]]
+    },
+    "an earlier part agreed to changed": {
+      "reply": "Wrote: <root>/out/wants.json\nWrote: <root>/out/sorted.json",
+      "inputs": {"words": "<root>/words.json", "out": "<root>/out"},
+      "files": {
+        "words.json": [
+          {"id": "W1", "kind": "said", "about": "The page says this. Jobs come in from email. Each job gets a reply.", "words": "yes"}
+        ],
+        "out/.wants.json": {
+          "wants": [
+            {"want": "Jobs come in from email", "word": "W1", "quote": "yes", "agreed": "Jobs come in from email."},
+            {"want": "Each job gets a reply", "word": "W1", "quote": "yes", "agreed": "Each job gets a reply."}
+          ],
+          "ruled_out": [],
+          "replaced": []
+        },
+        "out/wants.json": {
+          "wants": [
+            {"want": "Jobs come in from email", "word": "W1", "quote": "yes", "agreed": "Jobs come in from email"},
+            {"want": "Each job gets a reply", "word": "W1", "quote": "yes", "agreed": "Each job gets a reply."}
+          ],
+          "ruled_out": [],
+          "replaced": []
+        },
+        "out/sorted.json": {"through": "W1", "nothing": [], "asked": []}
+      },
+      "breaks": [["earlier-kept", "W1"]]
     }
   }
 }

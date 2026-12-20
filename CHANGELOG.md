@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Every pull request starts from the same description: Why, the issue it closes, What and How to check.
+
 ## 2.0.1 - 2026-12-17
 
 - `/review-page` now updates a changed screen in place on the whiteboard, instead of only adding new elements next to the old ones.
